@@ -225,6 +225,10 @@
     {
       "build": 118,
       "text": "Watch Together: guests wait for the local duration before aligning to the party, avoiding an unsafe start at the end of a shorter source. Social reports connection failures accurately and retries automatically after temporary outages."
+    },
+    {
+      "build": 119,
+      "text": "Losing your connection mid-episode no longer ends in a black screen; when a source dies, the next one keeps your place and stays on the episode you're watching."
     }
   ]
 }
