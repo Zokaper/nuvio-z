@@ -300,9 +300,23 @@ class DownloadEngineSplitTest {
 
     @Test
     fun onlyA206ToARangeRequestContinuesThePartialFile() {
-        assertTrue(responseAppendsToPartial(attemptedRangeRequest = true, statusCode = 206, resumeFromBytes = 10L))
-        assertFalse(responseAppendsToPartial(attemptedRangeRequest = true, statusCode = 200, resumeFromBytes = 10L))
-        assertFalse(responseAppendsToPartial(attemptedRangeRequest = false, statusCode = 206, resumeFromBytes = 10L))
-        assertFalse(responseAppendsToPartial(attemptedRangeRequest = true, statusCode = 206, resumeFromBytes = 0L))
+        val range = "bytes 10-99/100"
+        assertTrue(responseAppendsToPartial(attemptedRangeRequest = true, statusCode = 206, resumeFromBytes = 10L, range))
+        assertFalse(responseAppendsToPartial(attemptedRangeRequest = true, statusCode = 200, resumeFromBytes = 10L, null))
+        assertFalse(responseAppendsToPartial(attemptedRangeRequest = false, statusCode = 206, resumeFromBytes = 10L, range))
+        assertFalse(responseAppendsToPartial(attemptedRangeRequest = true, statusCode = 206, resumeFromBytes = 0L, range))
+    }
+
+    @Test
+    fun a206FromAnotherOffsetIsNeverAppended() {
+        for (range in listOf("bytes 0-99/100", "bytes 9-99/100", "bytes 11-99/100", "bytes */100", "nonsense", null)) {
+            assertFalse(responseAppendsToPartial(attemptedRangeRequest = true, statusCode = 206, resumeFromBytes = 10L, range))
+            assertTrue(responseIsMisplacedRange(statusCode = 206, resumeFromBytes = 10L, range))
+        }
+        assertFalse(responseIsMisplacedRange(statusCode = 206, resumeFromBytes = 10L, "bytes 10-99/100"))
+        assertFalse(responseIsMisplacedRange(statusCode = 206, resumeFromBytes = 0L, "bytes 0-99/100"))
+        assertTrue(responseIsMisplacedRange(statusCode = 206, resumeFromBytes = 0L, "bytes 50-99/100"))
+        assertFalse(responseIsMisplacedRange(statusCode = 206, resumeFromBytes = 0L, null))
+        assertFalse(responseIsMisplacedRange(statusCode = 200, resumeFromBytes = 10L, null))
     }
 }

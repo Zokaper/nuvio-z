@@ -115,13 +115,6 @@ internal object IosBackgroundTransferReconciler {
         )
     }
 
-    fun parseContentRangeStart(headerValue: String?): Long? {
-        val value = headerValue?.trim().orEmpty()
-        if (!value.startsWith("bytes ", ignoreCase = true)) return null
-        return value.substringAfter(' ').substringBefore('/').substringBefore('-')
-            .trim().toLongOrNull()?.takeIf { it >= 0L }
-    }
-
     /** `.42` partials have no durable native resume record, so they cannot be combined safely. */
     fun shouldRestartLegacyPartial(partialBytes: Long, nativeTaskExists: Boolean): Boolean =
         partialBytes > 0L && !nativeTaskExists
