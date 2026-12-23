@@ -33,6 +33,7 @@ import com.nuvio.app.features.playback.logKey
 import com.nuvio.app.features.playback.probePlaybackSource
 import com.nuvio.app.features.playback.PlaybackPosition
 import com.nuvio.app.features.playback.PlaybackStartupWatchdog
+import com.nuvio.app.features.playback.FailoverResume
 import com.nuvio.app.features.watchparty.toPartySourceDescriptor
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
@@ -51,7 +52,6 @@ import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.BingeGroupCacheRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsRepository
-import com.nuvio.app.features.streams.hasLikelyExpiringPlaybackCredentials
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.isDesktop
@@ -423,7 +423,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
     LaunchedEffect(
         activeSourceUrl,
-        args.onFatalPlaybackError,
+        launchSourceChainActive,
         // An auto-played next episode carries its chain here rather than through
         // `PlayerLaunch`, so the budget has to be armed for it too - see
         // `nextEpisodeFallbacks`. Keying on it gives every source in the chain its own
@@ -431,7 +431,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         nextEpisodeFallbacks,
         PlaybackDebugSettings.hudEnabled,
     ) {
-        val hasChain = args.onFatalPlaybackError != null || nextEpisodeFallbacks.isNotEmpty()
+        val hasChain = launchSourceChainActive ||
+            episodeSourceChain?.let { it.videoId == activeVideoId } == true
         if (!hasChain) return@LaunchedEffect
 
         // ⚠ **Beside the attach, never before it.** `probePlaybackSource` is unbounded - see its
@@ -495,9 +496,10 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             // A frame arrived while the probe was in flight. Whatever it thinks, the user is
             // watching something - abandoning it now would be the probe overruling the evidence.
             if (firstFrameReached) return@launch
-            StreamsRepository.noteAutoPickFailureReason(getString(rejection))
+            val reasonText = getString(rejection)
+            StreamsRepository.noteAutoPickFailureReason(reasonText)
             if (tryNextEpisodeFallback()) return@launch
-            args.onFatalPlaybackError?.invoke()
+            giveUpOnSource(reasonText)
         }
         // While diagnosing startup/buffering, abandoning the source hides the useful state, so
         // leave the player open for inspection.
@@ -575,11 +577,10 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                         "expectedMinutes=${args.expectedRuntimeMinutes} " +
                         "engine=${snapshot.engineName}"
                 }
-                StreamsRepository.noteAutoPickFailureReason(
-                    getString(Res.string.playback_startup_wrong_length),
-                )
+                val reasonText = getString(Res.string.playback_startup_wrong_length)
+                StreamsRepository.noteAutoPickFailureReason(reasonText)
                 if (tryNextEpisodeFallback()) return@LaunchedEffect
-                args.onFatalPlaybackError?.invoke()
+                giveUpOnSource(reasonText)
                 return@LaunchedEffect
             }
             watch = PlaybackStartupWatchdog.observe(watch, sample)
@@ -645,7 +646,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                             "party=${partyAbandonContext()} " +
                             "engine=${snapshot.engineName}"
                     }
-                    StreamsRepository.noteAutoPickFailureReason(
+                    val reasonText =
                         when (reason) {
                             PlaybackStartupWatchdog.Reason.NeverStarted ->
                                 getString(Res.string.playback_startup_never_started)
@@ -654,10 +655,10 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                             PlaybackStartupWatchdog.Reason.TooSlow ->
                                 getString(Res.string.playback_startup_too_slow)
                             null -> null
-                        },
-                    )
+                        }
+                    StreamsRepository.noteAutoPickFailureReason(reasonText)
                     if (tryNextEpisodeFallback()) return@LaunchedEffect
-                    args.onFatalPlaybackError?.invoke()
+                    giveUpOnSource(reasonText)
                     return@LaunchedEffect
                 }
             }
@@ -1307,7 +1308,16 @@ internal fun PlayerScreenRuntime.failPlaybackFatally(message: String?) {
     // bumped the attempt counter in silence, and it is the one that covers the most visible
     // failure there is - a source that opens, plays a second and dies.
     StreamsRepository.noteAutoPickFailureReason(message)
-    args.onFatalPlaybackError?.invoke()
+    // Where this source got to, so the next one in the chain opens there rather than back at the
+    // launch's resume point (PLAN-unhappy-paths.md S1).
+    if (launchSourceChainActive) {
+        FailoverResume.pending = FailoverResume.note(
+            videoId = activeVideoId,
+            hasStarted = firstFrameReached,
+            lastPlayedMs = playbackSnapshot.positionMs,
+        )
+        args.onFatalPlaybackError?.invoke()
+    }
 }
 
 internal fun PlayerScreenRuntime.tryRefreshCredentialedSourceAfterError(message: String?): Boolean {
@@ -1334,10 +1344,16 @@ internal fun PlayerScreenRuntime.tryRefreshCredentialedSourceAfterError(message:
     credentialRefreshAttemptedSourceUrl = failedUrl
 
     val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
-    val expectedProviderAddonId = activeProviderAddonId
-    val expectedProviderName = activeProviderName
-    val expectedStreamTitle = activeStreamTitle
-    val expectedBingeGroup = currentStreamBingeGroup
+    val identity = RefreshIdentity(
+        addonId = activeProviderAddonId,
+        addonName = activeProviderName,
+        label = activeStreamTitle,
+        description = activeStreamSubtitle,
+        stream = activeStream,
+    )
+    // The search below takes up to fifteen seconds, long enough to pick another source or start
+    // the next episode. Its answer is for this playback only.
+    val failedPlaybackKey = activePlaybackKey
     val type = contentType ?: parentMetaType
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
@@ -1358,22 +1374,17 @@ internal fun PlayerScreenRuntime.tryRefreshCredentialedSourceAfterError(message:
             var refreshedStream: StreamItem? = null
             var pollCount = 0
             while (pollCount < CREDENTIAL_REFRESH_POLL_COUNT && refreshedStream == null) {
+                if (activePlaybackKey != failedPlaybackKey) return@launch
                 val state = PlayerStreamsRepository.sourceState.value
+                val isComplete = state.emptyStateReason != null ||
+                    (!state.isAnyLoading && state.groups.isNotEmpty())
                 refreshedStream = findCredentialRefreshCandidate(
                     streams = state.groups.flatMap { it.streams },
                     failedUrl = failedUrl,
-                    expectedProviderAddonId = expectedProviderAddonId,
-                    expectedProviderName = expectedProviderName,
-                    expectedStreamTitle = expectedStreamTitle,
-                    expectedBingeGroup = expectedBingeGroup,
+                    identity = identity,
+                    isComplete = isComplete,
                 )
-                if (
-                    refreshedStream != null ||
-                    state.emptyStateReason != null ||
-                    (!state.isAnyLoading && state.groups.isNotEmpty())
-                ) {
-                    break
-                }
+                if (refreshedStream != null || isComplete) break
                 delay(CREDENTIAL_REFRESH_POLL_INTERVAL_MS)
                 pollCount++
             }
@@ -1383,6 +1394,7 @@ internal fun PlayerScreenRuntime.tryRefreshCredentialedSourceAfterError(message:
         // re-fetch found no candidate, or found only the URL that just died, the failure chain
         // has to be advanced from here or it never runs at all. Painting `errorMessage` and
         // returning left the player parked on a message with live ranked fallbacks behind it.
+        if (activePlaybackKey != failedPlaybackKey) return@launch
         val stream = refreshedStream
         if (stream == null) {
             failPlaybackFatally(message)
@@ -1448,37 +1460,6 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     }
     return true
 }
-
-private fun findCredentialRefreshCandidate(
-    streams: List<StreamItem>,
-    failedUrl: String,
-    expectedProviderAddonId: String?,
-    expectedProviderName: String,
-    expectedStreamTitle: String,
-    expectedBingeGroup: String?,
-): StreamItem? =
-    streams
-        .asSequence()
-        .mapNotNull { stream ->
-            val refreshedUrl = stream.playableDirectUrl?.takeIf { it.isNotBlank() && it != failedUrl }
-                ?: return@mapNotNull null
-            val providerMatches = if (!expectedProviderAddonId.isNullOrBlank()) {
-                stream.addonId == expectedProviderAddonId
-            } else {
-                stream.addonName == expectedProviderName
-            }
-            if (!providerMatches) return@mapNotNull null
-
-            var score = 100
-            if (stream.streamLabel == expectedStreamTitle) score += 40
-            if (!expectedBingeGroup.isNullOrBlank() && stream.behaviorHints.bingeGroup == expectedBingeGroup) {
-                score += 20
-            }
-            if (refreshedUrl.hasLikelyExpiringPlaybackCredentials()) score += 5
-            score to stream
-        }
-        .maxByOrNull { (score, _) -> score }
-        ?.second
 
 private const val CREDENTIAL_REFRESH_POLL_COUNT = 30
 private const val CREDENTIAL_REFRESH_POLL_INTERVAL_MS = 500L

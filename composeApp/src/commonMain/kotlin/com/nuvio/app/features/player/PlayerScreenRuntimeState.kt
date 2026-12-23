@@ -330,7 +330,9 @@ internal class PlayerScreenRuntime(
      *
      * Cleared whenever a new selection starts and whenever it is spent.
      */
-    var nextEpisodeFallbacks by mutableStateOf<List<StreamItem>>(emptyList())
+    var episodeSourceChain by mutableStateOf<EpisodeSourceChain?>(null)
+    val nextEpisodeFallbacks: List<StreamItem>
+        get() = episodeSourceChain?.candidatesFor(activeVideoId).orEmpty()
     var nextEpisodeAutoPlayAutomatic by mutableStateOf(false)
     var nextEpisodePreloadJob by mutableStateOf<Job?>(null)
     var nextEpisodePreloadTriggered by mutableStateOf(false)

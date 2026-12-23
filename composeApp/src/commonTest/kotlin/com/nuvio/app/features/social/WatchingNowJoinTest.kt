@@ -142,10 +142,12 @@ class WatchingNowJoinTest {
 
     // The host ---------------------------------------------------------------------------------
 
-    @Test fun joinRequestsAreDeliveredToAnApprovalHostOnItsHeartbeat() {
-        assertTrue(shouldPollForJoinRequests(WatchJoinPolicy.approval))
-        assertFalse(shouldPollForJoinRequests(WatchJoinPolicy.direct), "direct joins create no request")
-        assertFalse(shouldPollForJoinRequests(WatchJoinPolicy.disabled))
+    @Test fun anApprovalHostPollsOnlyAsASafetyNet() {
+        assertTrue(shouldPollForJoinRequests(WatchJoinPolicy.approval, msSinceLastPoll = null))
+        assertFalse(shouldPollForJoinRequests(WatchJoinPolicy.approval, 20_000L), "not on every heartbeat")
+        assertTrue(shouldPollForJoinRequests(WatchJoinPolicy.approval, JOIN_REQUEST_SAFETY_POLL_MS))
+        assertFalse(shouldPollForJoinRequests(WatchJoinPolicy.direct, null), "direct joins create no request")
+        assertFalse(shouldPollForJoinRequests(WatchJoinPolicy.disabled, null))
     }
 
     @Test fun aJoinablePlayerWithNoPartyLooksForOneBuiltFromIt() {

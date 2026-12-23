@@ -400,7 +400,7 @@ internal fun PlayerScreenRuntime.markSourceUserSelected() {
     // An explicit pick retires the automatic chain. Without this the eight-second watchdog
     // still fires against the chosen source, and a large remux that is merely slow to prepare
     // gets swapped out for a source the user did not ask for.
-    nextEpisodeFallbacks = emptyList()
+    episodeSourceChain = null
     // A hand-picked source: "Prefer built-in subtitles" steps aside for the rest of this player.
     activeSourceAutoPicked = false
 }
@@ -807,7 +807,7 @@ internal fun PlayerScreenRuntime.playEpisodeFromPicker(episode: MetaVideo) {
             onDownloadedEpisodeSelected = { item, video ->
                 // The chain was ranked for whatever was playing before this pick; carrying it
                 // into a different episode is how a stalled file retries the wrong video.
-                nextEpisodeFallbacks = emptyList()
+                episodeSourceChain = null
                 switchToDownloadedEpisode(item, video)
             },
         )
@@ -880,6 +880,8 @@ private fun PlayerScreenRuntime.startNextEpisodeResolution(
     showNextEpisodeCard = true
     val requestId = request.requestId
     val targetVideoId = episode.id
+    // Armed only when this episode takes over, so the one still playing keeps its own backups.
+    var pendingFallbacks = emptyList<StreamItem>()
 
     fun isCurrent(): Boolean = nextEpisodeTransition.isRequest(requestId, targetVideoId)
 
@@ -893,7 +895,7 @@ private fun PlayerScreenRuntime.startNextEpisodeResolution(
         contentType = contentType,
         settings = playerSettingsUiState,
         currentStreamBingeGroup = currentStreamBingeGroup,
-        onFallbacksChanged = { nextEpisodeFallbacks = it },
+        onFallbacksChanged = { pendingFallbacks = it },
         isRequestCurrent = ::isCurrent,
         shouldCountDownBeforePlayback = {
             isCurrent() && nextEpisodeTransition.shouldCountDown()
@@ -903,8 +905,10 @@ private fun PlayerScreenRuntime.startNextEpisodeResolution(
             when (result) {
                 is PlayerNextEpisodeResolutionResult.DownloadReady ->
                     switchToDownloadedEpisode(result.item, video)
-                is PlayerNextEpisodeResolutionResult.StreamReady ->
+                is PlayerNextEpisodeResolutionResult.StreamReady -> {
+                    episodeSourceChain = episodeSourceChainOrNull(targetVideoId, pendingFallbacks)
                     switchToEpisodeStream(result.stream, video)
+                }
                 is PlayerNextEpisodeResolutionResult.ManualSelectionRequired -> {
                     nextEpisodeTransition = PlayerNextEpisodeTransitionPolicy.update(
                         state = nextEpisodeTransition,
@@ -956,20 +960,19 @@ private fun PlayerScreenRuntime.startNextEpisodeResolution(
  * to whatever it did before this existed - `onFatalPlaybackError` for the stream route's own
  * chain, or the episode panel.
  *
- * The episode is resolved from `activeVideoId` rather than carried alongside the chain:
- * `switchToEpisodeStream` has already set the `active*` fields to the episode these fallbacks
- * belong to, so a second copy of that fact could only ever disagree with it. If it cannot be
- * resolved the chain is dropped, because switching to a source without knowing which episode
- * it is for is how a retry plays the wrong video.
+ * The chain names its episode (see [EpisodeSourceChain]) and only serves that one. If the episode
+ * cannot be resolved the chain is dropped, because switching to a source without knowing which
+ * episode it is for is how a retry plays the wrong video.
  */
 internal fun PlayerScreenRuntime.tryNextEpisodeFallback(): Boolean {
     val next = nextEpisodeFallbacks.firstOrNull() ?: return false
     val episode = playerMetaVideos.firstOrNull { it.id == activeVideoId }
     if (episode == null) {
-        nextEpisodeFallbacks = emptyList()
+        episodeSourceChain = null
         return false
     }
-    nextEpisodeFallbacks = nextEpisodeFallbacks.drop(1)
+    // Kept once spent, so the last backup is still watched rather than left to spin.
+    episodeSourceChain = EpisodeSourceChain(episode.id, nextEpisodeFallbacks.drop(1))
     // Named, because a silent swap mid-binge is indistinguishable from a stutter - the same
     // reasoning as `announceSourceFailure` on the stream route.
     // Only ever the source that died - naming `next` here told the user the source about to
@@ -1054,7 +1057,10 @@ internal fun PlayerScreenRuntime.resolveEpisodeQualityChoice(index: Int): Stream
     return when (val pick = decideEpisodeQualityPick(choice, context)) {
         is EpisodeQualityPick.Play -> {
             // The rest of the row, so a source that dies advances within the chosen quality.
-            nextEpisodeFallbacks = pick.fallbacks.take(com.nuvio.app.features.playback.PlaybackProgress.MAX_ATTEMPTS - 1)
+            episodeSourceChain = episodeSourceChainOrNull(
+                episode.id,
+                pick.fallbacks.take(com.nuvio.app.features.playback.PlaybackProgress.MAX_ATTEMPTS - 1),
+            )
             pick.stream
         }
         EpisodeQualityPick.ShowSourceList -> {

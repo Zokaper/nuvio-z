@@ -532,7 +532,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
     // because the seek, subtitle and watchdog paths all read it and mean the weaker thing.
     val openingOverlayWanted = playerSettingsUiState.showLoadingOverlay &&
         !firstFrameReached &&
-        (errorMessage == null || args.onFatalPlaybackError != null)
+        (errorMessage == null || launchSourceChainActive)
     val waitingForHostToPlay = activeParty?.takeIf { party ->
         party.hostProfileId != watchPartyUiState.activeProfileId &&
             party.status in setOf(WatchPartyStatus.lobby, WatchPartyStatus.paused) &&

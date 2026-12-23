@@ -201,9 +201,15 @@ fun shouldDiscoverPromotedParty(policy: WatchJoinPolicy, heldParty: WatchPartySt
     policy != WatchJoinPolicy.disabled && (heldParty == null || heldParty.status == WatchPartyStatus.ended)
 
 /**
- * Whether a playing host should refresh its social state on this heartbeat, so a join request reaches
- * it. Requests only exist under approval, and nothing on the backend invalidates the host when one is
- * inserted; the heartbeat is the delivery. Held party or not: a second friend can ask to join a party
- * the first request already created.
+ * Whether a playing host should refresh its social state by hand on this heartbeat.
+ *
+ * ⚠ **A safety net, not the delivery.** The backend broadcasts `invalidate` to the host when a request
+ * is inserted (`202609150001`), and [SocialRepository] refreshes whenever that channel is down or comes
+ * back. Polling on every 20 s heartbeat re-downloaded the full social state (~100 KB) and was 96% of
+ * the backend's traffic in December 2026.
  */
-fun shouldPollForJoinRequests(policy: WatchJoinPolicy): Boolean = policy == WatchJoinPolicy.approval
+fun shouldPollForJoinRequests(policy: WatchJoinPolicy, msSinceLastPoll: Long?): Boolean =
+    policy == WatchJoinPolicy.approval &&
+        (msSinceLastPoll == null || msSinceLastPoll >= JOIN_REQUEST_SAFETY_POLL_MS)
+
+const val JOIN_REQUEST_SAFETY_POLL_MS = 5 * 60_000L
