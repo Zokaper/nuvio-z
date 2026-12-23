@@ -6,10 +6,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.Res
@@ -57,6 +60,7 @@ fun NetworkCondition.messageForEmptyState(): String =
 
 object NetworkStatusRepository {
     private const val REQUEST_TIMEOUT_MS = 4_500L
+    private const val RECONNECT_POLL_MS = 3_000L
     private const val FOREGROUND_REFRESH_DELAY_MS = 6_000L
     private const val FOREGROUND_FAILURE_CONFIRM_DELAY_MS = 2_000L
     private const val PUBLIC_PROBE_PRIMARY = "https://www.gstatic.com/generate_204"
@@ -71,6 +75,9 @@ object NetworkStatusRepository {
     private var pendingProbeAfterCurrent = false
     private var pendingProbeConfirmFailures = false
     private var foregroundRefreshJob: Job? = null
+
+    /** The probes have worked at least once, so a failing one means something here. */
+    private var hasReachedInternet = false
 
     fun ensureStarted() {
         if (started) return
@@ -149,8 +156,51 @@ object NetworkStatusRepository {
         return NetworkCondition.Online
     }
 
+    /**
+     * Whether nothing at all can be reached right now, asked fresh.
+     *
+     * Never true on a network where the probes have not worked before: some block both of them while
+     * everything else gets through, and calling that offline would hold up a video that plays.
+     */
+    suspend fun isConnectionLost(): Boolean = !reachesInternetNow() && hasReachedInternet
+
+    /** Returns once something is reachable again. */
+    suspend fun awaitConnection() {
+        while (!reachesInternetNow()) {
+            // The system says so the moment a link returns; the pause covers a router that lost its own.
+            withTimeoutOrNull(RECONNECT_POLL_MS) {
+                PlatformLink.state.drop(1).first { it == PlatformLinkState.Up }
+            }
+        }
+        requestRefresh(force = true)
+    }
+
+    /**
+     * Both probes at once, first success wins.
+     *
+     * Run in [scope] rather than as children: desktop's HTTP call cannot be interrupted, so waiting for
+     * a slow one to be cancelled would hold up an answer that is already known.
+     */
+    private suspend fun reachesInternetNow(): Boolean {
+        val probes = listOf(PUBLIC_PROBE_PRIMARY, PUBLIC_PROBE_FALLBACK)
+        val answers = Channel<Boolean>(probes.size)
+        probes.forEach { url -> scope.launch { answers.trySend(probeReachable(url)) } }
+        val reached = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+            var reached = false
+            var answered = 0
+            while (!reached && answered < probes.size) {
+                reached = answers.receive()
+                answered++
+            }
+            reached
+        } ?: false
+        if (reached) hasReachedInternet = true
+        return reached
+    }
+
     private suspend fun probePublicInternet(): Boolean =
-        probeReachable(PUBLIC_PROBE_PRIMARY) || probeReachable(PUBLIC_PROBE_FALLBACK)
+        (probeReachable(PUBLIC_PROBE_PRIMARY) || probeReachable(PUBLIC_PROBE_FALLBACK))
+            .also { if (it) hasReachedInternet = true }
 
     private suspend fun probeReachable(
         url: String,

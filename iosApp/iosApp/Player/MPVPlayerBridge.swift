@@ -68,6 +68,7 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         playerVC?.keepsPlaybackInBackground ?? false
     }
     func retry() { playerVC?.retryPlayback() }
+    func reopen(positionMs: Int64) { playerVC?.reopenPlayback(atMs: positionMs) }
     func updateNowPlayingMetadata(
         title: String,
         subtitle: String?,
@@ -277,6 +278,7 @@ private struct PendingLoadRequest {
     let requestHeaders: [String: String]
     let subtitles: [PluginSubtitle]
     let queuedAtUptime: TimeInterval
+    var startMs: Int64 = 0
 }
 
 // MARK: - MPV Player View Controller
@@ -300,6 +302,7 @@ final class MPVPlayerViewController: UIViewController {
     private var externallyManagedViewSize: CGSize?
     private var pendingSurfaceLayoutWorkItems: [DispatchWorkItem] = []
     private var pendingLoadRequest: PendingLoadRequest?
+    private var lastLoadRequest: PendingLoadRequest?
     private var pendingLoadRetryWorkItem: DispatchWorkItem?
     private var mpv: OpaquePointer?
     private var cachedNowPlayingMetadata: CachedNowPlayingMetadata?
@@ -688,8 +691,21 @@ final class MPVPlayerViewController: UIViewController {
         }
     }
 
+    /// Loads the last requested file again from the given position. `retryPlayback` reads the path back
+    /// from mpv, which no longer has one once the file has failed.
+    func reopenPlayback(atMs positionMs: Int64) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.reopenPlayback(atMs: positionMs) }
+            return
+        }
+        guard var request = lastLoadRequest else { return }
+        request.startMs = positionMs
+        queueLoad(request)
+    }
+
     private func queueLoad(_ request: PendingLoadRequest) {
         pendingLoadRequest = request
+        lastLoadRequest = request
         attemptStartPendingLoad()
     }
 
@@ -724,6 +740,8 @@ final class MPVPlayerViewController: UIViewController {
         activeRequestHeaders = sanitizedHeaders
         applyRequestHeaders(sanitizedHeaders)
         applyAudioLanguagePreferences(preferredAudioLanguages)
+        // Applies to every later load too, so it is always written.
+        setStringProperty("start", request.startMs > 0 ? String(format: "%.3f", Double(request.startMs) / 1000.0) : "none")
         command("loadfile", args: [request.urlString, "replace"])
         if let audioUrl = request.audioUrl, !audioUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             mpvWork.performAfter(0.2) { [weak self] in

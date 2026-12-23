@@ -1,6 +1,7 @@
 package com.nuvio.app.core.auth
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
 import io.github.jan.supabase.auth.auth
@@ -89,10 +90,28 @@ object AuthRepository {
     }
 
     suspend fun signUpWithEmail(email: String, password: String) =
-        coordinator.login(email, password, true, getString(Res.string.auth_sign_up_failed))
+        coordinator.login(email, password, true, getString(Res.string.auth_sign_up_failed), ::explainSignInFailure)
 
     suspend fun signInWithEmail(email: String, password: String) =
-        coordinator.login(email, password, false, getString(Res.string.auth_sign_in_failed))
+        coordinator.login(email, password, false, getString(Res.string.auth_sign_in_failed), ::explainSignInFailure)
+
+    /** Null keeps the plain "Sign-in failed" for what cannot be told apart. */
+    private suspend fun explainSignInFailure(error: Throwable): String? {
+        val problem = signInProblem(error) { NetworkStatusRepository.isConnectionLost() }
+        log.w { "sign-in problem=$problem status=${error.restStatus()}" }
+        val message = when (problem) {
+            SignInProblem.WrongCredentials -> Res.string.auth_problem_wrong_credentials
+            SignInProblem.EmailNotConfirmed -> Res.string.auth_problem_email_not_confirmed
+            SignInProblem.AlreadyRegistered -> Res.string.auth_problem_already_registered
+            SignInProblem.WeakPassword -> Res.string.auth_problem_weak_password
+            SignInProblem.TooManyTries -> Res.string.auth_problem_too_many_tries
+            SignInProblem.ServerTrouble -> Res.string.auth_problem_server_trouble
+            SignInProblem.Offline -> Res.string.auth_problem_offline
+            SignInProblem.ServerUnreachable -> Res.string.auth_problem_server_unreachable
+            SignInProblem.Unknown -> return null
+        }
+        return getString(message)
+    }
 
     suspend fun signOut() = coordinator.signOut(getString(Res.string.auth_sign_out_failed))
 

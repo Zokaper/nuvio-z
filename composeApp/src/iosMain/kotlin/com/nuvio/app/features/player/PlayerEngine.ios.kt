@@ -87,6 +87,9 @@ actual fun PlatformPlayerSurface(
         return
     }
 
+    // Forgotten on a reopen: the same failure twice is two failures.
+    val lastReportedError = remember(bridge) { mutableStateOf<String?>(null) }
+
     val controller = remember(bridge) {
         object : PlayerEngineController, PlayerSystemControlSource {
             override val keepsPlaybackInBackground: Boolean
@@ -120,6 +123,12 @@ actual fun PlatformPlayerSurface(
 
             override fun retry() {
                 bridge.retry()
+            }
+
+            override fun reopen(positionMs: Long, playWhenReady: Boolean) {
+                lastReportedError.value = null
+                bridge.reopen(positionMs)
+                if (playWhenReady) bridge.play() else bridge.pause()
             }
 
             override fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {
@@ -377,7 +386,6 @@ actual fun PlatformPlayerSurface(
 
     // Polling for snapshots
     LaunchedEffect(bridge) {
-        var lastReportedError: String? = null
         while (isActive) {
             // `getIsLoading` refreshes the bridge's state from mpv; everything after it reads that
             // refresh, so it stays first.
@@ -405,8 +413,8 @@ actual fun PlatformPlayerSurface(
             )
             latestOnSnapshot.value(snapshot)
             val errorMessage = bridge.getErrorMessage().ifBlank { null }
-            if (errorMessage != lastReportedError) {
-                lastReportedError = errorMessage
+            if (errorMessage != lastReportedError.value) {
+                lastReportedError.value = errorMessage
                 latestOnError.value(errorMessage)
             }
             delay(250L)

@@ -139,7 +139,9 @@ fun PlaybackLoadingHost(modifier: Modifier = Modifier) {
         }
 
         PlaybackLoadingScreen(
-            state = rendered.renderedState,
+            state = PlaybackLoadingController.stageNote
+                ?.let { rendered.renderedState.copy(stageOverride = it) }
+                ?: rendered.renderedState,
             artwork = rendered.artwork,
             logo = rendered.logo,
             title = rendered.title,

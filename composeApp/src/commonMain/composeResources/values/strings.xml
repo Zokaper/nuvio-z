@@ -517,6 +517,8 @@
     <string name="compose_player_panel_sources">Sources</string>
     <string name="compose_player_panel_streams">Streams</string>
     <string name="compose_player_playback_error">Playback error</string>
+    <string name="player_offline_title">You're offline</string>
+    <string name="player_offline_detail">Playback picks up here when you're back online</string>
     <string name="compose_player_playback_speed">Playback Speed</string>
     <string name="compose_player_playing">Playing</string>
     <string name="compose_player_fetch_subtitles">Tap to fetch subtitles</string>
@@ -2050,6 +2052,14 @@
     <string name="addon_load_manifest_failed">Unable to load manifest</string>
     <string name="app_brand_name">Nuvio</string>
     <string name="auth_account_deletion_failed">Account deletion failed</string>
+    <string name="auth_problem_already_registered">There's already an account with this email. Sign in instead.</string>
+    <string name="auth_problem_email_not_confirmed">Confirm your email first. Check your inbox for the link.</string>
+    <string name="auth_problem_offline">You're offline. Connect to the internet and try again.</string>
+    <string name="auth_problem_server_trouble">The Nuvio server is having trouble. Try again in a few minutes.</string>
+    <string name="auth_problem_server_unreachable">Couldn't reach the Nuvio server. Try again in a moment.</string>
+    <string name="auth_problem_too_many_tries">Too many tries. Wait a few minutes, then try again.</string>
+    <string name="auth_problem_weak_password">That password is too weak. Try a longer one.</string>
+    <string name="auth_problem_wrong_credentials">Wrong email or password.</string>
     <string name="auth_sign_in_failed">Sign-in failed</string>
     <string name="auth_sign_out_failed">Sign-out failed</string>
     <string name="auth_sign_up_failed">Sign-up failed</string>

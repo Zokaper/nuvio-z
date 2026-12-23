@@ -23,6 +23,7 @@ interface NuvioPlayerBridge {
     fun setSystemControlHandler(handler: PlayerSystemControlHandler?)
     fun getKeepsPlaybackInBackground(): Boolean
     fun retry()
+    fun reopen(positionMs: Long)
     fun updateNowPlayingMetadata(
         title: String,
         subtitle: String?,

@@ -80,6 +80,8 @@ data class PlaybackSelectionContext(
     val secondarySubtitleLanguage: String? = null,
     val languageStrictness: LanguageStrictness = LanguageStrictness.PREFER,
     val displayMaxHeight: Int? = null,
+    /** Whether this device can show a file whose only picture is Dolby Vision. */
+    val showsDolbyVisionOnly: Boolean = true,
     /**
      * "Prefer built-in subtitles": the subtitle language whose release-name claims earn a small
      * ranking hint. Build it with [automaticEmbeddedSubtitleLanguage] - null for Classic and every
@@ -214,6 +216,34 @@ object PlaybackSourceSelector {
     }
 
     /**
+     * [select], with the rows below [option] behind it.
+     *
+     * A row can hold a single release - the only 4K of an old show - and a chain of one ends in an error
+     * while playable 1080p releases sit unused. Lower rows only: a failure may cost quality, never
+     * raise it past what was chosen.
+     */
+    fun selectWithLowerRows(
+        option: PlaybackQualityOption,
+        options: List<PlaybackQualityOption>,
+        context: PlaybackSelectionContext,
+    ): PlaybackSelectionResult {
+        val result = select(option, context)
+        val position = options.indexOfFirst { it.id == option.id }
+        // Best available already holds the whole catalogue.
+        if (result !is PlaybackSelectionResult.Play || position < 0) return result
+        if (option.variant == PlaybackQualityOption.Variant.BEST) return result
+        val chain = mutableListOf(result.stream)
+        chain += result.fallbacks
+        options.drop(position + 1).forEach { row ->
+            val lower = select(row, context) as? PlaybackSelectionResult.Play ?: return@forEach
+            (listOf(lower.stream) + lower.fallbacks).forEach { stream ->
+                if (chain.none { it === stream }) chain += stream
+            }
+        }
+        return result.copy(fallbacks = chain.drop(1))
+    }
+
+    /**
      * The candidate [select] would start for [option], without starting it.
      *
      * The sheet describes each row by the source that will actually open, and that is not
@@ -284,6 +314,48 @@ object PlaybackSourceSelector {
             ) == null
         }
         return if (right.isEmpty()) candidates else right + wrong
+    }
+
+    /**
+     * The catalogue without releases of a different show, as long as something is left.
+     *
+     * Removed rather than moved back, unlike [byContentIdentity]: the quality rows are built from
+     * this list, and a row whose only source is another show is an offer to play the wrong thing.
+     */
+    fun withoutOtherTitles(
+        candidates: List<PlaybackSourceCandidate>,
+        context: PlaybackSelectionContext,
+    ): List<PlaybackSourceCandidate> {
+        val identity = context.identity ?: return candidates
+        val wrong = ReleaseTitleIdentity.wrongTitles(
+            // Only a real filename. An addon's display name ("Torrentio 1080p") is not a release title.
+            releaseNames = candidates.map { it.facts.filename },
+            titles = identity.titles,
+            season = identity.season,
+            episode = identity.episode,
+            episodeTitle = identity.episodeTitle,
+        )
+        if (wrong.isEmpty() || wrong.size == candidates.size) return candidates
+        return candidates.filterIndexed { index, _ -> index !in wrong }
+    }
+
+    /**
+     * The catalogue without Dolby Vision files this device would show in green and purple, as long as
+     * something is left.
+     *
+     * A web release tagged Dolby Vision and nothing else has no other picture in it. Discs always carry
+     * an ordinary HDR one, so those stay whatever their name says.
+     */
+    fun withoutUnshowableDolbyVision(
+        candidates: List<PlaybackSourceCandidate>,
+        context: PlaybackSelectionContext,
+    ): List<PlaybackSourceCandidate> {
+        if (context.showsDolbyVisionOnly) return candidates
+        val showable = candidates.filterNot { candidate ->
+            val quality = candidate.facts.releaseQuality.orEmpty().uppercase()
+            candidate.facts.dynamicRange == setOf("DOLBY_VISION") && "WEB" in quality
+        }
+        return showable.ifEmpty { candidates }
     }
 
     /**
@@ -492,15 +564,17 @@ object PlaybackSourceSelector {
 }
 
 /**
- * The requested title's identity, for [ContentIdentityGuard].
+ * The requested title's identity, for [ContentIdentityGuard] and [ReleaseTitleIdentity].
  *
- * Every field is nullable and a null always passes: the guard can only reject on two facts that
- * both exist and disagree.
+ * Every field is optional and an absent one always passes: the guards can only reject on two facts
+ * that both exist and disagree.
  */
 data class RequestedContent(
     val season: Int? = null,
     val episode: Int? = null,
     val year: Int? = null,
+    val titles: List<String> = emptyList(),
+    val episodeTitle: String? = null,
 )
 
 /**

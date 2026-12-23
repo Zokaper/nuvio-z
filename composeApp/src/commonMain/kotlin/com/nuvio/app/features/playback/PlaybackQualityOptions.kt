@@ -149,7 +149,11 @@ object PlaybackQualityOptions {
     ): List<PlaybackQualityOption> {
         if (candidates.isEmpty()) return emptyList()
 
-        val allMeasured = candidates.map { candidate ->
+        val offered = PlaybackSourceSelector.withoutUnshowableDolbyVision(
+            PlaybackSourceSelector.withoutOtherTitles(candidates, context),
+            context,
+        )
+        val allMeasured = offered.map { candidate ->
             val bitrate = bitrateMbps(candidate, context)
             val claimed = candidate.facts.resolution
             val effective = effectiveResolution(claimed, bitrate)

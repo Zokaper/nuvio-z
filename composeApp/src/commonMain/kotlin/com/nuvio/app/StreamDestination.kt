@@ -54,6 +54,7 @@ import com.nuvio.app.features.playback.PLAYBACK_PROGRESS_STALL_GRACE_MS
 import com.nuvio.app.features.playback.PlaybackLoadingActions
 import com.nuvio.app.features.playback.PlaybackLoadingBackdrop
 import com.nuvio.app.features.playback.PlaybackLoadingController
+import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.features.playback.PlaybackLoadingState
 import com.nuvio.app.features.playback.PlaybackMode
 import com.nuvio.app.features.playback.FailoverResume
@@ -149,6 +150,24 @@ private data class PendingP2pStreamOpen(
  * without the reader having to know the code is split across two files.
  */
 private val streamLog = Logger.withTag("PlaybackStartup")
+
+/** Preparing a link fails for every source while offline, so wait and ask for the same one again. */
+private suspend fun resolveOnceConnected(
+    offlineStage: String,
+    resolve: suspend () -> DirectDebridPlayableResult,
+): DirectDebridPlayableResult {
+    while (true) {
+        val result = resolve()
+        if (result is DirectDebridPlayableResult.Success || !NetworkStatusRepository.isConnectionLost()) return result
+        streamLog.w { "debrid resolve failed with no connection: waiting" }
+        PlaybackLoadingController.stageNote = offlineStage
+        try {
+            NetworkStatusRepository.awaitConnection()
+        } finally {
+            PlaybackLoadingController.stageNote = null
+        }
+    }
+}
 
 internal fun buildP2pPlayerLaunch(
     launch: StreamLaunch,
@@ -283,6 +302,7 @@ internal fun StreamDestination(
     // outlive the sheet, which leaves composition the moment `onDismiss` runs.
     var exitRequested by rememberSaveable(route.launchId) { mutableStateOf(false) }
     val noAutomaticSourceMessage = stringResource(Res.string.playback_quality_no_match)
+    val offlineStage = stringResource(Res.string.player_offline_title)
     val hostSourceUnavailableMessage = stringResource(Res.string.watch_party_host_source_unavailable)
 
     /**
@@ -887,6 +907,8 @@ internal fun StreamDestination(
                     season = launch.seasonNumber,
                     episode = launch.episodeNumber,
                     year = requestedYear,
+                    titles = listOf(launch.title),
+                    episodeTitle = launch.episodeTitle,
                 )
             } else {
                 null
@@ -1280,11 +1302,13 @@ internal fun StreamDestination(
         } else if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(selectedStream)) {
             StreamsRepository.setOverlayVisible(true, getString(Res.string.debrid_resolving_stream))
             when (
-                val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
-                    stream = selectedStream,
-                    season = launch.seasonNumber,
-                    episode = launch.episodeNumber,
-                )
+                val resolved = resolveOnceConnected(offlineStage) {
+                    DirectDebridPlaybackResolver.resolveToPlayableStream(
+                        stream = selectedStream,
+                        season = launch.seasonNumber,
+                        episode = launch.episodeNumber,
+                    )
+                }
             ) {
                 is DirectDebridPlayableResult.Success -> {
                     streamLog.i {
@@ -1734,8 +1758,9 @@ internal fun StreamDestination(
      */
     fun startAutoSelectedPlayback(option: PlaybackQualityOption) {
         when (
-            val result = PlaybackSourceSelector.select(
+            val result = PlaybackSourceSelector.selectWithLowerRows(
                 option = option,
+                options = playbackQualityOptions,
                 context = playbackSelectionContext,
             )
         ) {

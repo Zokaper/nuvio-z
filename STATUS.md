@@ -31,6 +31,27 @@ built here.
 
 After those fixes only the focused tests were rerun, not the full suite.
 
+**Second round, same day (debug 120 / desktop 141):**
+
+- **A lost connection is waited out** (`PlayerConnectionHold`). Before an error, a dead start or a six-second stall is
+  blamed on a source, the app asks whether anything is reachable. If not it says "You're offline", waits, and reopens
+  the same source at the same spot. Debrid link preparation waits too. Home servers and downloads are exempt.
+- **Wrong shows** (`ReleaseTitleIdentity`): on the real Baki list 133 of 253 results are removed and all 133 are other
+  shows. Next episodes had no identity check at all; now they have the same one.
+- **Backups below the chosen quality.** A row with one release had no backup. The rows under it now follow, never above.
+- **Dolby Vision-only web files** are left out of automatic picks on Android devices with no Dolby Vision decoder. They
+  play in green and purple there. A manual pick still can. macOS and Linux use mpv's older renderer and may have the same
+  fault; not checked.
+- `PrematureEndOfStreamGuard` is shared, so a dropped stream no longer counts as a finished episode on phones.
+- Sign-in names the problem: wrong email or password, unconfirmed email, too many tries, server trouble, offline.
+
+Checked on the S20+ by cutting only the app's internet: libmpv held at 11:31 and continued from there; ExoPlayer failed
+outright, held at 1:09 and continued from there; same source both times. Baki S1E1 opened the 2018 show, with two 1080p
+backups behind its only 4K release. VisionQuest S1E1 went from green and purple to correct colours, still 4K. Not checked
+on a device: a backup actually taking over, the shared end-of-stream guard, sign-in wording, and all of iOS.
+
+`testAndroidHostTest`: 3,922 tests, 0 failures. iOS code (`MPVPlayerBridge.reopenPlayback`) is not compiled locally.
+
 ## Critical hotfix: desktop released, mobile linker retry
 
 | Family | Default branch | Published stable | Current candidate |

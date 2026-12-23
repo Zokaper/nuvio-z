@@ -4,6 +4,7 @@ import com.nuvio.app.features.player.DeviceLanguagePreferences
 import com.nuvio.app.features.player.PlayerSettingsUiState
 import com.nuvio.app.features.player.forTitle
 import com.nuvio.app.platformDisplayMaxHeight
+import com.nuvio.app.showsDolbyVisionOnly
 
 /**
  * The one way settings become a [PlaybackSelectionContext].
@@ -72,6 +73,7 @@ internal fun playbackSelectionContextOf(
         dynamicRangePolicy = settings.playbackDynamicRangePolicy,
         audioPreference = settings.playbackAudioPreference,
         displayMaxHeight = displayMaxHeight,
+        showsDolbyVisionOnly = showsDolbyVisionOnly,
         preferredEmbeddedSubtitleLanguage = preferredEmbeddedSubtitleLanguage,
     )
 }

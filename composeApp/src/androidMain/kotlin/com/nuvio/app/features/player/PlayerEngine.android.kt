@@ -261,7 +261,6 @@ private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybac
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
     }
 
-@androidx.annotation.OptIn(UnstableApi::class)
 /** `reason` is `error` for a failed load or read; `stop` and `redirect` are ordinary replacements. */
 internal fun mpvEndedInError(endFileJson: String): Boolean =
     Regex("\"reason\"\\s*:\\s*\"error\"").containsMatchIn(endFileJson)
@@ -269,6 +268,7 @@ internal fun mpvEndedInError(endFileJson: String): Boolean =
 /** Long enough for a replacement load to announce itself. */
 private const val MPV_FAILURE_SETTLE_MS = 500L
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun ExoPlayerSurface(
     sourceUrl: String,
@@ -1007,6 +1007,12 @@ private fun ExoPlayerSurface(
                     exoPlayer.playWhenReady = true
                 }
 
+                override fun reopen(positionMs: Long, playWhenReady: Boolean) {
+                    exoPlayer.seekTo(positionMs)
+                    exoPlayer.prepare()
+                    exoPlayer.playWhenReady = playWhenReady
+                }
+
                 override fun setPlaybackSpeed(speed: Float) {
                     exoPlayer.setPlaybackSpeed(speed)
                 }
@@ -1667,8 +1673,10 @@ private class NuvioLibmpvView(
         }
     }
 
-    private fun loadCurrentSourceNow(playWhenReady: Boolean) {
+    private fun loadCurrentSourceNow(playWhenReady: Boolean, startMs: Long = 0L) {
         val sourceUrl = currentSourceUrl ?: return
+        // Applies to every later load too, so it is always written.
+        mpv.setPropertyString("start", if (startMs > 0L) "${startMs / 1000.0}" else "none")
         applyRequestHeadersNow(currentRequestHeaders)
         setPausedNow(!playWhenReady)
         mpv.setPropertyString("aid", "auto")
@@ -1837,6 +1845,10 @@ private class NuvioLibmpvView(
 
             override fun retry() {
                 executeMpv { loadCurrentSourceNow(playWhenReady = true) }
+            }
+
+            override fun reopen(positionMs: Long, playWhenReady: Boolean) {
+                executeMpv { loadCurrentSourceNow(playWhenReady, startMs = positionMs) }
             }
 
             override suspend fun getMediaInfo(): PlayerMediaInfo = mediaInfo()
@@ -2265,6 +2277,8 @@ private fun ExoPlayer.restoreTrackSelection(selection: TrackSelectionSnapshot): 
 
 private fun PlaybackException.isConnectionFailure(): Boolean =
     errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        // How a connection that breaks in the middle of a read is reported.
+        errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
         errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
 
 private fun PlaybackException.isDecoderFailure(): Boolean =

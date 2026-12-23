@@ -533,6 +533,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
     val openingOverlayWanted = playerSettingsUiState.showLoadingOverlay &&
         !firstFrameReached &&
         (errorMessage == null || launchSourceChainActive)
+    val connectionStatus = rememberConnectionStatus()
     val waitingForHostToPlay = activeParty?.takeIf { party ->
         party.hostProfileId != watchPartyUiState.activeProfileId &&
             party.status in setOf(WatchPartyStatus.lobby, WatchPartyStatus.paused) &&
@@ -934,7 +935,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
         // `LocalDensity` here is already `platformDensity x effectiveDesktopUiScale` - see
         // `NuvioTheme` - so dividing the two recovers the scale the browser needs to match.
         openingScale = LocalDensity.current.density / LocalNuvioPlatformDensity.current.density,
-        openingStageLabel = waitingForHostToPlay ?: p2pInitialLoadingMessage
+        openingStageLabel = connectionStatus?.text ?: waitingForHostToPlay ?: p2pInitialLoadingMessage
             ?: stringResource(Res.string.playback_progress_starting),
         openingAttemptLabel = if (openingLoadingState.showsAttempt) {
             stringResource(
@@ -965,7 +966,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             .providerLine(openingLoadingState.facts)
             .orEmpty(),
         openingReleaseName = openingLoadingState.releaseName.orEmpty(),
-        partyStatus = partyStatusBridgeState(partyStatusLine, suppressed = playerControlsLocked),
+        partyStatus = connectionStatus ?: partyStatusBridgeState(partyStatusLine, suppressed = playerControlsLocked),
         watchTogether = watchTogetherBridge,
         partyTransportLocked = activeParty != null && !partyMayControl,
         partyHostName = activeParty?.let { party ->
@@ -1091,7 +1092,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
                     playerLifecycleController = controller
                     playerControllerSourceUrl = surfaceSource?.sourceUrl
                 },
-                onSnapshot = { snapshot ->
+                onSnapshot = { raw ->
+                    val snapshot = if (isDesktop) raw else guardStreamEnd(raw)
                     val wasPlaying = playbackSnapshot.isPlaying
                     // Upstream's keyed update: it stamps `playbackSnapshotKey`, which the next-episode
                     // threshold and the restored launch both require, keeps the duration an ended
@@ -1126,16 +1128,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
                     observePlaybackForNetworkEstimate()
                     observePlaybackForThroughput()
                 },
-                onError = { message ->
-                    if (message != null && tryRefreshCredentialedSourceAfterError(message)) {
-                        return@PlatformPlayerSurface
-                    }
-                    // The whole tail lives in `failPlaybackFatally` so that the credential
-                    // refresh can reach it too: that path answers `true` here before it knows
-                    // whether a replacement exists, so its own dead ends are the only thing
-                    // left that can advance the chain.
-                    failPlaybackFatally(message)
-                },
+                // The whole tail lives in `failPlaybackFatally` so that the credential refresh can
+                // reach it too: that path answers `true` before it knows whether a replacement
+                // exists, so its own dead ends are the only thing left that can advance the chain.
+                onError = { message -> handlePlaybackError(message) },
             )
         }
 
@@ -1187,7 +1183,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
         if (!isDesktop && !rememberIsInPictureInPicture()) {
             MobilePartyOverlays(
                 // Unsuppressed: the pill outlives a lock, only its buttons do not.
-                partyStatus = partyStatusBridgeState(partyStatusLine),
+                partyStatus = connectionStatus ?: partyStatusBridgeState(partyStatusLine),
                 state = playerControlsState,
                 locked = playerControlsLocked,
                 // Density and slot only; whether the pill shows never depends on the chrome.
@@ -2442,7 +2438,7 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<Pla
 @Composable
 private fun PlayerScreenRuntime.buildPlayerControlEpisodeQualityItems(): List<PlayerControlSourceItem> {
     val episode = episodeStreamsPanelState.selectedEpisode ?: return emptyList()
-    val context = streamlinedEpisodeSelectionContext(playerSettingsUiState, episode)
+    val context = streamlinedEpisodeSelectionContext(playerSettingsUiState, episode, showTitle = title)
     return episodeQualityChoices(episodeStreamsRepoState, context).mapIndexed { index, choice ->
         when (choice) {
             is EpisodeQualityChoice.Option -> {
@@ -3040,6 +3036,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
                 language = metaUiState.meta?.language,
                 country = metaUiState.meta?.country,
             ) ?: args.contentLanguage,
+            identity = requestedEpisode(episode, title),
         )
         val candidates = episodeStreamsRepoState.groups.flatMapIndexed { addonOrder, group ->
             group.streams.map { stream ->
@@ -3063,7 +3060,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             isMeasuringConnection = false,
             onRetestConnection = null,
             onOptionSelected = { option ->
-                when (val result = PlaybackSourceSelector.select(option, selectionContext)) {
+                when (val result = PlaybackSourceSelector.selectWithLowerRows(option, options, selectionContext)) {
                     is PlaybackSelectionResult.Play -> {
                         episodeQualitySheetEpisode = null
                         controlsVisible = true

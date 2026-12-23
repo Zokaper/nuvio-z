@@ -34,7 +34,7 @@ class PlayerSnapshotRoutingTest {
     /** The surface's snapshot callback, up to the error callback that follows it. */
     private fun onSnapshotHandler(): String {
         val ui = sourceFile("PlayerScreenRuntimeUi.kt")
-        val start = ui.indexOf("onSnapshot = { snapshot ->")
+        val start = ui.indexOf("onSnapshot = { raw ->")
         assertTrue(start >= 0, "the player surface no longer has an onSnapshot callback")
         val end = ui.indexOf("onError = {", start)
         assertTrue(end > start, "could not find the end of the onSnapshot callback")
@@ -54,7 +54,7 @@ class PlayerSnapshotRoutingTest {
     fun snapshotsAreNotAssignedDirectly() {
         val handler = onSnapshotHandler()
         assertFalse(
-            Regex("""playbackSnapshot\s*=\s*snapshot\b""").containsMatchIn(handler),
+            Regex("""playbackSnapshot\s*=\s*(snapshot|raw)\b""").containsMatchIn(handler),
             "assigning playbackSnapshot directly skips the playback key and the scrub release:\n$handler",
         )
     }

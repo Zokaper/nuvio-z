@@ -96,6 +96,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         BindSocialPresenceEffect()
         BindWatchPartyEffect()
     }
+    BindConnectionHoldEffect()
     val currentFeedback = liveGestureFeedback ?: gestureFeedback
     LaunchedEffect(currentFeedback) {
         if (currentFeedback != null) {
@@ -168,6 +169,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         playerControllerSourceUrl = null
         playbackSnapshot = PlayerPlaybackSnapshot()
         playbackSnapshotKey = null
+        if (!isContinuation) lastPlayedPositionMs = 0L
         isScrubbingTimeline = false
         scrubbingPositionMs = null
         liveGestureFeedback = null
@@ -511,7 +513,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // in eight seconds, and it could not see a buffer, so a debrid mint or a large remux
         // doing exactly the right thing was killed, three candidates in a row, and blamed on the
         // catalogue. See `PlaybackStartupWatchdog` for the whole argument.
-        val startedAt = TimeSource.Monotonic.markNow()
+        var startedAt = TimeSource.Monotonic.markNow()
         var watch = PlaybackStartupWatchdog.initial()
         startupLog.i {
             "watchdog armed: attempt=${activePlaybackAttempt} candidate=$activeStreamTitle " +
@@ -522,6 +524,13 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         var lastLoggedHold = partyStartupHold
         while (true) {
             delay(PlaybackStartupWatchdog.POLL_INTERVAL_MS)
+            if (connectionLost) {
+                // Time spent offline is not this source's, and it starts over when it is reopened.
+                startedAt = TimeSource.Monotonic.markNow()
+                watch = PlaybackStartupWatchdog.initial()
+                lastLoggedProgressMs = 0L
+                continue
+            }
             val snapshot = playbackSnapshot
             val sample = PlaybackStartupWatchdog.PlaybackStartupSample(
                 elapsedMs = startedAt.elapsedNow().inWholeMilliseconds,
@@ -626,6 +635,12 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                     return@LaunchedEffect
                 }
                 PlaybackStartupWatchdog.Verdict.Abandon -> {
+                    if (waitOutLostConnection(sourceFailed = true)) {
+                        startedAt = TimeSource.Monotonic.markNow()
+                        watch = PlaybackStartupWatchdog.initial()
+                        lastLoggedProgressMs = 0L
+                        continue
+                    }
                     val reason = watch.reason
                     // ⚠ **A source abandoned in silence is unfalsifiable from outside a device.**
                     // This is the same rule `NetworkStrengthProbe` carries: "cannot measure" and
@@ -1314,7 +1329,7 @@ internal fun PlayerScreenRuntime.failPlaybackFatally(message: String?) {
         FailoverResume.record(
             videoId = activeVideoId,
             hasStarted = firstFrameReached,
-            lastPlayedMs = playbackSnapshot.positionMs,
+            lastPlayedMs = lastPlayedPositionMs,
         )
         args.onFatalPlaybackError?.invoke()
     }
@@ -1343,7 +1358,7 @@ internal fun PlayerScreenRuntime.tryRefreshCredentialedSourceAfterError(message:
     credentialRefreshesUsed += 1
     credentialRefreshAttemptedSourceUrl = failedUrl
 
-    val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val savedPositionMs = lastPlayedPositionMs.takeIf { it > 0L } ?: activeInitialPositionMs.coerceAtLeast(0L)
     val identity = RefreshIdentity(
         addonId = activeProviderAddonId,
         addonName = activeProviderName,
@@ -1443,7 +1458,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     val failedUrl = activeSourceUrl
     if (credentialRefreshAttemptedSourceUrl == failedUrl) return false
     credentialRefreshAttemptedSourceUrl = failedUrl
-    val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val savedPositionMs = lastPlayedPositionMs.takeIf { it > 0L } ?: activeInitialPositionMs.coerceAtLeast(0L)
     errorMessage = null
     credentialRefreshJob = scope.launch {
         val playback = ServerPlayback.fallback(failedUrl)

@@ -31,6 +31,9 @@ object PlaybackLoadingController {
     var session by mutableStateOf<PlaybackLoadingSession?>(null)
         private set
 
+    /** Replaces the stage line while something other than the source is holding things up. */
+    var stageNote by mutableStateOf<String?>(null)
+
     private var nextToken: Long = 1L
 
     // ⚠ **Every open and close says who asked.** Debug 83: a loading surface (token 4) opened

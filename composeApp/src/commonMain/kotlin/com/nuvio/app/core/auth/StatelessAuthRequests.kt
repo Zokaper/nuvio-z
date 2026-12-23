@@ -20,7 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** Never carries server bodies, request credentials or SDK error-parser side effects. */
-internal class AuthHttpFailure(val status: Int, val invalidSession: Boolean) :
+internal class AuthHttpFailure(val status: Int, val invalidSession: Boolean, val code: String? = null) :
     Exception("Auth request rejected (HTTP $status)")
 
 /**
@@ -31,6 +31,7 @@ internal class AuthHttpFailure(val status: Int, val invalidSession: Boolean) :
 @OptIn(SupabaseInternal::class)
 internal class StatelessAuthRequests(private val client: SupabaseClient) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val ERROR_CODE = Regex("[a-z][a-z_]+")
 
     suspend fun user(accessToken: String): UserInfo = decode(request("user", HttpMethod.Get, accessToken))
 
@@ -82,10 +83,18 @@ internal class StatelessAuthRequests(private val client: SupabaseClient) {
                             ("jwt" in value && listOf("invalid", "expired", "malformed").any { marker -> marker in value })
                     }
             }.getOrDefault(false)
-            throw AuthHttpFailure(response.status.value, invalid)
+            throw AuthHttpFailure(response.status.value, invalid, errorCode(text))
         }
         return text
     }
+
+    /** The server's own short name for the failure. Never its message, which can repeat the request. */
+    private fun errorCode(text: String): String? = runCatching {
+        val fields = json.decodeFromString<JsonObject>(text)
+        listOf("error_code", "code", "error")
+            .mapNotNull { fields[it]?.jsonPrimitive?.contentOrNull }
+            .firstOrNull { it.length <= 40 && it.matches(ERROR_CODE) }
+    }.getOrNull()
 
     private inline fun <reified T> decode(text: String): T = try {
         json.decodeFromString<T>(text)

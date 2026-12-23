@@ -123,6 +123,7 @@ kotlinc -nowarn -cp "$CP_BUILD:$CP_JSON" -Xplugin="$WORK/serialization-plugin-${
   "$M/features/playback/StreamRouteSurface.kt" \
   "$M/features/playback/PlaybackModeRouter.kt" \
   "$M/features/playback/ContentIdentityGuard.kt" \
+  "$M/features/playback/ReleaseTitleIdentity.kt" \
   "$M/features/playback/PlaybackLoadingState.kt" \
   "$M/features/playback/SourceLanguageInference.kt" \
   "$M/features/playback/PlaybackLoadingSession.kt" \
@@ -141,6 +142,7 @@ kotlinc -nowarn -cp "$CP_BUILD:$CP_JSON" -Xplugin="$WORK/serialization-plugin-${
   "$T/features/playback/StickySourcePinTest.kt" \
   "$T/features/playback/PlaybackLoadingStateTest.kt" \
   "$T/features/playback/ContentIdentityGuardTest.kt" \
+  "$T/features/playback/ReleaseTitleIdentityTest.kt" \
   "$T/features/playback/PlaybackLoadingSessionTest.kt" \
   "$T/features/playback/PlaybackEntranceMotionTest.kt" \
   2>&1 | { grep -v "^warning:" | grep -v "Picked up JAVA" || true; }
@@ -161,6 +163,7 @@ java -cp "$WORK/out-selection:$CP_RUN:$CP_JSON" org.junit.runner.JUnitCore \
   com.nuvio.app.features.playback.PlaybackLoadingStateTest \
   com.nuvio.app.features.playback.PlaybackLoadingSessionTest \
   com.nuvio.app.features.playback.PlaybackEntranceMotionTest \
+  com.nuvio.app.features.playback.ReleaseTitleIdentityTest \
   com.nuvio.app.features.playback.ContentIdentityGuardTest 2>&1 | grep -v "Picked up JAVA_TOOL"
 
 # --- Group 2: standalone rules; download queue models are data-only neighbours ---------------

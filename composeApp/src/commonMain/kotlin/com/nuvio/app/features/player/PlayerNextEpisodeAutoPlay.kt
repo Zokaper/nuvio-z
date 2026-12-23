@@ -98,6 +98,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
      * arms its chain - cannot reach here. The player holds these instead.
      */
     onFallbacksChanged: (List<StreamItem>) -> Unit,
+    showTitle: String? = null,
     isRequestCurrent: () -> Boolean,
     shouldCountDownBeforePlayback: () -> Boolean,
     onResult: (PlayerNextEpisodeResolutionResult, MetaVideo) -> Unit,
@@ -232,7 +233,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             // The same preferences the first episode was picked with. Applying them only at the
             // stream route would mean a user's codec or HDR choice held until the next episode
             // auto-played and then quietly stopped. Shared with the in-player Streamlined chooser.
-            val selectionContext = streamlinedEpisodeSelectionContext(settings, nextVideo)
+            val selectionContext = streamlinedEpisodeSelectionContext(settings, nextVideo, showTitle = showTitle)
             val candidates = streams.mapIndexed { index, stream ->
                 PlaybackSourceCandidate(
                     stream = stream,
@@ -249,7 +250,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 estimatedMbps = NetworkQualityRepository.current().estimatedMbps,
                 context = selectionContext,
             ) ?: return null
-            return when (val result = PlaybackSourceSelector.select(option, selectionContext)) {
+            return when (val result = PlaybackSourceSelector.selectWithLowerRows(option, options, selectionContext)) {
                 is PlaybackSelectionResult.Play -> {
                     // The rest of the ranked row, so a source that dies mid-binge advances
                     // instead of dropping the user into a manual list. Capped at the same

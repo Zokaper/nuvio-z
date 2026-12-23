@@ -242,6 +242,22 @@ internal class PlayerScreenRuntime(
     val playerReleaseSurfaceRetention = PlayerReleaseSurfaceRetention()
     var playerControllerSourceUrl by mutableStateOf<String?>(null)
     var errorMessage by mutableStateOf<String?>(null)
+
+    /** Playback is waiting for the connection to come back; see `PlayerConnectionHold.kt`. */
+    var connectionLost by mutableStateOf(false)
+    var connectionCheckJob: Job? = null
+    val streamEndGuard = PrematureEndOfStreamGuard()
+
+    /**
+     * The last position this source really played at.
+     *
+     * Not the snapshot's: libmpv reports zero once a file has failed, which is exactly when the
+     * position is needed.
+     */
+    var lastPlayedPositionMs = 0L
+
+    /** Where the next source for this episode starts, when the one before it died. Used once. */
+    var fallbackResume: Pair<String, Long>? = null
     var isScrubbingTimeline by mutableStateOf(false)
     var scrubbingPositionMs by mutableStateOf<Long?>(null)
     var pausedOverlayVisible by mutableStateOf(false)

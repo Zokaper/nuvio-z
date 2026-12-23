@@ -39,6 +39,9 @@ interface PlayerEngineController {
     }
     fun seekBy(offsetMs: Long)
     fun retry()
+
+    /** Opens the current source again at [positionMs], after a failure that was not its fault. */
+    fun reopen(positionMs: Long, playWhenReady: Boolean) = retry()
     fun setPlaybackSpeed(speed: Float)
     fun setMuted(muted: Boolean) {}
     fun getAudioTracks(): List<AudioTrack>

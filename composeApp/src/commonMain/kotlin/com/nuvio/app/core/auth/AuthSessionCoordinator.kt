@@ -151,12 +151,18 @@ internal class AuthSessionCoordinator(
         mutableState.value = machine.authState
     }
 
-    suspend fun login(email: String, password: String, signUp: Boolean, failureMessage: String): Result<Unit> {
+    suspend fun login(
+        email: String,
+        password: String,
+        signUp: Boolean,
+        failureMessage: String,
+        explain: suspend (Throwable) -> String? = { null },
+    ): Result<Unit> {
         val cleanEmail = email.trim()
         val epoch = begin {
             if (signUp) InFlightAuthIntent.EmailSignUp(it, cleanEmail) else InFlightAuthIntent.EmailSignIn(it, cleanEmail)
         }
-        return operation(epoch, failureMessage) {
+        return operation(epoch, failureMessage, explain = explain) {
             val session = port.login(cleanEmail, password, signUp)
             if (session == null && signUp) {
                 // Email confirmation can create a user without creating a session.
@@ -258,6 +264,7 @@ internal class AuthSessionCoordinator(
         epoch: Long,
         failureMessage: String,
         cleanupEvenIfQueued: Boolean = false,
+        explain: suspend (Throwable) -> String? = { null },
         block: suspend () -> Unit,
     ): Result<Unit> = try {
         mutations.withLock {
@@ -269,10 +276,11 @@ internal class AuthSessionCoordinator(
             Result.success(Unit)
         }
     } catch (error: Throwable) {
+        val message = if (error is CancellationException) null else explain(error) ?: failureMessage
         synchronized(lock) {
             if (owns(epoch)) {
                 machine = AuthStateMachine.onExplicitSignInFailed(machine, epoch)
-                if (error !is CancellationException) mutableError.value = failureMessage
+                if (message != null) mutableError.value = message
             }
         }
         // The diagnostic channel intentionally receives neither errors nor request/session identities.

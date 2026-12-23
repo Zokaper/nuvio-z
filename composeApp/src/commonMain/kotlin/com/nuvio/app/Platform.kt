@@ -12,4 +12,7 @@ internal expect val isWindows: Boolean
 
 expect fun platformDisplayMaxHeight(): Int?
 
+/** False where a Dolby Vision file with no ordinary HDR picture inside it plays in green and purple. */
+internal expect val showsDolbyVisionOnly: Boolean
+
 internal expect val supportsPosterNavigationMotion: Boolean

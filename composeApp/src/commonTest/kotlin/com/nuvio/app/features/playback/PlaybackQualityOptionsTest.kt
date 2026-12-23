@@ -1129,6 +1129,46 @@ class PlaybackQualityOptionsTest {
         assertEquals("1080p-cam", chosen?.candidates?.first()?.stream?.name)
     }
 
+    @Test
+    fun aRowWithOneSourceFallsBackToLowerRowsOnly() {
+        val context = PlaybackSelectionContext(isEpisode = true, runtimeMinutes = 45)
+        val options = PlaybackQualityOptions.build(
+            listOf(
+                candidate("uhd", VideoResolution.UHD_2160, 6.0),
+                candidate("fhd-a", VideoResolution.FULL_HD_1080, 2.0),
+                candidate("fhd-b", VideoResolution.FULL_HD_1080, 1.9),
+                candidate("hd", VideoResolution.HD_720, 0.8),
+            ),
+            context,
+        )
+        fun chain(resolution: VideoResolution): List<String?> {
+            val option = options.first { it.resolution == resolution }
+            val play = PlaybackSourceSelector.selectWithLowerRows(option, options, context) as PlaybackSelectionResult.Play
+            return (listOf(play.stream) + play.fallbacks).map { it.name }
+        }
+        assertEquals("uhd", chain(VideoResolution.UHD_2160).first())
+        assertEquals(setOf("uhd", "fhd-a", "fhd-b", "hd"), chain(VideoResolution.UHD_2160).toSet())
+        assertEquals(setOf("fhd-a", "fhd-b", "hd"), chain(VideoResolution.FULL_HD_1080).toSet())
+        assertEquals(listOf<String?>("hd"), chain(VideoResolution.HD_720))
+    }
+
+    @Test
+    fun dolbyVisionOnlyFilesAreLeftOutWhereTheyCannotBeShown() {
+        fun ranged(name: String, quality: String, vararg range: String) =
+            candidate(name, VideoResolution.UHD_2160, 7.0, releaseQuality = quality)
+                .let { it.copy(facts = it.facts.copy(dynamicRange = range.toSet())) }
+        val webOnly = ranged("web-dv", "WEB-DL", "DOLBY_VISION")
+        val webBoth = ranged("web-dv-hdr", "WEB-DL", "DOLBY_VISION", "HDR10")
+        val disc = ranged("disc-dv", "REMUX", "DOLBY_VISION")
+        val context = PlaybackSelectionContext(isEpisode = true, showsDolbyVisionOnly = false)
+        fun names(all: List<PlaybackSourceCandidate>, using: PlaybackSelectionContext) =
+            PlaybackSourceSelector.withoutUnshowableDolbyVision(all, using).map { it.stream.name }
+
+        assertEquals(listOf("web-dv-hdr", "disc-dv"), names(listOf(webOnly, webBoth, disc), context))
+        assertEquals(listOf("web-dv"), names(listOf(webOnly), context))
+        assertEquals(3, names(listOf(webOnly, webBoth, disc), context.copy(showsDolbyVisionOnly = true)).size)
+    }
+
     private fun candidate(
         name: String,
         resolution: VideoResolution?,

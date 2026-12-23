@@ -8,6 +8,7 @@ import com.nuvio.app.features.playback.PlaybackSelectionContext
 import com.nuvio.app.features.playback.PlaybackSelectionResult
 import com.nuvio.app.features.playback.PlaybackSourceCandidate
 import com.nuvio.app.features.playback.PlaybackSourceSelector
+import com.nuvio.app.features.playback.RequestedContent
 import com.nuvio.app.features.playback.automaticEmbeddedSubtitleLanguage
 import com.nuvio.app.features.playback.playbackSelectionContextOf
 import com.nuvio.app.features.streams.StreamItem
@@ -36,17 +37,27 @@ internal sealed interface EpisodeQualityPick {
     data object ShowSourceList : EpisodeQualityPick
 }
 
+/** What a later episode's sources are checked against, as the first episode's already were. */
+internal fun requestedEpisode(episode: MetaVideo, showTitle: String?): RequestedContent = RequestedContent(
+    season = episode.season,
+    episode = episode.episode,
+    titles = listOfNotNull(showTitle),
+    episodeTitle = episode.title,
+)
+
 /** The selection context Streamlined picks the next episode with - also the autoplay-next selector's. */
 internal fun streamlinedEpisodeSelectionContext(
     settings: PlayerSettingsUiState,
     episode: MetaVideo,
     displayMaxHeight: Int? = com.nuvio.app.platformDisplayMaxHeight(),
     contentOriginalLanguage: String? = null,
+    showTitle: String? = null,
 ): PlaybackSelectionContext = playbackSelectionContextOf(
     settings = settings,
     isEpisode = true,
     runtimeMinutes = episode.runtime,
     contentOriginalLanguage = contentOriginalLanguage,
+    identity = requestedEpisode(episode, showTitle),
     displayMaxHeight = displayMaxHeight,
     // Picking the next episode's source here is automatic; the mode check inside keeps Classic out.
     preferredEmbeddedSubtitleLanguage = automaticEmbeddedSubtitleLanguage(
