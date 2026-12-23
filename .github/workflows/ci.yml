@@ -109,14 +109,18 @@ jobs:
       # `androidFullHostTest` ever ran here - including the guard for the debug update channel,
       # which the Phase 6 convergence broke without a single red test (e606c2290: `.29` could not
       # see `.30`). The full distribution is the one the debug channel ships.
-      - name: Guard the Android update channel (full distribution)
+      - name: Guard the update channel and profile creation (full distribution)
         run: |
           set -o pipefail
-          ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full --tests 'com.nuvio.app.features.updater.AndroidUpdateChannelTest' --console=plain 2>&1 | tee build.log || {
-            echo "::error::The Android debug/stable update channel wiring is broken"
+          ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full --tests 'com.nuvio.app.features.updater.AndroidUpdateChannelTest' --tests 'com.nuvio.app.features.profiles.ProfileCreationTest' --console=plain 2>&1 | tee build.log || {
+            echo "::error::The update channel wiring or profile creation is broken"
             grep -E '^e: ' build.log | head -60
             exit 1
           }
+          # ProfileCreationTest skips itself outside the full distribution, and a skip looks like a pass.
+          report=$(find composeApp/build/test-results -name 'TEST-*ProfileCreationTest.xml' | head -1)
+          grep -m1 '<testsuite ' "$report"
+          grep -m1 '<testsuite ' "$report" | grep -q 'skipped="0"'
 
       - name: Build debug APK
         run: |
