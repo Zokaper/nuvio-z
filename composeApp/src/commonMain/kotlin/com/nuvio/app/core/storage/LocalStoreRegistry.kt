@@ -100,6 +100,7 @@ internal object LocalStoreRegistry {
         account("nuvio_social_popups"),
         account("nuvio_social_features"),
         account("nuvio_language_preferences"),
+        account("nuvio_playback_recovery"),
         account("nuvio_autosync_settings"),
         // Which profile this phone's push token is registered for: cleared, so a signed-out phone drops its pushes.
         account("nuvio_social_push"),
