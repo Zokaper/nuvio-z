@@ -32,7 +32,7 @@ data class DownloadsSummary(
     val pausedCount: Int = 0,
 ) {
     /**
-     * Nothing is moving or being prepared, and what is left is paused: "Downloads paused ·
+     * Nothing is moving or being prepared, and what is left is paused: "Downloads paused Â·
      * 4 remaining" with Resume. `.54`: pausing everything used to remove the notification, so
      * unfinished work vanished from the shade.
      */
