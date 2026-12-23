@@ -254,6 +254,30 @@ internal actual object DownloadsPlatformDownloader {
                         .execute()
                 }
 
+                if (responseIsMisplacedRange(response.code, resumeFromBytes, response.header("Content-Range"))) {
+                    response.close()
+                    val wasResuming = attemptedRangeRequest
+                    tempFile.delete()
+                    resumeFromBytes = 0L
+                    downloadedBytes = 0L
+                    attemptedRangeRequest = false
+                    if (wasResuming) {
+                        response = handle
+                            .attachCall(client.newCall(buildRequest(null)))
+                            .execute()
+                    }
+                    if (!wasResuming || responseIsMisplacedRange(response.code, 0L, response.header("Content-Range"))) {
+                        val statusCode = response.code
+                        response.close()
+                        listener.onFailed(
+                            DownloadFailureReason.Transient,
+                            runBlocking { getString(Res.string.downloads_error_http_failed, statusCode) },
+                            0L,
+                        )
+                        return@launch
+                    }
+                }
+
                 if (!response.isSuccessful) {
                     val statusCode = response.code
                     response.close()
@@ -267,7 +291,12 @@ internal actual object DownloadsPlatformDownloader {
 
                 response.use { openResponse ->
                     val isPartialResume =
-                        responseAppendsToPartial(attemptedRangeRequest, openResponse.code, resumeFromBytes)
+                        responseAppendsToPartial(
+                            attemptedRangeRequest,
+                            openResponse.code,
+                            resumeFromBytes,
+                            openResponse.header("Content-Range"),
+                        )
                     val appendToTemp = isPartialResume
                     val startingBytes = if (appendToTemp) resumeFromBytes else 0L
 

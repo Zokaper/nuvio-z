@@ -104,6 +104,26 @@ the buffer ran out got the same hour-plus episode every time, whichever had been
   fixed file for any episode. It is not cached, so it was not opened. Which code would have picked it is not known. New code
   cannot: a renewed link must be the same file, and replacements may not be bigger.
 
+## Data-loss fixes (2026-12-23, unreleased)
+
+Branch `claude/data-loss-fixes` in both Kotlin repositories, from `main` (0.6.2-z5) and `Dev` (0.1.31-alpha-z4).
+Found while surveying upstream; the survey is `Nuvio Z/PLAN-upstream-sync-2026-12.md`. Not merged, no version bump.
+
+- **Creating a profile could replace the primary one** (both). After a failed read the list in memory is empty, so
+  slot 1 looked free. Creation now reads the account first and shows an error when it cannot.
+- **A resumed download could be corrupted** (Android, desktop). A 206 was appended without checking where its range
+  starts. A misplaced range is now dropped and the file fetched again from zero. iOS already checked.
+- **Updating or uninstalling on Windows emptied the install folder** (desktop). jpackage's MSI records the folder and
+  deletes all of it when that version is removed, other people's files included. The build strips that step
+  (`native/windows/installer/prepare-msi.ps1`), and `upgrade.dll` erases the records of versions already installed before
+  they are removed. If it cannot, the update stops and the old version stays.
+  **Uninstalling an old version directly still empties its folder**: update first. Say so in the release notes.
+
+Verified on CI: desktop run `51411993657` (full suite, plus real installs on a Windows runner beside other files. It
+first confirms that published z3 does delete them, then that the new MSI does not when blocked, updating in place,
+updating to another folder and uninstalling). Mobile run `51415295277` (host suite, plus `ProfileCreationTest` on the full
+distribution: the default run compiles playstore, where it skips itself). Not tried on a phone or by hand.
+
 ## Critical hotfix: desktop released, mobile linker retry
 
 | Family | Default branch | Published stable | Current candidate |

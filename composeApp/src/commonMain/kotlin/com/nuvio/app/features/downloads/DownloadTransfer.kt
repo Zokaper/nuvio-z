@@ -436,8 +436,34 @@ internal fun rangeNotSatisfiableOutcome(reportedTotalBytes: Long?, partialBytes:
 
 /**
  * Whether the bytes of this response continue the partial file. Only a 206 to a range request
- * does: a 200 means the server ignores ranges or, via If-Range, that the object changed - either
+ * that starts exactly where the file ends does: a 200 means the server ignores ranges or, via If-Range, that the object changed - either
  * way the bytes on disk no longer belong to this response.
  */
-internal fun responseAppendsToPartial(attemptedRangeRequest: Boolean, statusCode: Int, resumeFromBytes: Long): Boolean =
-    attemptedRangeRequest && statusCode == 206 && resumeFromBytes > 0L
+internal fun responseAppendsToPartial(
+    attemptedRangeRequest: Boolean,
+    statusCode: Int,
+    resumeFromBytes: Long,
+    contentRangeHeader: String?,
+): Boolean =
+    attemptedRangeRequest && statusCode == 206 && resumeFromBytes > 0L &&
+        parseContentRangeStart(contentRangeHeader) == resumeFromBytes
+
+/**
+ * Whether this 206 carries bytes from somewhere other than where the transfer stands. Its bytes
+ * belong neither after the partial file nor at the start of a new one, so the only safe use of it
+ * is to ask again from zero. A resume needs the server to say where the range starts; a request
+ * from zero only has to not contradict it.
+ */
+internal fun responseIsMisplacedRange(statusCode: Int, resumeFromBytes: Long, contentRangeHeader: String?): Boolean {
+    if (statusCode != 206) return false
+    val start = parseContentRangeStart(contentRangeHeader)
+    return if (resumeFromBytes > 0L) start != resumeFromBytes else start != null && start != 0L
+}
+
+/** Reads the offset a satisfied `Content-Range` (`bytes 100-199/1000`) starts at. */
+internal fun parseContentRangeStart(headerValue: String?): Long? {
+    val value = headerValue?.trim().orEmpty()
+    if (!value.startsWith("bytes ", ignoreCase = true)) return null
+    return value.substringAfter(' ').substringBefore('/').substringBefore('-')
+        .trim().toLongOrNull()?.takeIf { it >= 0L }
+}
