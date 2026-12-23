@@ -1,0 +1,128 @@
+package com.nuvio.app.features.player
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import com.nuvio.app.core.deeplink.AppDeepLinkRepository
+import com.nuvio.app.core.deeplink.buildDownloadsDeepLinkUrl
+import com.nuvio.app.features.downloads.LocalPlaybackPolicy
+import com.nuvio.app.features.playback.PlaybackProblem
+import com.nuvio.app.features.playback.PlaybackProblemAction
+import com.nuvio.app.features.playback.PlaybackProblemKind
+import com.nuvio.app.features.playback.playbackProblemActions
+import com.nuvio.app.features.playback.playbackProblemMinutes
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.watchparty.WatchPartyRepository
+import com.nuvio.app.features.watchparty.matchesPlayback
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_no_supported_video_track
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+
+/** What the player's own error is, in terms the viewer can act on, or null while nothing is wrong. */
+@Composable
+internal fun PlayerScreenRuntime.rememberPlaybackProblem(): PlaybackProblem? {
+    val cannotDecodeMessage = stringResource(Res.string.player_no_supported_video_track)
+    return playbackProblem(cannotDecodeMessage)
+}
+
+private fun PlayerScreenRuntime.playbackProblem(cannotDecodeMessage: String): PlaybackProblem? {
+    val message = errorMessage ?: return null
+    val cannotDecode = message == cannotDecodeMessage
+    // A party agrees on its source together, so nothing here may move one member off it alone.
+    val inParty = WatchPartyRepository.uiState.value.party?.matchesPlayback(parentMetaId, playbackSession.videoId) == true
+    val canSearch = activeVideoId != null && activeTorrentInfoHash == null && !inParty
+    return PlaybackProblem(
+        kind = when {
+            LocalPlaybackPolicy.isLocalSource(activeSourceUrl) -> PlaybackProblemKind.DamagedDownload
+            cannotDecode -> PlaybackProblemKind.CannotDecode
+            firstFrameReached -> PlaybackProblemKind.StoppedWorking
+            else -> PlaybackProblemKind.DidNotStart
+        },
+        minutesIn = playbackProblemMinutes(placeToKeepMs()),
+        hasNextSource = canSearch && !replacementSearchFailed,
+        canChooseSource = activeVideoId != null,
+    )
+}
+
+internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemAction) {
+    if (replacementJob?.isActive == true && action != PlaybackProblemAction.GoBack) return
+    when (action) {
+        PlaybackProblemAction.NextSource -> replacementJob = scope.launch {
+            val stream = findReplacementSource()
+            if (errorMessage == null) return@launch
+            if (stream == null) {
+                // Nothing suitable is left, so the button goes and the list, which has everything, opens.
+                replacementSearchFailed = true
+                openSourcesPanel()
+            } else {
+                switchToReplacement(stream)
+            }
+        }
+        // The list opens over this screen. Picking from it starts the source and clears the error.
+        PlaybackProblemAction.ChooseSource,
+        PlaybackProblemAction.StreamInstead,
+        -> openSourcesPanel()
+        PlaybackProblemAction.TryAgain -> {
+            val place = placeToKeepMs()
+            errorMessage = null
+            problemIsTentative = false
+            shouldPlay = true
+            playerController?.reopen(positionMs = place, playWhenReady = true)
+        }
+        PlaybackProblemAction.OpenDownloads -> {
+            requestBack()
+            AppDeepLinkRepository.handleUrl(buildDownloadsDeepLinkUrl())
+        }
+        PlaybackProblemAction.GoBack -> requestBack()
+    }
+}
+
+/** Moves to [stream] without losing the viewer's place. */
+internal fun PlayerScreenRuntime.switchToReplacement(stream: StreamItem) {
+    shouldPlay = true
+    switchToSource(stream)
+}
+
+/** Desktop's controls page sends the button's position. */
+internal fun PlayerScreenRuntime.handleProblemActionAt(index: Int): Boolean {
+    val cannotDecodeMessage = runBlocking { getString(Res.string.player_no_supported_video_track) }
+    val action = playbackProblem(cannotDecodeMessage)?.let(::playbackProblemActions)?.getOrNull(index) ?: return false
+    handleProblemAction(action)
+    return true
+}
+
+/** "S1 E3", or null for a film. */
+internal fun PlayerScreenRuntime.activeEpisodeCode(): String? {
+    val season = activeSeasonNumber ?: return null
+    val episode = activeEpisodeNumber ?: return null
+    return "S$season E$episode"
+}
+
+/**
+ * Whether a source the viewer picked by hand is watched for never starting.
+ *
+ * Classic used to have no limit at all: a dead source spun until they gave up. It is never switched for them.
+ */
+internal fun PlayerScreenRuntime.offersStartupHelp(): Boolean =
+    args.onFatalPlaybackError == null &&
+        activeTorrentInfoHash == null &&
+        !LocalPlaybackPolicy.isLocalSource(activeSourceUrl) &&
+        WatchPartyRepository.uiState.value.party == null
+
+@Composable
+internal fun PlayerScreenRuntime.BindProblemEffects() {
+    // The startup clock can be wrong about a very slow source. If the picture arrives after all, get out of its way.
+    LaunchedEffect(firstFrameReached, errorMessage) {
+        if (errorMessage == null) problemIsTentative = false
+        if (firstFrameReached && problemIsTentative) {
+            problemIsTentative = false
+            errorMessage = null
+        }
+    }
+    LaunchedEffect(activeVideoId) {
+        failedSourceKeys.clear()
+        replacementSearchFailed = false
+    }
+}

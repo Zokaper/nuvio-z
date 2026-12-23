@@ -129,14 +129,17 @@ internal fun mobilePartyStatusLayout(
     shortSurface: Boolean,
 ): MobilePartyStatusLayout {
     // A locked player draws no chrome whatever `controlsVisible` says, so it gets the compact pill.
-    val compact = !controlsVisible || locked
+    // Z: a question about the source comes up while the controls are hidden, so it keeps its buttons and says
+    // what it would switch to.
+    val asksAboutSource = status.action.startsWith("stall")
+    val compact = locked || (!controlsVisible && !asksAboutSource)
     return MobilePartyStatusLayout(
         compact = compact,
         // The 40dp slot is the gesture pill's, and it is only free while no gesture is running.
         // Gesture feedback is the higher-priority transient and clears itself in 900ms.
         raised = compact && !gestureFeedbackShowing,
         // On a landscape phone the second line is what would reach down towards the scrub bar.
-        showDetail = !compact && !shortSurface && status.detail.isNotBlank(),
+        showDetail = !compact && (!shortSurface || asksAboutSource) && status.detail.isNotBlank(),
         showActions = !compact && !locked && mobilePartyStatusActions(status).isNotEmpty(),
         singleRow = !compact && shortSurface,
     )

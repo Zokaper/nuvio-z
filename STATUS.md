@@ -78,6 +78,21 @@ run code far slower than release ones, so the CPU figures are larger than a rele
   them, so a second request from another network stack can spoil a good source ("Wrong IP", see the probe's note in
   `PlayerScreenRuntimeEffects`). It needs its own design.
 
+**"Will not play" screen and stall switching (debug 123, desktop 143).** The maintainer chose option B (centred) and approved the
+"This source keeps stopping" messages.
+
+- `PlaybackProblemScreen` replaces the engine's raw message in the player, and appears over the source list once every automatic
+  source has failed. "Use the next source" searches again and keeps the place (`PlayerReplacementSource`).
+- `SourceStallWatch` and `PlayerStallSwitch`: Instant switches from a source it picked, with Undo; everything else asks. Never a
+  higher quality; a different cut is put back. Off in parties. Setting synced under `z_features.playback_recovery`.
+- Classic runs the startup clock on hand-picked sources and offers another. It never switches by itself.
+- **Not tried on a device or in the desktop app yet.** Checked by tests, renders at four sizes, and the desktop page in a browser.
+
+**Open: a paused episode that comes back as another one.** The maintainer paused The Mentalist, came back about an hour later, and
+after the buffer ran out got the same hour-plus episode every time, whichever one had been playing. 24 links over 90 minutes old
+still served the right file, so it is not the addon. The old launch-chain fallback explains "always the same"; the length is not
+explained. Being reproduced on the S20+ with debug 118: opened S1E1, Next Episode to S1E3, paused at 0:53 at 21:35 and locked.
+
 ## Critical hotfix: desktop released, mobile linker retry
 
 | Family | Default branch | Published stable | Current candidate |

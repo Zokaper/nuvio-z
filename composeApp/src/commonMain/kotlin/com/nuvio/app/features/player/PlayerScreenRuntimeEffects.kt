@@ -97,6 +97,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         BindWatchPartyEffect()
     }
     BindConnectionHoldEffect()
+    BindProblemEffects()
+    BindStallSwitchEffect()
     val currentFeedback = liveGestureFeedback ?: gestureFeedback
     LaunchedEffect(currentFeedback) {
         if (currentFeedback != null) {
@@ -435,7 +437,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     ) {
         val hasChain = launchSourceChainActive ||
             episodeSourceChain?.let { it.videoId == activeVideoId } == true
-        if (!hasChain) return@LaunchedEffect
+        // Z: a source picked by hand gets the same clock, and an offer instead of a switch.
+        val offersOnly = !hasChain && offersStartupHelp()
+        if (!hasChain && !offersOnly) return@LaunchedEffect
 
         // ⚠ **Beside the attach, never before it.** `probePlaybackSource` is unbounded - see its
         // KDoc for why a timeout cannot be enforced over a blocking OkHttp call - so awaiting it on
@@ -449,7 +453,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // rather than duplicated.
         var probePassed = false
         val probeArmedAt = TimeSource.Monotonic.markNow()
-        launch {
+        if (hasChain) launch {
             // ⚠ **Only after the player has opened the file itself.** AIOStreams mints the debrid
             // link when the URL is first fetched, and the debrid host binds it to the fetching IP.
             // This probe is OkHttp and the player is mpv: two independent HTTP stacks that can
@@ -574,7 +578,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             // feature and the chain stopped there, satisfied. The only fact that disagrees is the
             // duration, so it has to be read before "it is playing" is allowed to end the check.
             if (
-                PlaybackDurationPlausibility.isImplausiblyShort(
+                hasChain && PlaybackDurationPlausibility.isImplausiblyShort(
                     reportedDurationMs = snapshot.durationMs,
                     expectedRuntimeMinutes = args.expectedRuntimeMinutes,
                 )
@@ -671,6 +675,12 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                                 getString(Res.string.playback_startup_too_slow)
                             null -> null
                         }
+                    if (offersOnly) {
+                        problemIsTentative = true
+                        errorMessage = reasonText
+                        controlsVisible = !playerControlsLocked
+                        return@LaunchedEffect
+                    }
                     StreamsRepository.noteAutoPickFailureReason(reasonText)
                     if (tryNextEpisodeFallback()) return@LaunchedEffect
                     giveUpOnSource(reasonText)

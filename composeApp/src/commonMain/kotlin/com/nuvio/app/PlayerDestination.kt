@@ -130,7 +130,6 @@ internal fun PlayerDestination(
             onSystemBackHandlerChanged(route, handler)
         }
     }
-    val noAutomaticSourceText = stringResource(Res.string.playback_quality_no_match)
     // Single-shot per launch. The engine can report a fatal error more than once on the way
     // down, and a second pass would step the chain twice - burning a healthy candidate.
     var instantFailureHandled by rememberSaveable(route.launchId) { mutableStateOf(false) }
@@ -263,7 +262,8 @@ internal fun PlayerDestination(
                     // route for the source list. See `resolveAutoChainFatal`.
                     when (resolveAutoChainFatal()) {
                         AutoChainFatalOutcome.Retry -> Unit
-                        AutoChainFatalOutcome.Exhausted -> NuvioToastController.show(noAutomaticSourceText)
+                        // The route says so itself, on a screen with something to do about it.
+                        AutoChainFatalOutcome.Exhausted -> Unit
                     }
                     // Back to `StreamRoute`, which the automatic modes deliberately leave on
                     // the back stack because it hosts the chain, the retry counter and the

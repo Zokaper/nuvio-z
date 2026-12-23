@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.p2p.P2pLoadingStatus
 import com.nuvio.app.features.playback.PlaybackLoadingState
+import com.nuvio.app.features.playback.PlaybackProblem
+import com.nuvio.app.features.playback.PlaybackProblemAction
+import com.nuvio.app.features.playback.PlaybackProblemScreen
 import com.nuvio.app.features.playback.PlaybackProgressStep
 import com.nuvio.app.features.playback.PlaybackSourceSelector
 import com.nuvio.app.features.player.skip.NextEpisodeCard
@@ -67,7 +70,11 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
     errorMessage: String?,
-    onDismissError: () -> Unit,
+    /** Z: what [errorMessage] means for the viewer, and what they can do about it. */
+    problem: PlaybackProblem?,
+    problemBusy: Boolean,
+    problemEpisodeCode: String?,
+    onProblemAction: (PlaybackProblemAction) -> Unit,
     /** What the route chose, carried across so the band survives the hand-off unchanged. */
     loadingState: PlaybackLoadingState = PlaybackLoadingState(
         step = PlaybackProgressStep.StartingPlayback,
@@ -169,10 +176,15 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         )
     }
 
-    if (errorMessage != null) {
-        ErrorModal(
-            message = errorMessage,
-            onDismiss = onDismissError,
+    if (problem != null) {
+        PlaybackProblemScreen(
+            problem = problem,
+            onAction = onProblemAction,
+            isSearching = problemBusy,
+            title = title,
+            logo = logo,
+            artwork = backdropArtwork,
+            episodeCode = problemEpisodeCode,
             // The same words the loading screen and the failure chain use, from the same
             // `SourceFacts`, so the three surfaces cannot disagree about what just died.
             sourceLabel = PlaybackSourceSelector.describe(loadingState.facts)

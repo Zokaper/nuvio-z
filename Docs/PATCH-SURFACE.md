@@ -596,3 +596,15 @@ override. See V10 in `VANILLA-BUGS.md`.
 
 **Remembered redirects (2026-12-23, mobile).** `androidMain/.../PlayerPlaybackNetworking.kt`: `createHttpDataSourceFactory` returns
 its factory wrapped in `RedirectMemoryDataSourceFactory` (`RedirectMemoryDataSource.kt`, Z). Two lines.
+
+**"Will not play" screen and stall switching (2026-12-23, both apps).** The work is in Z files: `PlaybackProblem.kt`,
+`PlaybackProblemScreen.kt`, `PlayerProblem.kt`, `PlayerReplacementSource.kt`, `SourceStallWatch.kt`, `PlayerStallSwitch.kt` and
+`PlaybackRecovery*.kt`. Seams in upstream files:
+- `PlayerPlaybackOverlays.kt`: the `ErrorModal` call is `PlaybackProblemScreen`. `ErrorModal` itself is unused and left alone.
+- `PlayerScreenRuntimeUi.kt`: the controls-page error fields, three `handlePlayerControlsEvent` branches, `stallStatus` ahead
+  of the party pill, and `requestBack` is internal.
+- `PlayerScreenRuntimeEffects.kt`: two `Bind…Effect()` calls, and the startup clock also runs for hand-picked sources.
+- `PlayerScreenRuntimeSourceActions.kt`: a source switch keeps the last played position when the engine reports none.
+- `PlayerScreenRuntimeState.kt`, `PlayerEngine.kt`: fields. `ProfileRepository.kt`, `LocalAccountDataCleaner.kt`,
+  `MainActivity.kt`, `PlaybackSettingsPage.kt`: one line or one row each for the setting.
+- Desktop: `player-ui/controls.{html,css,js}` draw the buttons and let a panel open over the error.

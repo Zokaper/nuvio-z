@@ -731,6 +731,9 @@ object StreamsRepository {
      *
      * The player signals and pops; the route consumes on its way back and uncovers the list.
      */
+    /** Z: the last chain started, kept once spent so the error screen can count it and start it again. */
+    var lastAutoPlayChain: List<StreamItem> = emptyList()
+        private set
     private var manualSourceRequestPending = false
 
     /** Which exit asked for the list, for the route's `uncoverPath` and the log. */
@@ -877,6 +880,7 @@ object StreamsRepository {
      */
     fun seedAutoPlayCandidates(candidates: List<StreamItem>) {
         val limited = candidates.distinct().take(3)
+        lastAutoPlayChain = limited
         // A fresh chain retires the previous one for good, so a failure here can never fail over
         // to a candidate ranked for different content - and with it any retry signal the last
         // chain left unconsumed.

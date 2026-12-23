@@ -592,7 +592,7 @@ internal fun PlayerScreenRuntime.switchToSource(stream: StreamItem) {
         activeSourceIdentityKey = sourceIdentityKey ?: activeSourceIdentityKey
         return
     }
-    val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val currentPositionMs = placeToKeepMs()
     flushWatchProgress()
     stopActiveP2pStream()
     externalSubtitles = stream.externalSubtitles

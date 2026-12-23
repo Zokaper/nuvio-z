@@ -86,6 +86,7 @@ import com.nuvio.app.features.p2p.P2pTorrentProfile
 import com.nuvio.app.features.playback.LanguageStrictness
 import com.nuvio.app.features.playback.PlaybackMode
 import com.nuvio.app.features.playback.PlaybackModeCard
+import com.nuvio.app.features.playback.PlaybackRecoveryRepository
 import com.nuvio.app.features.playback.playbackModeName
 import com.nuvio.app.features.player.AddonSubtitleStartupMode
 import com.nuvio.app.features.player.AndroidLibmpvVideoOutput
@@ -479,6 +480,16 @@ private fun PlaybackSettingsSection(
                     checked = autoPlayPlayerSettings.pauseOverlayEnabled,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setPauseOverlayEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                LaunchedEffect(Unit) { PlaybackRecoveryRepository.ensureLoaded() }
+                val recovery by PlaybackRecoveryRepository.uiState.collectAsStateWithLifecycle()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_stall_switch),
+                    description = stringResource(Res.string.settings_playback_stall_switch_description),
+                    checked = recovery.switchWhenStalling,
+                    isTablet = isTablet,
+                    onCheckedChange = PlaybackRecoveryRepository::setSwitchWhenStalling,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(

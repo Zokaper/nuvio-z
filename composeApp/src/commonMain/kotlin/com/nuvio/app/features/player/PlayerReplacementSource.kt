@@ -1,0 +1,104 @@
+package com.nuvio.app.features.player
+
+import com.nuvio.app.features.downloads.SourceFacts
+import com.nuvio.app.features.downloads.SourceFactsExtractor
+import com.nuvio.app.features.playback.PlaybackQualityOptions
+import com.nuvio.app.features.playback.PlaybackSelectionContext
+import com.nuvio.app.features.playback.PlaybackSelectionResult
+import com.nuvio.app.features.playback.PlaybackSourceCandidate
+import com.nuvio.app.features.playback.PlaybackSourceSelector
+import com.nuvio.app.features.playback.RequestedContent
+import com.nuvio.app.features.playback.playbackSelectionContextOf
+import com.nuvio.app.features.streams.StreamItem
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** An addon that has not answered by now is not worth holding a stopped picture for. */
+private const val REPLACEMENT_SEARCH_MS = 10_000L
+
+/**
+ * The best source to carry on with, or null.
+ *
+ * Ranked exactly as an automatic pick is, then held to two rules of its own: never one that already failed,
+ * and never a higher quality than what was playing. A swap may cost picture quality; it may not start
+ * something the line has already shown it cannot carry.
+ */
+internal fun chooseReplacementSource(
+    candidates: List<PlaybackSourceCandidate>,
+    context: PlaybackSelectionContext,
+    playing: SourceFacts?,
+    excluded: Set<String>,
+): StreamItem? {
+    val factsOf = candidates.associate { it.stream to it.facts }
+    return PlaybackQualityOptions.build(candidates, context).asSequence()
+        .mapNotNull { PlaybackSourceSelector.select(it, context) as? PlaybackSelectionResult.Play }
+        .flatMap { sequenceOf(it.stream) + it.fallbacks }
+        .firstOrNull { stream ->
+            replacementKey(stream) !in excluded && !raisesQuality(from = playing, to = factsOf[stream])
+        }
+}
+
+private fun raisesQuality(from: SourceFacts?, to: SourceFacts?): Boolean {
+    val before = from?.resolution?.height ?: return false
+    val after = to?.resolution?.height ?: return false
+    if (after != before) return after > before
+    val size = from.sizeBytes ?: return false
+    // A few percent is the same release packed differently.
+    return (to.sizeBytes ?: return false) > size * 105 / 100
+}
+
+/** The same file under any of the links an addon may hand out for it. */
+internal fun replacementKey(stream: StreamItem): String =
+    stream.playerSourceIdentityKey() ?: stream.playableDirectUrl ?: "${stream.addonId}|${stream.streamLabel}"
+
+/** Asks the addons for this episode again and picks from the answer. Never for downloads. */
+internal suspend fun PlayerScreenRuntime.findReplacementSource(): StreamItem? {
+    val videoId = activeVideoId ?: return null
+    activeStream?.let { failedSourceKeys += replacementKey(it) }
+    PlayerStreamsRepository.loadSources(
+        type = contentType ?: parentMetaType,
+        videoId = videoId,
+        season = activeSeasonNumber,
+        episode = activeEpisodeNumber,
+    )
+    val settled = withTimeoutOrNull(REPLACEMENT_SEARCH_MS) {
+        PlayerStreamsRepository.sourceState.first { state ->
+            !state.isAnyLoading && (state.groups.isNotEmpty() || state.emptyStateReason != null)
+        }
+    } ?: PlayerStreamsRepository.sourceState.value
+    if (activeVideoId != videoId) return null
+    val candidates = settled.groups.flatMapIndexed { order, group ->
+        group.streams.map { PlaybackSourceCandidate(it, SourceFactsExtractor.extract(it), order) }
+    }
+    val playing = activeSourceFacts
+    return chooseReplacementSource(candidates, replacementContext(), playing, failedSourceKeys + activeSourceUrl)
+}
+
+private fun PlayerScreenRuntime.replacementContext(): PlaybackSelectionContext {
+    val episode = playerMetaVideos.firstOrNull { it.id == activeVideoId }
+    return if (episode != null) {
+        streamlinedEpisodeSelectionContext(
+            settings = playerSettingsUiState,
+            episode = episode,
+            contentOriginalLanguage = args.contentLanguage,
+            showTitle = title,
+        )
+    } else {
+        playbackSelectionContextOf(
+            settings = playerSettingsUiState,
+            isEpisode = activeEpisodeNumber != null,
+            runtimeMinutes = args.expectedRuntimeMinutes,
+            contentOriginalLanguage = args.contentLanguage,
+            identity = RequestedContent(
+                season = activeSeasonNumber,
+                episode = activeEpisodeNumber,
+                titles = listOf(title),
+            ),
+        )
+    }
+}
+
+/** Where to carry on. An engine that has failed often reports zero. */
+internal fun PlayerScreenRuntime.placeToKeepMs(): Long =
+    maxOf(playbackSnapshot.positionMs, lastPlayedPositionMs).takeIf { it > 0L }
+        ?: activeInitialPositionMs.coerceAtLeast(0L)

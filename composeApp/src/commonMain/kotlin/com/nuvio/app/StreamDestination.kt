@@ -60,6 +60,11 @@ import com.nuvio.app.features.playback.PlaybackMode
 import com.nuvio.app.features.playback.FailoverResume
 import com.nuvio.app.features.playback.PlaybackModeRouter
 import com.nuvio.app.features.playback.PlaybackPreferencesDialog
+import com.nuvio.app.features.playback.CHAIN_EXHAUSTED_SOURCE_LIST_PATH
+import com.nuvio.app.features.playback.PlaybackProblem
+import com.nuvio.app.features.playback.PlaybackProblemAction
+import com.nuvio.app.features.playback.PlaybackProblemKind
+import com.nuvio.app.features.playback.PlaybackProblemScreen
 import com.nuvio.app.features.playback.PlaybackProgress
 import com.nuvio.app.features.playback.PlaybackProgressFailure
 import com.nuvio.app.features.playback.PlaybackProgressInputs
@@ -312,6 +317,7 @@ internal fun StreamDestination(
      * said why" a failing test rather than a thing users have to notice and report.
      */
     var uncoverPath by rememberSaveable(route.launchId) { mutableStateOf<String?>(null) }
+    var chainExhaustedDismissed by rememberSaveable(route.launchId) { mutableStateOf(false) }
     var manualPlaybackStarting by rememberSaveable(route.launchId) { mutableStateOf(false) }
     var manualCandidateFacts by remember(route.launchId) { mutableStateOf<SourceFacts?>(null) }
     var loadingToken by rememberSaveable(route.launchId) { mutableStateOf<Long?>(null) }
@@ -1117,6 +1123,20 @@ internal fun StreamDestination(
         // Blank, because the user pressed the button - or the player already toasted why the chain
         // ended: either way the reason has been said.
         giveUpToSourceList(reason = "", path = manualSourcePath)
+    }
+
+    // Z: every automatic source failed. The list is behind this screen, one button away.
+    val exhaustedChain = StreamsRepository.lastAutoPlayChain
+    val showChainExhausted = uncoverPath == CHAIN_EXHAUSTED_SOURCE_LIST_PATH && !chainExhaustedDismissed
+    fun retryExhaustedChain() {
+        val chain = StreamsRepository.lastAutoPlayChain
+        if (chain.isEmpty()) return
+        uncoverPath = null
+        chainExhaustedDismissed = false
+        manualSourceListRequested = false
+        autoPickAttempt = 1
+        autoPlaybackStarting = true
+        StreamsRepository.seedAutoPlayCandidates(chain)
     }
 
     // Coming back from the player with a candidate still armed. Two very
@@ -2425,6 +2445,28 @@ internal fun StreamDestination(
                         )
                     }
                 } else null,
+            )
+        }
+        if (showChainExhausted) {
+            PlaybackProblemScreen(
+                problem = PlaybackProblem(
+                    kind = PlaybackProblemKind.NoneWouldPlay,
+                    triedCount = exhaustedChain.size,
+                ),
+                onAction = { action ->
+                    when (action) {
+                        PlaybackProblemAction.TryAgain -> retryExhaustedChain()
+                        PlaybackProblemAction.GoBack -> leaveToDetails("chain_exhausted_back")
+                        else -> chainExhaustedDismissed = true
+                    }
+                },
+                title = launch.title,
+                logo = launch.logo,
+                artwork = launch.background ?: launch.poster,
+                episodeCode = launch.seasonNumber?.let { season -> launch.episodeNumber?.let { "S$season E$it" } },
+                sourceLabel = exhaustedChain.lastOrNull()?.let {
+                    PlaybackSourceSelector.describe(SourceFactsExtractor.extract(it))
+                },
             )
         }
         if (awaitingMeteredAnswer) {

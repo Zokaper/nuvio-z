@@ -4021,4 +4021,36 @@
     <string name="zwhatsnew_bug_fixes_count">Bug fixes (%1$d)</string>
     <!-- /Nuvio Z: language settings. -->
     <string name="watch_party_source_timing_warning">Your source has different timing from the host’s. Playback may be out of sync.</string>
+    <!-- Z: the "this will not play" screen (PlaybackProblemScreen). -->
+    <string name="problem_none_title">None of these sources would play</string>
+    <string name="problem_none_body_episode">Nuvio Z tried %1$d for %2$s and each one failed. They may be down right now.</string>
+    <string name="problem_none_body">Nuvio Z tried %1$d and each one failed. They may be down right now.</string>
+    <string name="problem_single_title">This source wouldn't play</string>
+    <string name="problem_single_body">It was the only one that fit, and it may be down right now.</string>
+    <string name="problem_stopped_title">This source stopped working</string>
+    <string name="problem_stopped_body">You were %1$d minutes in. Playback will carry on from there.</string>
+    <string name="problem_stopped_body_one">You were a minute in. Playback will carry on from there.</string>
+    <string name="problem_start_title">This source didn't start</string>
+    <string name="problem_start_body">It may be down right now.</string>
+    <string name="problem_decode_title">This device can't play this file</string>
+    <string name="problem_decode_body">Its video format isn't supported here. Another source should work.</string>
+    <string name="problem_download_title">This download is damaged</string>
+    <string name="problem_download_body">Download it again, or stream it for now.</string>
+    <string name="problem_last_tried">Last tried: %1$s</string>
+    <string name="problem_copy_details">Copy details</string>
+    <string name="stall_offer_title">This source keeps stopping</string>
+    <string name="stall_offer_detail">Switch to %1$s at the same spot?</string>
+    <string name="stall_offer_detail_unnamed">Switch to another one at the same spot?</string>
+    <string name="stall_switch">Switch</string>
+    <string name="stall_not_now">Not now</string>
+    <string name="stall_switched_title">Switched to a steadier source</string>
+    <string name="stall_undo">Undo</string>
+    <string name="settings_playback_stall_switch">Switch when a source keeps stopping</string>
+    <string name="settings_playback_stall_switch_description">Instant moves to a steadier source at the same spot. Streamlined and Classic ask first.</string>
+    <string name="problem_searching">Finding a source…</string>
+    <string name="problem_action_next">Use the next source</string>
+    <string name="problem_action_choose">Choose another source</string>
+    <string name="problem_action_retry">Try again</string>
+    <string name="problem_action_stream">Stream it</string>
+    <string name="problem_action_downloads">Go to Downloads</string>
 </resources>

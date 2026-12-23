@@ -243,6 +243,17 @@ internal class PlayerScreenRuntime(
     var playerControllerSourceUrl by mutableStateOf<String?>(null)
     var errorMessage by mutableStateOf<String?>(null)
 
+    /** Z: the error screen's own state. See `PlayerProblem.kt`. */
+    var problemIsTentative = false
+    var replacementSearchFailed by mutableStateOf(false)
+    var replacementJob by mutableStateOf<kotlinx.coroutines.Job?>(null)
+    val failedSourceKeys = mutableSetOf<String>()
+
+    /** Z: a source that keeps stopping. See `PlayerStallSwitch.kt`. */
+    var stallNotice by mutableStateOf<StallNotice?>(null)
+    var stallSwap by mutableStateOf<StallSwap?>(null)
+    var stallSnoozedUntilMs = 0L
+
     /** Playback is waiting for the connection to come back; see `PlayerConnectionHold.kt`. */
     var connectionLost by mutableStateOf(false)
     var connectionCheckJob: Job? = null

@@ -241,6 +241,10 @@
     {
       "build": 122,
       "text": "Videos start faster on Android, and skipping around no longer waits as long, with sources that go through an addon link. Playback also works the phone much less, so controls should feel smoother and it should run cooler."
+    },
+    {
+      "build": 123,
+      "text": "When nothing will play, a clear screen says what happened and what you can do. A source that keeps stopping is swapped for a steadier one at the same spot: Instant does it and offers Undo, Streamlined and Classic ask first. You can turn that off in Playback settings."
     }
   ]
 }
