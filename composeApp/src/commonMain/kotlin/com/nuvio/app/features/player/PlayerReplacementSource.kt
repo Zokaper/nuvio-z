@@ -34,14 +34,18 @@ internal fun chooseReplacementSource(
         .mapNotNull { PlaybackSourceSelector.select(it, context) as? PlaybackSelectionResult.Play }
         .flatMap { sequenceOf(it.stream) + it.fallbacks }
         .firstOrNull { stream ->
-            replacementKey(stream) !in excluded && !raisesQuality(from = playing, to = factsOf[stream])
+            val facts = factsOf[stream]
+            replacementKey(stream) !in excluded && facts?.isDebridReady != false && !raisesQuality(playing, facts)
         }
 }
 
 private fun raisesQuality(from: SourceFacts?, to: SourceFacts?): Boolean {
-    val before = from?.resolution?.height ?: return false
-    val after = to?.resolution?.height ?: return false
-    if (after != before) return after > before
+    if (from == null || to == null) return false
+    val before = from.resolution?.height
+    val after = to.resolution?.height
+    if (before != null && after != null && after > before) return true
+    // ⚠ Whatever the resolution. The Mentalist's list for every episode ends in "S01-S07 COMPLETE", 138 GB at 480p,
+    // under the same release group as the single episodes. Opening that plays one fixed file for all of them.
     val size = from.sizeBytes ?: return false
     // A few percent is the same release packed differently.
     return (to.sizeBytes ?: return false) > size * 105 / 100

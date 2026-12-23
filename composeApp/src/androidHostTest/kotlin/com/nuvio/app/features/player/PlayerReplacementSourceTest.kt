@@ -32,14 +32,26 @@ class PlayerReplacementSourceTest {
     }
 
     @Test
+    fun `a whole-series pack never stands in for an episode`() {
+        val pack = source("S01-S07.COMPLETE.480p", VideoResolution.SD, 138.1)
+        val notReady = small.copy(facts = small.facts.copy(isDebridReady = false))
+        assertEquals("hd", choose(playing = big.facts, excluded = listOf(big), from = listOf(pack, big, notReady, hd)))
+        assertNull(choose(playing = big.facts, excluded = listOf(big), from = listOf(pack, big, notReady)))
+    }
+
+    @Test
     fun `an unknown quality rules nothing out`() {
         assertNotNull(choose(playing = null, excluded = listOf(uhd)))
         assertNotNull(choose(playing = SourceFacts(), excluded = emptyList()))
     }
 
-    private fun choose(playing: SourceFacts?, excluded: List<PlaybackSourceCandidate>): String? =
+    private fun choose(
+        playing: SourceFacts?,
+        excluded: List<PlaybackSourceCandidate>,
+        from: List<PlaybackSourceCandidate> = all,
+    ): String? =
         chooseReplacementSource(
-            candidates = all,
+            candidates = from,
             context = PlaybackSelectionContext(isEpisode = false),
             playing = playing,
             excluded = excluded.mapTo(mutableSetOf()) { replacementKey(it.stream) },

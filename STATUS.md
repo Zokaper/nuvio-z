@@ -86,12 +86,23 @@ run code far slower than release ones, so the CPU figures are larger than a rele
 - `SourceStallWatch` and `PlayerStallSwitch`: Instant switches from a source it picked, with Undo; everything else asks. Never a
   higher quality; a different cut is put back. Off in parties. Setting synced under `z_features.playback_recovery`.
 - Classic runs the startup clock on hand-picked sources and offers another. It never switches by itself.
-- **Not tried on a device or in the desktop app yet.** Checked by tests, renders at four sizes, and the desktop page in a browser.
+- A replacement must be ready to play and no bigger than what was playing, whatever its resolution.
 
-**Open: a paused episode that comes back as another one.** The maintainer paused The Mentalist, came back about an hour later, and
-after the buffer ran out got the same hour-plus episode every time, whichever one had been playing. 24 links over 90 minutes old
-still served the right file, so it is not the addon. The old launch-chain fallback explains "always the same"; the length is not
-explained. Being reproduced on the S20+ with debug 118: opened S1E1, Next Episode to S1E3, paused at 0:53 at 21:35 and locked.
+**Checked on the S20+** through a relay on the PC that slowed or refused only the video servers, Instant, opened on S1E3 and moved to
+S1E4 in the player:
+- Every source refused: stayed on S1E4, tried three, showed the screen. "Use the next source" carried on from the same 19:50.
+- Slowed to a crawl: 14 s after the picture stopped it switched at the same spot (21:21) and offered Undo.
+- Not checked: pressing Undo, Streamlined and Classic, the screen over the source list, iOS, and all of it in the desktop app.
+- The screen says "This source didn't start" after a next-episode chain has tried three. It should say none would play.
+
+**Open: a paused episode that comes back as another one.** The maintainer paused The Mentalist, came back about an hour later, and after
+the buffer ran out got the same hour-plus episode every time, whichever had been playing. It was on the second source (pcroland).
+- Not the links: 24 of them, over 90 minutes old, still served the right file.
+- Debug 118, paused 66 minutes and locked, simply carried on. With its source refused it stayed on the episode but restarted from 0:00,
+  because the libmpv fallback has no start position. The new build no longer changes engine for a lost connection.
+- **Likely, not proven:** every episode's list also holds "S01-S07 COMPLETE" (589 GB) from the same release group, which would open one
+  fixed file for any episode. It is not cached, so it was not opened. Which code would have picked it is not known. New code
+  cannot: a renewed link must be the same file, and replacements may not be bigger.
 
 ## Critical hotfix: desktop released, mobile linker retry
 
