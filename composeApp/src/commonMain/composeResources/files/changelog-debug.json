@@ -237,6 +237,10 @@
     {
       "build": 121,
       "text": "Samsung phones no longer show black blocks every second on some Blu-ray sources, like the first one for The Mentalist season 1."
+    },
+    {
+      "build": 122,
+      "text": "Videos start faster on Android, and skipping around no longer waits as long, with sources that go through an addon link. Playback also works the phone much less, so controls should feel smoother and it should run cooler."
     }
   ]
 }

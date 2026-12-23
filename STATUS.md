@@ -61,6 +61,23 @@ leaves exact repeats out.
 - In the app, S1E1, same source: 0 of 703 recorded frames wrong once the controls had faded.
 - Not checked on the S25+. Season 2's first source is H.264, so a fault there would be a different one.
 
+**Faster starts and lighter playback on Android (debug 122).** Measured on the S20+, The Mentalist S1E1, Instant. Debug builds
+run code far slower than release ones, so the CPU figures are larger than a release would show.
+
+- **The phones built the desktop player's menus.** `RenderPlayerRuntimeUi` runs on every position report and rebuilt the source,
+  episode and subtitle lists for the desktop controls page, which phones never read. Main thread during playback: 94% busy
+  before, 23% after; whole app 170% to 94%. Desktop still rebuilds them each time and could remember them instead.
+- **Redirects are remembered** (`RedirectMemoryDataSource`). Each open and each seek went back through the addon's link, 0.5 to
+  1.7 s a time. Files over 32 MB only; a refusal asks the original link again at once.
+- **Instant no longer repeats a speed test it does not need** (`NetworkStrengthProbe.isAlreadyDecided`): unmetered, under a day
+  old, and 1.5 times what the most expensive option needs. It asks the sources first, except on slow lines. Streamlined shows the figure, so it still measures.
+- `ReleaseTags.hasReleaseToken` no longer compiles a pattern per call.
+- Addon's answer to first picture, 121 against 122 in the same routine: repeat starts 6.1 to 6.5 s against 4.5 to 5.1 s; first start
+  after opening the app 8.2 s against 6.7 s. The addon's own answer adds 1 to 5.6 s and is not ours.
+- **Preparing a backup while the first source opens was not done.** Debrid links are bound to the address that first fetches
+  them, so a second request from another network stack can spoil a good source ("Wrong IP", see the probe's note in
+  `PlayerScreenRuntimeEffects`). It needs its own design.
+
 ## Critical hotfix: desktop released, mobile linker retry
 
 | Family | Default branch | Published stable | Current candidate |

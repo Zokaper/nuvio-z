@@ -95,12 +95,13 @@ internal object PlayerPlaybackNetworking {
                 .build()
         } ?: baseClient
 
-        return OkHttpDataSource.Factory(client).apply {
+        val http = OkHttpDataSource.Factory(client).apply {
             setDefaultRequestProperties(requestHeaders)
             if (requestHeaders.headerValue("User-Agent") == null) {
                 setUserAgent(DEFAULT_USER_AGENT)
             }
         }
+        return RedirectMemoryDataSourceFactory(http)
     }
 
     fun createDataSourceFactory(

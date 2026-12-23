@@ -31,6 +31,53 @@ class NetworkStrengthProbeTest {
     }
 
     @Test
+    fun anInstantPickDoesNotWaitToMeasureALineKnownToBeFastEnough() {
+        val hoursOld = NetworkStrengthProbe.Inputs(
+            isMetered = false,
+            isOffline = false,
+            sourceEstimateAgeMs = null,
+            lineEstimateAgeMs = 5L * 60L * 60L * 1_000L,
+            sourceUrl = null,
+            requiredMbps = 25.0,
+            storedMbps = 191.0,
+            isFigureShown = false,
+        )
+        assertNull(NetworkStrengthProbe.plan(hoursOld))
+        assertNotNull(NetworkStrengthProbe.plan(hoursOld.copy(isFigureShown = true)))
+        assertNotNull(NetworkStrengthProbe.plan(hoursOld.copy(isMetered = true)))
+        assertNotNull(NetworkStrengthProbe.plan(hoursOld.copy(force = true)))
+        assertNotNull(NetworkStrengthProbe.plan(hoursOld.copy(storedMbps = 30.0)))
+        assertNotNull(NetworkStrengthProbe.plan(hoursOld.copy(storedMbps = null)))
+        assertNotNull(NetworkStrengthProbe.plan(hoursOld.copy(lineEstimateAgeMs = 25L * 60L * 60L * 1_000L)))
+        assertNull(NetworkStrengthProbe.plan(hoursOld.copy(storedMbps = 40.0)))
+        // Nothing to compare with: only a line fast enough for any catalogue.
+        assertNull(NetworkStrengthProbe.plan(hoursOld.copy(requiredMbps = null)))
+        assertNotNull(NetworkStrengthProbe.plan(hoursOld.copy(requiredMbps = null, storedMbps = 120.0)))
+    }
+
+    @Test
+    fun anInstantPickOnAFastLineAsksTheSourcesBeforeMeasuring() {
+        val early = NetworkStrengthProbe.Inputs(
+            isMetered = false,
+            isOffline = false,
+            sourceEstimateAgeMs = null,
+            lineEstimateAgeMs = 5L * 60L * 60L * 1_000L,
+            sourceUrl = null,
+            storedMbps = 102.0,
+            isFigureShown = false,
+        )
+        assertTrue(NetworkStrengthProbe.waitForSources(early, sourcesAnswered = false))
+        assertFalse(NetworkStrengthProbe.waitForSources(early, sourcesAnswered = true))
+        // A slow or unknown line needs the probe anyway, so it does not lose the head start.
+        assertFalse(NetworkStrengthProbe.waitForSources(early.copy(storedMbps = 20.0), sourcesAnswered = false))
+        assertFalse(NetworkStrengthProbe.waitForSources(early.copy(storedMbps = null), sourcesAnswered = false))
+        assertFalse(NetworkStrengthProbe.waitForSources(early.copy(lineEstimateAgeMs = null), sourcesAnswered = false))
+        assertFalse(NetworkStrengthProbe.waitForSources(early.copy(isFigureShown = true), sourcesAnswered = false))
+        assertFalse(NetworkStrengthProbe.waitForSources(early.copy(isMetered = true), sourcesAnswered = false))
+        assertFalse(NetworkStrengthProbe.waitForSources(early.copy(force = true), sourcesAnswered = false))
+    }
+
+    @Test
     fun aFreshLineEstimateDoesNotVouchForAnUnmeasuredHost() {
         // The whole reason estimates are keyed per provider. A two-minute-old line-wide reading
         // says nothing about a debrid host nobody has pulled a byte from, and treating it as

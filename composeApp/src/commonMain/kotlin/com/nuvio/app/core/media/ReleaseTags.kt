@@ -78,9 +78,19 @@ object ReleaseTags {
      */
     fun hasReleaseToken(text: String, token: String): Boolean {
         if (text.isEmpty() || token.isEmpty()) return false
-        return Regex("(^|[^a-z0-9])${Regex.escape(token.lowercase())}([^a-z0-9]|\$)")
-            .containsMatchIn(text.lowercase())
+        // A plain search: this runs thousands of times per source list, and a pattern compiled each time was
+        // about a third of the work of reading one.
+        val body = text.lowercase()
+        val wanted = token.lowercase()
+        var at = body.indexOf(wanted)
+        while (at >= 0) {
+            if (!body.getOrNull(at - 1).isTokenChar() && !body.getOrNull(at + wanted.length).isTokenChar()) return true
+            at = body.indexOf(wanted, at + 1)
+        }
+        return false
     }
+
+    private fun Char?.isTokenChar(): Boolean = this != null && (this in 'a'..'z' || this in '0'..'9')
 
     /**
      * The dynamic ranges [structuredValues] and [text] between them claim.

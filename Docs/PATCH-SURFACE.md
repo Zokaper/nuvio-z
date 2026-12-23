@@ -593,3 +593,6 @@ sleep/wake party monitor. No new upstream-owned file enters the surface.
 **Samsung VC-1 (2026-12-23, mobile).** `androidMain/.../PlayerEngine.android.kt`: `SubtitleOffsetRenderersFactory` overrides
 `getCodecAdapterFactory` to wrap it in `SamsungVc1AdapterFactory` (`SamsungVc1CodecAdapter.kt`, Z). One import and one
 override. See V10 in `VANILLA-BUGS.md`.
+
+**Remembered redirects (2026-12-23, mobile).** `androidMain/.../PlayerPlaybackNetworking.kt`: `createHttpDataSourceFactory` returns
+its factory wrapped in `RedirectMemoryDataSourceFactory` (`RedirectMemoryDataSource.kt`, Z). Two lines.

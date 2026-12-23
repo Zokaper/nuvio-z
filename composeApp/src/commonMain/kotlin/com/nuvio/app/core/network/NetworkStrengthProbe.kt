@@ -112,6 +112,21 @@ object NetworkStrengthProbe {
     const val FRESH_ESTIMATE_MS = 10L * 60L * 1_000L
 
     /**
+     * How recent an estimate has to be to decide a pick nobody sees a figure for. See [Inputs.isFigureShown].
+     *
+     * Instant waited 1.3 to 1.8 s for this probe on nearly every start, because nearly every start is more
+     * than [FRESH_ESTIMATE_MS] after the last one. On a line measured at 191 Mb/s, choosing among sources
+     * that need 20, the answer was never in doubt (S20+, 2026-12-23).
+     */
+    const val DECIDED_ESTIMATE_MS = 24L * 60L * 60L * 1_000L
+
+    /** The slowest stored estimate worth holding the probe for. See [waitForSources]. */
+    private const val WORTH_WAITING_MBPS = 60.0
+
+    /** Enough for the most expensive release there is: ~120 Mb/s, with headroom. */
+    private const val ENOUGH_FOR_ANYTHING_MBPS = 160.0
+
+    /**
      * The largest `?bytes=` the neutral endpoint will serve.
      *
      * Measured, not assumed: 96,000,000 answers 200 and 100,000,000 answers **403**, so the
@@ -214,6 +229,10 @@ object NetworkStrengthProbe {
          * not a reply.
          */
         val force: Boolean = false,
+        /** The stored estimate this pick would use, or null when it is only a guess. */
+        val storedMbps: Double? = null,
+        /** Whether the user is shown the figure. Instant only decides on it. */
+        val isFigureShown: Boolean = true,
     )
 
     data class Plan(
@@ -286,6 +305,7 @@ object NetworkStrengthProbe {
         // 4 MiB, and only once the stored answer has gone stale, the measurement costs a
         // fraction of the first few seconds of the video it is about to choose.
         if (!inputs.force && relevantAgeMs != null && relevantAgeMs < FRESH_ESTIMATE_MS) return null
+        if (!inputs.force && isAlreadyDecided(inputs, relevantAgeMs)) return null
 
         val maxBytes = if (inputs.isMetered) METERED_MAX_BYTES else MAX_BYTES
 
@@ -311,6 +331,28 @@ object NetworkStrengthProbe {
                 isForced = inputs.force,
             )
         }
+    }
+
+    /**
+     * Whether to hold the probe until the sources say what they need.
+     *
+     * The first ask comes before any source has answered, with nothing to compare the stored estimate to.
+     * Measuring at that point pulled 32 MB alongside a video that turned out not to need the answer. A slow line
+     * will need the probe anyway, so it starts at once, while the sources are still loading.
+     */
+    fun waitForSources(inputs: Inputs, sourcesAnswered: Boolean): Boolean {
+        if (sourcesAnswered || inputs.force || inputs.isFigureShown || inputs.isMetered) return false
+        val ageMs = inputs.lineEstimateAgeMs ?: return false
+        return ageMs < DECIDED_ESTIMATE_MS && (inputs.storedMbps ?: 0.0) >= WORTH_WAITING_MBPS
+    }
+
+    /** Never on a metered link: mobile data is the connection whose speed varies most. */
+    private fun isAlreadyDecided(inputs: Inputs, ageMs: Long?): Boolean {
+        if (inputs.isFigureShown || inputs.isMetered) return false
+        if (ageMs == null || ageMs >= DECIDED_ESTIMATE_MS) return false
+        val stored = inputs.storedMbps ?: return false
+        val enough = inputs.requiredMbps?.takeIf { it.isFinite() && it > 0.0 }?.let { it * EARLY_EXIT_MARGIN }
+        return stored >= minOf(enough ?: ENOUGH_FOR_ANYTHING_MBPS, ENOUGH_FOR_ANYTHING_MBPS)
     }
 
     /**

@@ -1899,11 +1899,17 @@ internal fun StreamDestination(
             playbackRouteDecision is PlaybackRouteDecision.AutoPick &&
             sheetNetworkQuality.isMetered &&
             meteredChoice == null
+    val sourcesAnswered = playbackQualityOptions.isNotEmpty() || (
+        streamsUiState.requestToken == expectedStreamsRequestToken &&
+            !streamsUiState.isAnyLoading &&
+            (streamsUiState.emptyStateReason != null || streamsUiState.groups.any { it.streams.isNotEmpty() })
+        )
     LaunchedEffect(
         playbackRouteDecision,
         qualityProbeTarget,
         qualitySheetDismissed,
         connectionRetestNonce,
+        sourcesAnswered,
         // Instant only, and it must re-run when the answer lands - see the
         // metered guard in the body.
         awaitingMeteredAnswer,
@@ -1961,7 +1967,11 @@ internal fun StreamDestination(
             // was unreachable code.
             requiredMbps = playbackQualityOptions.mapNotNull { it.requiredMbps }.maxOrNull(),
             force = connectionRetestNonce > 0,
+            storedMbps = platform.estimatedMbps.takeIf { platform.isMeasured },
+            isFigureShown = playbackRouteDecision !is PlaybackRouteDecision.AutoPick,
         )
+        // Runs again when they answer. If they never do, the selection timeout below ends the wait.
+        if (NetworkStrengthProbe.waitForSources(inputs, sourcesAnswered)) return@LaunchedEffect
         val askedNonce = connectionRetestNonce
         if (NetworkStrengthProbe.plan(inputs) == null) {
             // Nothing is going to be measured - the stored estimate is still

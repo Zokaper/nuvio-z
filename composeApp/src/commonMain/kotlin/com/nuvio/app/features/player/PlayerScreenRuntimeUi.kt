@@ -566,14 +566,18 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
     }
     val allFilterLabel = stringResource(Res.string.collections_tab_all)
     val playingLabel = stringResource(Res.string.compose_player_playing)
-    val sourceFilters = buildPlayerControlFilters(
-        allLabel = allFilterLabel,
-        selectedFilter = null,
-    )
-    val sourceItems = buildPlayerControlSourceItems()
-    val episodeItems = buildPlayerControlEpisodeItems()
-    val episodeSeasons = buildPlayerControlSeasonItems(episodeItems)
-    val episodeStreamFilters = if (episodeStreamsPanelState.qualityChooser) {
+    // ⚠ **Only the desktop controls page draws these lists.** The phones' panels build their own, and this
+    // function runs again on every position report, four times a second: with 153 addon subtitles it took
+    // 60% of the main thread on an S20+ (2026-12-23), for lists nothing read.
+    val sourceFilters = if (isDesktop) {
+        buildPlayerControlFilters(allLabel = allFilterLabel, selectedFilter = null)
+    } else {
+        emptyList()
+    }
+    val sourceItems = if (isDesktop) buildPlayerControlSourceItems() else emptyList()
+    val episodeItems = if (isDesktop) buildPlayerControlEpisodeItems() else emptyList()
+    val episodeSeasons = if (isDesktop) buildPlayerControlSeasonItems(episodeItems) else emptyList()
+    val episodeStreamFilters = if (!isDesktop || episodeStreamsPanelState.qualityChooser) {
         emptyList()
     } else {
         buildPlayerControlEpisodeStreamFilters(
@@ -581,14 +585,20 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             selectedFilter = null,
         )
     }
-    val episodeStreamItems = if (episodeStreamsPanelState.qualityChooser) {
+    val episodeStreamItems = if (!isDesktop) {
+        emptyList()
+    } else if (episodeStreamsPanelState.qualityChooser) {
         buildPlayerControlEpisodeQualityItems()
     } else {
         buildPlayerControlEpisodeStreamItems()
     }
-    val playerControlAddonSubtitles = buildPlayerControlAddonSubtitleItems()
-    val playerControlSubtitleSelection = buildPlayerControlSubtitleSelection()
-    val playerControlAutoSyncCues = buildPlayerControlSubtitleCueItems()
+    val playerControlAddonSubtitles = if (isDesktop) buildPlayerControlAddonSubtitleItems() else emptyList()
+    val playerControlSubtitleSelection = if (isDesktop) {
+        buildPlayerControlSubtitleSelection()
+    } else {
+        PlayerControlSubtitleSelection(emptyList(), emptyList(), selectedLanguageKey = "", selectedOptionId = "")
+    }
+    val playerControlAutoSyncCues = if (isDesktop) buildPlayerControlSubtitleCueItems() else emptyList()
     val themeColors = MaterialTheme.nuvio.colors
     val selectedEpisodeCodeAndTitle = episodeStreamsPanelState.selectedEpisode?.let { selected ->
         val selectedCode = selected.playerControlsEpisodeCode()
