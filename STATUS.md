@@ -107,7 +107,7 @@ the buffer ran out got the same hour-plus episode every time, whichever had been
 ## Data-loss fixes (2026-12-23, unreleased)
 
 Branch `claude/data-loss-fixes` in both Kotlin repositories, from `main` (0.6.2-z5) and `Dev` (0.1.31-alpha-z4).
-Found while surveying upstream; the survey is `Nuvio Z/PLAN-upstream-sync-2026-12.md`. Not merged, no version bump.
+Found while surveying upstream; the survey is `Nuvio Z/PLAN-upstream-sync-2026-12.md`. Merged into `claude/unhappy-paths-2` 2026-12-23, no version bump.
 
 - **Creating a profile could replace the primary one** (both). After a failed read the list in memory is empty, so
   slot 1 looked free. Creation now reads the account first and shows an error when it cannot.
