@@ -62,6 +62,7 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.text.TextOutput
@@ -2674,6 +2675,10 @@ private class SubtitleOffsetRenderersFactory(
     private val shouldStripSdhProvider: () -> Boolean,
     private val videoBoundsFractionProvider: () -> RectF?,
 ) : DefaultRenderersFactory(context) {
+    // Z: see SamsungVc1CodecAdapter.
+    override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
+        SamsungVc1AdapterFactory(super.getCodecAdapterFactory())
+
     override fun buildTextRenderers(
         context: Context,
         output: TextOutput,

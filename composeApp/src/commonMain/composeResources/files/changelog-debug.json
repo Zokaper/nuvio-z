@@ -233,6 +233,10 @@
     {
       "build": 120,
       "text": "If your internet drops, playback waits and carries on from the same spot instead of using up your sources; Instant and Streamlined skip releases of a different show; 4K Dolby Vision files that would show in green and purple are skipped; sign-in says what went wrong."
+    },
+    {
+      "build": 121,
+      "text": "Samsung phones no longer show black blocks every second on some Blu-ray sources, like the first one for The Mentalist season 1."
     }
   ]
 }

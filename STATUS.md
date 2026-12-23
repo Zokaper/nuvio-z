@@ -52,6 +52,15 @@ on a device: a backup actually taking over, the shared end-of-stream guard, sign
 
 `testAndroidHostTest`: 3,922 tests, 0 failures. iOS code (`MPVPlayerBridge.reopenPlayback`) is not compiled locally.
 
+**The Mentalist picture corruption: found and fixed (debug 121).** Reported on an S25+, reproduced on the S20+. Every season 1
+episode's first source is a Blu-ray VC-1 file. Samsung's software VC-1 decoder, the same one on both phones, breaks two to
+four frames each time the stream repeats its sequence header, about once a second. The file is clean. `SamsungVc1CodecAdapter`
+leaves exact repeats out.
+
+- Decoder alone, no app: 121 of 1,187 frames wrong with the repeats, 0 of 708 without; 0 of 775 across a seek (33 with).
+- In the app, S1E1, same source: 0 of 703 recorded frames wrong once the controls had faded.
+- Not checked on the S25+. Season 2's first source is H.264, so a fault there would be a different one.
+
 ## Critical hotfix: desktop released, mobile linker retry
 
 | Family | Default branch | Published stable | Current candidate |

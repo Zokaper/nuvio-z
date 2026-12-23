@@ -102,3 +102,12 @@ other-runtime paths remain. The preview starts about 350 ms later after ordinary
 input on this set; intermediate uploads are avoided, not made cheaper. Final uploads, cold
 cache/network variability and physical smoothness remain open. Drop when upstream integrates
 the same settlement policy; see `nuviozweb/docs/TV-HOME-ARTWORK-DEBUG18-2026-10-27.md`.
+
+## V10: Samsung phones show black blocks every second on Blu-ray VC-1
+
+**Confirmed in the phone's decoder; not reproduced in an installed vanilla build.** Samsung's software VC-1 decoder
+(`c2.sec.vc1.decoder`) breaks two to four frames each time the stream repeats its sequence header, which Blu-ray VC-1
+does at every keyframe. ExoPlayer passes the repeats through, and vanilla does nothing about it.
+
+Patched because it breaks the first source Instant picks for The Mentalist season 1: `SamsungVc1CodecAdapter.kt` (Z) leaves
+exact repeats out. Drop it if upstream or Media3 starts filtering them.

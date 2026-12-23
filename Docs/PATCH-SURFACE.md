@@ -589,3 +589,7 @@ Existing `App.kt` image-loader block is extracted to Z-owned `core/ui/AppImageLo
 `DesktopTrayController.startHidden`, because the hidden trim can otherwise instantiate Coil's
 default singleton before composition and crash on the first window. Main also starts the Z-owned
 sleep/wake party monitor. No new upstream-owned file enters the surface.
+
+**Samsung VC-1 (2026-12-23, mobile).** `androidMain/.../PlayerEngine.android.kt`: `SubtitleOffsetRenderersFactory` overrides
+`getCodecAdapterFactory` to wrap it in `SamsungVc1AdapterFactory` (`SamsungVc1CodecAdapter.kt`, Z). One import and one
+override. See V10 in `VANILLA-BUGS.md`.
