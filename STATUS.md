@@ -16,7 +16,20 @@ are parked; do not merge them. Stage 0 is in:
   a poll every 5 minutes stays as a safety net.
 
 Mobile: `testAndroidHostTest` 3,890 tests, 0 failures, and `:androidApp:compileFullDebugKotlin` passes. iOS is not
-built here. Nothing has been tried on a device.
+built here.
+
+**Checked on an S20+ (Android 13, Exynos 990), Instant, by cutting only the app's internet mid-play:**
+
+- Lost connection used to end in a black screen for good. ExoPlayer reported the failure, the Auto engine fell back
+  to libmpv, and libmpv's `END_FILE reason=error` was only logged. Connection failures no longer change engine and
+  libmpv failures are reported. Now playing again about 10 s after the connection returns.
+- Died at 3:06, the next source opened at 3:03. The first version of this failed the same test (0:49 to 0:06),
+  because the relaunch does not go through the route's retry effect; `FailoverResume` now holds the position itself.
+- Opened E2, moved to E3 in the player, killed every E3 source: stayed on E3.
+- Still wrong: three sources are spent in 7 s when only the connection is down, and the final screen says
+  "Source error / Go back". Both are later stages of the plan.
+
+After those fixes only the focused tests were rerun, not the full suite.
 
 ## Critical hotfix: desktop released, mobile linker retry
 

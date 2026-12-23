@@ -7,13 +7,13 @@ package com.nuvio.app.features.playback
  *
  * ⚠ **The route used to relaunch at the launch's own resume point.** That is right for a source
  * that never started - the viewer has not moved - and wrong for one that played forty minutes and
- * then died: the replacement opened at the start of the episode (or wherever it was resumed from)
- * and the viewer had to find their place again, which is exactly the moment a failover is
- * supposed to be invisible. The position the dead source reached is carried to the relaunch
- * instead, a few seconds early so the viewer re-enters mid-sentence rather than after it.
+ * then died. The position the dead source reached is carried to the relaunch instead, a few seconds
+ * early so the viewer re-enters mid-sentence rather than after it.
  *
- * Keyed by video so a position noted for one episode can never seed another: the chain can end
- * on the source list, and the next play from there may be a different episode altogether.
+ * ⚠ **Held here, not in the route.** More than one path relaunches after a failure, and the route is
+ * recomposed underneath the player, so a copy it was meant to pick up was missed on a real phone
+ * (2026-12-23: died at 0:49, resumed at 0:06). Keyed by launch and by video, so it can reach neither
+ * a later play nor another episode.
  */
 object FailoverResume {
 
@@ -25,26 +25,35 @@ object FailoverResume {
 
     data class Noted(val videoId: String, val positionMs: Long)
 
-    /**
-     * Left by the player as a source fails fatally; taken by the route on the failover retry that
-     * failure causes. Always overwritten - a startup failure leaves null - so it can only ever
-     * describe the most recent failure, and the route keeps the chain's own copy.
-     */
-    var pending: Noted? = null
+    private var launch: Any? = null
+    private var noted: Noted? = null
 
-    fun takePending(): Noted? = pending.also { pending = null }
+    /** Called by the route for the launch it belongs to. A new launch starts clean. */
+    fun beginLaunch(launchId: Any) {
+        if (launch == launchId) return
+        launch = launchId
+        noted = null
+    }
 
-    /**
-     * What to note when a source fails: the position it reached, or null when it never really
-     * played (startup failures keep the launch's own resume point).
-     */
-    fun note(videoId: String?, hasStarted: Boolean, lastPlayedMs: Long): Noted? {
+    /** The viewer left, so nothing is being recovered. */
+    fun clear() {
+        noted = null
+    }
+
+    /** A source failed. One that never started leaves the position from the source before it. */
+    fun record(videoId: String?, hasStarted: Boolean, lastPlayedMs: Long) {
+        if (hasStarted) noted = note(videoId, lastPlayedMs)
+    }
+
+    private fun note(videoId: String?, lastPlayedMs: Long): Noted? {
         val id = videoId?.takeIf { it.isNotBlank() } ?: return null
-        if (!hasStarted || lastPlayedMs < MEANINGFUL_PROGRESS_MS) return null
+        if (lastPlayedMs < MEANINGFUL_PROGRESS_MS) return null
         return Noted(id, (lastPlayedMs - REWIND_MS).coerceAtLeast(0L))
     }
 
-    /** The relaunch's start position: the noted failure point for this video, else the launch's. */
-    fun resumePosition(noted: Noted?, videoId: String?, launchResumeMs: Long?): Long? =
-        if (noted != null && noted.videoId == videoId) noted.positionMs else launchResumeMs
+    /** Whether a failure decided where [videoId] starts, rather than the launch. */
+    fun appliesTo(videoId: String?): Boolean = videoId != null && noted?.videoId == videoId
+
+    fun resumePosition(videoId: String?, launchResumeMs: Long?): Long? =
+        noted?.takeIf { it.videoId == videoId }?.positionMs ?: launchResumeMs
 }

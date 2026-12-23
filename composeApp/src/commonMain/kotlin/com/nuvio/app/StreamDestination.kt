@@ -1117,8 +1117,7 @@ internal fun StreamDestination(
     // underneath the player.
     // Re-evaluated when an outstanding player launch ends: the player's disposal is what turns a deferred
     // wake-up below into a real return.
-    // The position a source in this chain died at, carried to every later relaunch in the chain.
-    var failoverResume by remember(route.launchId) { mutableStateOf<FailoverResume.Noted?>(null) }
+    remember(route.launchId) { FailoverResume.beginLaunch(route.launchId) }
     val playerLaunchRevision by StreamsRepository.playerLaunchRevision.collectAsStateWithLifecycle()
     LaunchedEffect(streamsUiState.autoPlayStream, navController.currentRoute, playerLaunchRevision) {
         if (navController.currentRoute != route) return@LaunchedEffect
@@ -1151,8 +1150,7 @@ internal fun StreamDestination(
             // The user came back on their own. Retire the chain first, so
             // nothing relaunches behind them.
             StreamsRepository.consumeAutoPlay()
-            FailoverResume.pending = null
-            failoverResume = null
+            FailoverResume.clear()
             if (
                 playerSettings.playbackMode == PlaybackMode.CLASSIC ||
                 launch.manualSelection ||
@@ -1194,7 +1192,6 @@ internal fun StreamDestination(
                 "previousCandidate=$lastHandedOffLabel"
         }
         autoPickAttempt += 1
-        failoverResume = FailoverResume.takePending() ?: failoverResume
         // The third failure route, and the only one that used to say nothing.
         // The source opened, played, and died - the most visible failure there
         // is - and the overlay came back showing a bumped counter with no
@@ -1339,13 +1336,9 @@ internal fun StreamDestination(
             autoPlayHandled = true
             requestOrOpenP2pStream(
                 stream = stream,
-                resolvedResumePositionMs = FailoverResume.resumePosition(
-                    failoverResume,
-                    effectiveVideoId,
-                    launch.resumePositionMs,
-                ),
+                resolvedResumePositionMs = FailoverResume.resumePosition(effectiveVideoId, launch.resumePositionMs),
                 resolvedResumeProgressFraction = launch.resumeProgressFraction
-                    .takeIf { failoverResume?.videoId != effectiveVideoId },
+                    .takeUnless { FailoverResume.appliesTo(effectiveVideoId) },
                 forceExternal = false,
                 forceInternal = true,
                 isAutoPlay = true,
@@ -1393,10 +1386,10 @@ internal fun StreamDestination(
             parentMetaId = launch.parentMetaId ?: effectiveVideoId,
             parentMetaType = launch.parentMetaType ?: launch.type,
             initialPositionMs = serverResumeMs
-                ?: FailoverResume.resumePosition(failoverResume, effectiveVideoId, launch.resumePositionMs)
+                ?: FailoverResume.resumePosition(effectiveVideoId, launch.resumePositionMs)
                 ?: 0L,
             initialProgressFraction = launch.resumeProgressFraction.takeIf {
-                serverResumeMs == null && failoverResume?.videoId != effectiveVideoId
+                serverResumeMs == null && !FailoverResume.appliesTo(effectiveVideoId)
             },
             contentLanguage = requestedContentLanguage,
             sourceFilename = stream.behaviorHints.filename,

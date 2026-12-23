@@ -1311,7 +1311,7 @@ internal fun PlayerScreenRuntime.failPlaybackFatally(message: String?) {
     // Where this source got to, so the next one in the chain opens there rather than back at the
     // launch's resume point (PLAN-unhappy-paths.md S1).
     if (launchSourceChainActive) {
-        FailoverResume.pending = FailoverResume.note(
+        FailoverResume.record(
             videoId = activeVideoId,
             hasStarted = firstFrameReached,
             lastPlayedMs = playbackSnapshot.positionMs,

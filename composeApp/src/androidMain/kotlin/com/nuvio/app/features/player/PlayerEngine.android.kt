@@ -219,6 +219,9 @@ actual fun PlatformPlayerSurface(
                     onError(message)
                 }
             },
+            // ⚠ libmpv has the same connection. Falling back to it for a lost network left a black
+            // screen that never recovered, and hid the failure from everything that could act on it.
+            onConnectionError = onError,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             LaunchedEffect(initialPositionRequestKey) {
@@ -259,6 +262,13 @@ private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybac
     }
 
 @androidx.annotation.OptIn(UnstableApi::class)
+/** `reason` is `error` for a failed load or read; `stop` and `redirect` are ordinary replacements. */
+internal fun mpvEndedInError(endFileJson: String): Boolean =
+    Regex("\"reason\"\\s*:\\s*\"error\"").containsMatchIn(endFileJson)
+
+/** Long enough for a replacement load to announce itself. */
+private const val MPV_FAILURE_SETTLE_MS = 500L
+
 @Composable
 private fun ExoPlayerSurface(
     sourceUrl: String,
@@ -279,11 +289,13 @@ private fun ExoPlayerSurface(
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
+    onConnectionError: (String?) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnSnapshot = rememberUpdatedState(onSnapshot)
     val latestOnError = rememberUpdatedState(onError)
+    val latestOnConnectionError = rememberUpdatedState(onConnectionError)
     val latestOnInitialPositionHandled = rememberUpdatedState(onInitialPositionHandled)
     val latestPlayWhenReady = rememberUpdatedState(playWhenReady)
     val coroutineScope = rememberCoroutineScope()
@@ -657,7 +669,8 @@ private fun ExoPlayerSurface(
                 latestOnError.value(null)
                 return
             }
-            latestOnError.value(error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) })
+            val message = error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) }
+            if (error.isConnectionFailure()) latestOnConnectionError.value(message) else latestOnError.value(message)
         }
 
         /**
@@ -1337,6 +1350,8 @@ private fun LibmpvPlayerSurface(
                 }
             }
         }
+        // Main thread only. Tells a failed load from one that a newer load has already replaced.
+        var filesStarted = 0
         val observer = object : MPV.EventObserver {
             override fun eventProperty(property: String) = Unit
             override fun eventProperty(property: String, value: Long) {
@@ -1380,6 +1395,7 @@ private fun LibmpvPlayerSurface(
                                 "elapsedMs=${diagnosticElapsedSince(playbackDiagnostics.prepareStartedAtMs)}",
                         )
                         coroutineScope.launch(Dispatchers.Main.immediate) {
+                            filesStarted++
                             latestOnError.value(null)
                             val snapshot = PlayerPlaybackSnapshot()
                             latestOnSnapshot.value(snapshot)
@@ -1404,6 +1420,7 @@ private fun LibmpvPlayerSurface(
                         }
                     }
                     MPV.mpvEvent.MPV_EVENT_END_FILE -> {
+                        val endData = data.toJson()
                         coroutineScope.launch(Dispatchers.Main.immediate) {
                             val snapshot = view.snapshot()
                             Log.w(
@@ -1412,11 +1429,20 @@ private fun LibmpvPlayerSurface(
                                     "elapsedMs=${diagnosticElapsedSince(playbackDiagnostics.prepareStartedAtMs)} " +
                                     "positionMs=${snapshot.positionMs} bufferedMs=${snapshot.bufferedPositionMs} " +
                                     "durationMs=${snapshot.durationMs} eof=${snapshot.isEnded} " +
-                                    "data=${diagnosticPlayerMessage(data.toJson())}",
+                                    "data=${diagnosticPlayerMessage(endData)}",
                             )
                             latestOnSnapshot.value(snapshot)
                             nowPlayingController?.syncPlayback(snapshot)
                             view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
+                            // ⚠ This is the only word libmpv gives that a file failed. It used to stop
+                            // at the log, so the player sat on black with nothing left to act.
+                            if (mpvEndedInError(endData)) {
+                                val failedFile = filesStarted
+                                delay(MPV_FAILURE_SETTLE_MS)
+                                if (filesStarted == failedFile) {
+                                    latestOnError.value(getString(Res.string.player_unable_to_play_stream))
+                                }
+                            }
                         }
                     }
                 }
@@ -2236,6 +2262,10 @@ private fun ExoPlayer.restoreTrackSelection(selection: TrackSelectionSnapshot): 
 
     return selectTrackByIndex(selection.trackType, selection.index)
 }
+
+private fun PlaybackException.isConnectionFailure(): Boolean =
+    errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
 
 private fun PlaybackException.isDecoderFailure(): Boolean =
     errorCode in setOf(
