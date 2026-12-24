@@ -121,3 +121,9 @@ removals are sent once, and a failure is only logged. Patched 2026-12-24 because
 
 **Seen by the maintainer in Nuvio Z; the code is upstream's.** The pop-up keeps the episode the player was opened with, and Home saves
 its next-up cards only while it is on screen. Patched 2026-12-24.
+
+## V13: a Trakt refresh during a profile change can empty the Trakt snapshot
+
+**Reproduced by a unit test; not seen in an app.** `TraktSyncRepository` marked its snapshot unloaded and cleared it in two steps, and a
+refresh could start before the new profile's snapshot was in. Trakt looked empty until the next full sync; the account was never touched.
+Patched 2026-12-25 (state is cleared and published under `loadLock`). It first showed as a flaky `TraktHistoryServiceTest`.

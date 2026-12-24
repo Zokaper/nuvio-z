@@ -30,6 +30,7 @@ evidence.** A friend's iPhone could not renew and was told the account was wrong
 - Debug **128** adds two shared fixes found by running the desktop app (2026-12-25): Undo after an automatic switch no longer runs out
   behind the loading screen, and the different-cut check really looks at the new file; "Downloaded" on a show's page plays when
   tapped (it was never connected). Unit tests pass; not tried on a phone. The desktop-only fixes are in `nuviozdesktop/STATUS.md`.
+- After 128 / desktop 147: a Trakt refresh during a profile change could empty the Trakt snapshot (upstream code, `VANILLA-BUGS` V13). Fixed, in no build yet.
 
 ## Unhappy paths, restarted (2026-12-23, unreleased)
 
