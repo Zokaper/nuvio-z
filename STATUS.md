@@ -1,4 +1,4 @@
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Unhappy paths, restarted (2026-12-23, unreleased)
 
@@ -93,7 +93,6 @@ S1E4 in the player:
 - Every source refused: stayed on S1E4, tried three, showed the screen. "Use the next source" carried on from the same 19:50.
 - Slowed to a crawl: 14 s after the picture stopped it switched at the same spot (21:21) and offered Undo.
 - Not checked: pressing Undo, Streamlined and Classic, the screen over the source list, iOS, and all of it in the desktop app.
-- The screen says "This source didn't start" after a next-episode chain has tried three. It should say none would play.
 
 **Open: a paused episode that comes back as another one.** The maintainer paused The Mentalist, came back about an hour later, and after
 the buffer ran out got the same hour-plus episode every time, whichever had been playing. It was on the second source (pcroland).
@@ -103,6 +102,11 @@ the buffer ran out got the same hour-plus episode every time, whichever had been
 - **Likely, not proven:** every episode's list also holds "S01-S07 COMPLETE" (589 GB) from the same release group, which would open one
   fixed file for any episode. It is not cached, so it was not opened. Which code would have picked it is not known. New code
   cannot: a renewed link must be the same file, and replacements may not be bigger.
+
+**Next episode with nothing left (debug 124, desktop 144, 2026-12-24).** When a next episode's own backups are all spent, the screen
+says none of them would play and how many were tried (`EpisodeSourceChain.triedWhenSpent`). "Use the next source" is still first, and now skips the ones that just failed.
+"Try again" now restarts the startup clock (`startupRetries`): it had stopped for good after giving up, so a source that stayed
+silent would have loaded forever. Focused tests only; not tried on a device.
 
 ## Data-loss fixes (2026-12-23, unreleased)
 
