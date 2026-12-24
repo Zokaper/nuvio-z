@@ -766,6 +766,8 @@ internal fun settingsSearchEntries(
                 )
             }
             if (!isDesktop) {
+                add(PlaybackSearchRow("remember-brightness", stringResource(Res.string.settings_playback_remember_brightness), stringResource(Res.string.settings_playback_remember_brightness_description)))
+                add(PlaybackSearchRow("chapters", stringResource(Res.string.settings_playback_exo_chapters), stringResource(Res.string.settings_playback_exo_chapters_description)))
                 add(
                     PlaybackSearchRow(
                         "hold-to-speed",
@@ -811,8 +813,34 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_playback_subtitle_strip_sdh),
                 stringResource(Res.string.settings_playback_subtitle_strip_sdh_description),
             ),
+            PlaybackSearchRow("audio-sync", stringResource(Res.string.audio_sync_setting_title), stringResource(Res.string.audio_sync_setting_description)),
         ),
     )
+    addPlaybackRows(
+        addRow = ::addRow,
+        pageLabel = subtitlesPage,
+        page = SettingsPage.Subtitles,
+        section = subtitlesRendering,
+        icon = Icons.Rounded.PlayArrow,
+        rows = listOf(
+            PlaybackSearchRow("subtitle-font", stringResource(Res.string.subtitle_font)),
+            PlaybackSearchRow("subtitle-shadow", stringResource(Res.string.subtitle_shadow), stringResource(Res.string.subtitle_shadow_description)),
+            PlaybackSearchRow("subtitle-background-opacity", stringResource(Res.string.subtitle_background_opacity)),
+        ),
+    )
+    if (!isIos && !isDesktop) {
+        addPlaybackRows(
+            addRow = ::addRow,
+            pageLabel = playbackPage,
+            section = stringResource(Res.string.settings_playback_page_audio),
+            icon = Icons.Rounded.PlayArrow,
+            rows = listOf(
+                PlaybackSearchRow("night-mode", stringResource(Res.string.settings_playback_night_mode), stringResource(Res.string.settings_playback_night_mode_description)),
+                PlaybackSearchRow("remember-audio-delay", stringResource(Res.string.settings_playback_remember_audio_delay), stringResource(Res.string.settings_playback_remember_audio_delay_description)),
+                PlaybackSearchRow("downmix", stringResource(Res.string.settings_playback_downmix), stringResource(Res.string.settings_playback_downmix_description)),
+            ),
+        )
+    }
     addPlaybackRows(
         addRow = ::addRow,
         pageLabel = advancedPage,
@@ -850,9 +878,10 @@ internal fun settingsSearchEntries(
             page = SettingsPage.Subtitles,
             section = subtitlesRendering,
             icon = Icons.Rounded.PlayArrow,
-            rows = listOf(
+            rows = listOfNotNull(
                 PlaybackSearchRow("libass", stringResource(Res.string.settings_playback_enable_libass), stringResource(Res.string.settings_playback_enable_libass_description)),
-                PlaybackSearchRow("libass-render", stringResource(Res.string.settings_playback_render_mode)),
+                PlaybackSearchRow("libass-render", stringResource(Res.string.settings_playback_render_mode)).takeIf { !isDesktop },
+                PlaybackSearchRow("libass-scale", stringResource(Res.string.settings_playback_render_scale), stringResource(Res.string.settings_playback_render_scale_description)).takeIf { !isDesktop },
             ),
         )
     }
@@ -876,6 +905,7 @@ internal fun settingsSearchEntries(
         icon = Icons.Rounded.PlayArrow,
         rows = listOf(
             PlaybackSearchRow("auto-play-next", stringResource(Res.string.settings_playback_auto_play_next_episode), stringResource(Res.string.settings_playback_auto_play_next_episode_description)),
+            PlaybackSearchRow("still-watching", stringResource(Res.string.settings_playback_still_watching), stringResource(Res.string.settings_playback_still_watching_description)),
             PlaybackSearchRow("prefer-binge", stringResource(Res.string.settings_playback_prefer_binge_group), stringResource(Res.string.settings_playback_prefer_binge_group_description)),
             PlaybackSearchRow("threshold-mode", stringResource(Res.string.settings_playback_threshold_mode)),
             PlaybackSearchRow("threshold-percent", stringResource(Res.string.settings_playback_threshold_percentage), stringResource(Res.string.settings_playback_threshold_percentage_description)),

@@ -557,6 +557,8 @@ private fun PlaybackSettingsSection(
                         onCheckedChange = PlayerSettingsRepository::setTouchGesturesEnabled,
                     )
                     SettingsGroupDivider(isTablet = isTablet)
+                    RememberBrightnessRow(autoPlayPlayerSettings, isTablet)
+                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_hold_to_speed),
                         description = stringResource(Res.string.settings_playback_hold_to_speed_description),
@@ -574,6 +576,8 @@ private fun PlaybackSettingsSection(
                             onClick = { showHoldToSpeedValueDialog = true },
                         )
                     }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    ChapterRows(autoPlayPlayerSettings, isTablet)
                 }
             }
         }
@@ -595,6 +599,8 @@ private fun PlaybackSettingsSection(
             isTablet = isTablet,
             enabled = !autoPlayPlayerSettings.externalPlayerEnabled || autoPlayPlayerSettings.externalPlayerForwardSubtitles,
         )
+
+        if (!isIos && !isDesktop) PlaybackAudioSection(autoPlayPlayerSettings, isTablet)
 
         SettingsSection(
             title = stringResource(Res.string.settings_playback_section_source_preferences),
@@ -841,6 +847,8 @@ private fun PlaybackSettingsSection(
                             onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayNextEpisodeFallbackEnabled,
                         )
                     }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    StillWatchingRows(autoPlayPlayerSettings, isTablet)
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_prefer_binge_group),

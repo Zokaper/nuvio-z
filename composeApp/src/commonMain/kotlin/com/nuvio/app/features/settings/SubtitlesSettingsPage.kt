@@ -15,9 +15,6 @@ import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.languageLabelForCode
 import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.features.player.SubtitleBackgroundColorSwatches
-import com.nuvio.app.features.player.SubtitleColorSwatches
-import com.nuvio.app.features.player.subtitleFontSizeRangeSp
 import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
@@ -54,9 +51,6 @@ private fun SubtitlesSettingsSection(
     onOpenPlaybackLanguage: () -> Unit,
 ) {
     var showAddonSubtitleStartupModeDialog by remember { mutableStateOf(false) }
-    var showSubtitleTextColorDialog by remember { mutableStateOf(false) }
-    var showSubtitleBackgroundColorDialog by remember { mutableStateOf(false) }
-    var showSubtitleOutlineColorDialog by remember { mutableStateOf(false) }
     var showLibassRenderModeDialog by remember { mutableStateOf(false) }
     // Read in place rather than threaded down: `SettingsScreen.kt` differs by 602 lines
     // between the repositories, so twenty more value parameters would be twenty more hand-ports.
@@ -93,13 +87,10 @@ private fun SubtitlesSettingsSection(
                     isTablet = isTablet,
                     onClick = onOpenPlaybackLanguage,
                 )
-                if (!isIos && !isDesktop) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    AutoSyncPlaybackSettingsRows(
-                        isTablet = isTablet,
-                        enabled = otherSubtitleOptionsEnabled && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv,
-                    )
-                }
+                SettingsGroupDivider(isTablet = isTablet)
+                AutoSyncPlaybackSettingsRows(isTablet = isTablet, enabled = otherSubtitleOptionsEnabled)
+                SettingsGroupDivider(isTablet = isTablet)
+                AudioSyncPlaybackSettingsRows(isTablet = isTablet, enabled = otherSubtitleOptionsEnabled)
                 // Z: "Use Forced Subtitles" is gone - Forced is one of the subtitle choices in
                 // Playback → Language now, per group of titles (`LanguageSettingsSections`).
                 SettingsGroupDivider(isTablet = isTablet)
@@ -146,84 +137,14 @@ private fun SubtitlesSettingsSection(
             isTablet = isTablet,
         ) {
             val subtitleRenderingEnabled = !autoPlayPlayerSettings.externalPlayerEnabled
-            SettingsGroup(isTablet = isTablet) {
-                val subtitleStyle = autoPlayPlayerSettings.subtitleStyle
-                SettingsSliderRow(
-                    title = stringResource(Res.string.settings_playback_subtitle_size),
-                    value = subtitleStyle.fontSizeSp,
-                    valueText = { size -> stringResource(Res.string.compose_player_font_size_value, size) },
-                    valueRange = subtitleFontSizeRangeSp,
-                    step = 2,
-                    isTablet = isTablet,
-                    enabled = subtitleRenderingEnabled,
-                    onValueChange = { value ->
-                        PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(fontSizeSp = value))
-                    },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSliderRow(
-                    title = stringResource(Res.string.settings_playback_subtitle_vertical_offset),
-                    value = subtitleStyle.bottomOffset,
-                    valueText = { offset -> offset.toString() },
-                    valueRange = 0..200,
-                    step = 5,
-                    isTablet = isTablet,
-                    enabled = subtitleRenderingEnabled,
-                    onValueChange = { value ->
-                        PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(bottomOffset = value))
-                    },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_subtitle_bold),
-                    description = stringResource(Res.string.settings_playback_subtitle_bold_description),
-                    checked = subtitleStyle.bold,
-                    enabled = subtitleRenderingEnabled,
-                    isTablet = isTablet,
-                    onCheckedChange = { enabled ->
-                        PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(bold = enabled))
-                    },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.settings_playback_subtitle_text_color),
-                    description = subtitleColorLabel(subtitleStyle.textColor),
-                    enabled = subtitleRenderingEnabled,
-                    isTablet = isTablet,
-                    onClick = { showSubtitleTextColorDialog = true },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.settings_playback_subtitle_background_color),
-                    description = subtitleColorLabel(subtitleStyle.backgroundColor),
-                    enabled = subtitleRenderingEnabled,
-                    isTablet = isTablet,
-                    onClick = { showSubtitleBackgroundColorDialog = true },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_subtitle_outline),
-                    description = stringResource(Res.string.settings_playback_subtitle_outline_description),
-                    checked = subtitleStyle.outlineEnabled,
-                    enabled = subtitleRenderingEnabled,
-                    isTablet = isTablet,
-                    onCheckedChange = { enabled ->
-                        PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(outlineEnabled = enabled))
-                    },
-                )
-                if (subtitleStyle.outlineEnabled) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.settings_playback_subtitle_outline_color),
-                        description = subtitleColorLabel(subtitleStyle.outlineColor),
-                        enabled = subtitleRenderingEnabled,
-                        isTablet = isTablet,
-                        onClick = { showSubtitleOutlineColorDialog = true },
-                    )
-                }
-                val showLibassSettings = !isIos && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
-                if (showLibassSettings) {
-                    SettingsGroupDivider(isTablet = isTablet)
+            SubtitleAppearanceSettings(
+                style = autoPlayPlayerSettings.subtitleStyle,
+                isTablet = isTablet,
+                enabled = subtitleRenderingEnabled,
+                onStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
+            )
+            if (!isIos && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv) {
+                SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_enable_libass),
                         description = stringResource(Res.string.settings_playback_enable_libass_description),
@@ -232,7 +153,8 @@ private fun SubtitlesSettingsSection(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setUseLibass,
                     )
-                    if (useLibass) {
+                    // How ExoPlayer draws them; desktop's mpv has neither choice.
+                    if (useLibass && !isDesktop) {
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(
                             title = stringResource(Res.string.settings_playback_render_mode),
@@ -241,6 +163,7 @@ private fun SubtitlesSettingsSection(
                             isTablet = isTablet,
                             onClick = { showLibassRenderModeDialog = true },
                         )
+                        LibassRenderScaleRow(autoPlayPlayerSettings.libassRenderScale, subtitleRenderingEnabled, isTablet)
                     }
                 }
             }
@@ -255,45 +178,6 @@ private fun SubtitlesSettingsSection(
                 showAddonSubtitleStartupModeDialog = false
             },
             onDismiss = { showAddonSubtitleStartupModeDialog = false },
-        )
-    }
-
-    if (showSubtitleTextColorDialog) {
-        SubtitleColorDialog(
-            title = stringResource(Res.string.settings_playback_subtitle_text_color),
-            colors = SubtitleColorSwatches,
-            selectedColor = autoPlayPlayerSettings.subtitleStyle.textColor,
-            onColorSelected = { color ->
-                PlayerSettingsRepository.setSubtitleStyle(autoPlayPlayerSettings.subtitleStyle.copy(textColor = color))
-                showSubtitleTextColorDialog = false
-            },
-            onDismiss = { showSubtitleTextColorDialog = false },
-        )
-    }
-
-    if (showSubtitleBackgroundColorDialog) {
-        SubtitleColorDialog(
-            title = stringResource(Res.string.settings_playback_subtitle_background_color),
-            colors = SubtitleBackgroundColorSwatches,
-            selectedColor = autoPlayPlayerSettings.subtitleStyle.backgroundColor,
-            onColorSelected = { color ->
-                PlayerSettingsRepository.setSubtitleStyle(autoPlayPlayerSettings.subtitleStyle.copy(backgroundColor = color))
-                showSubtitleBackgroundColorDialog = false
-            },
-            onDismiss = { showSubtitleBackgroundColorDialog = false },
-        )
-    }
-
-    if (showSubtitleOutlineColorDialog) {
-        SubtitleColorDialog(
-            title = stringResource(Res.string.settings_playback_subtitle_outline_color),
-            colors = SubtitleColorSwatches,
-            selectedColor = autoPlayPlayerSettings.subtitleStyle.outlineColor,
-            onColorSelected = { color ->
-                PlayerSettingsRepository.setSubtitleStyle(autoPlayPlayerSettings.subtitleStyle.copy(outlineColor = color))
-                showSubtitleOutlineColorDialog = false
-            },
-            onDismiss = { showSubtitleOutlineColorDialog = false },
         )
     }
 
