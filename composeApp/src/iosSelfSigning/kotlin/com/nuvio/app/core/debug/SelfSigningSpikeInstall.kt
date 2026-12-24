@@ -211,11 +211,13 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         val account = SelfSigningKeychain.read()
             ?: return """{"ok":false,"error":{"kind":"other","summary":"no Apple Account saved on this iPhone; renew once with Remember ticked"}}"""
         val embeddedBefore = obj(status())?.str("expires")
+        val buildBefore = buildOfThisCopy()
         defaults.setObject(buildJsonObject {
             put("at", now().toString())
             put("state", "installing")
             put("source", if (source.startsWith("https://")) source else "IPA on this iPhone")
             put("embeddedBefore", embeddedBefore)
+            put("buildBefore", buildBefore)
         }.toString(), "nzs.lastUpdate")
         val result = withContext(Dispatchers.Default) {
             take(nzs_install_update(bundle, documents, source, sha256, account.email, account.password, null))
@@ -337,19 +339,32 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         }
     }
 
-    /** An update that was installing when the app last ran: iOS replaced the app, so it worked if the signature moved. */
+    /** This copy's version and build, as its Info.plist has them. */
+    private fun buildOfThisCopy(): String = NSBundle.mainBundle.infoDictionary.let {
+        "${it?.get("CFBundleShortVersionString")} (${it?.get("CFBundleVersion")})"
+    }
+
+    /**
+     * An update that was installing when the app last ran: iOS replaced the app, so it worked if the signature or the
+     * version moved. Only the version does when Apple refused the sign-in and the update was signed with the profiles
+     * already on this iPhone.
+     */
     private suspend fun settleUpdate() {
         val last = obj(defaults.stringForKey("nzs.lastUpdate")) ?: return
         if (last.str("state") != "installing") return
         val before = last.str("embeddedBefore")
         val after = obj(status())?.str("expires")
-        val installed = after != null && after != before
+        val buildBefore = last.str("buildBefore")
+        val build = buildOfThisCopy()
+        val installed = (after != null && after != before) || (buildBefore != null && buildBefore != build)
         defaults.setObject(buildJsonObject {
             put("at", now().toString())
             put("state", if (installed) "installed" else "interrupted")
             put("startedAt", last.str("at"))
             put("embeddedBefore", before)
             put("embeddedAfter", after)
+            put("buildBefore", buildBefore)
+            put("build", build)
         }.toString(), "nzs.lastUpdate")
         if (installed) {
             updateTestIpa()?.let { NSFileManager.defaultManager.removeItemAtPath(it, null) }
@@ -442,8 +457,8 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         val update = obj(defaults.stringForKey("nzs.lastUpdate"))
         lines += "Last update: ${update?.let { u ->
             when (u.str("state")) {
-                "installed" -> "installed (started ${u.str("startedAt")}; signature ${day(u.str("embeddedBefore"))} -> ${day(u.str("embeddedAfter"))})"
-                "interrupted" -> "did not finish (started ${u.str("startedAt")}; signature unchanged)"
+                "installed" -> "installed (started ${u.str("startedAt")}; ${u.str("buildBefore")} -> ${u.str("build")}; signature ${day(u.str("embeddedBefore"))} -> ${day(u.str("embeddedAfter"))})"
+                "interrupted" -> "did not finish (started ${u.str("startedAt")}; signature and version unchanged)"
                 "failed" -> "failed: ${(u["result"] as? JsonObject)?.get("error")?.let { e -> (e as? JsonObject)?.let { "${it.str("kind")} ${it.str("summary")}" } ?: e.toString() }}"
                 else -> u.str("state")
             }

@@ -3922,6 +3922,9 @@
     <string name="selfsign_err_refused">Apple refused the sign-in (-80045). Wait an hour, then try again.</string>
     <string name="selfsign_err_wrong_password">Apple says the email or password is wrong.</string>
     <string name="selfsign_err_vpn">Couldn’t reach this iPhone. Open LocalDevVPN, tap Connect, then try again.</string>
+    <string name="selfsign_err_identity">Apple isn’t accepting sign-ins from sideloading tools right now. It isn’t your password. Try again in an hour.</string>
+    <string name="selfsign_err_other_account">Apple accepted this sign-in, but this Nuvio Z was installed with a different Apple Account. Renew with that one, or install Nuvio Z again with this one.</string>
+    <string name="selfsign_err_needs_repair">This copy can’t be renewed any more. Run Repair once in the Nuvio Z Installer: everything in Nuvio Z stays.</string>
     <string name="selfsign_err_other">Didn’t work: %1$s</string>
     <string name="selfsign_renewed_until">Renewed. Nuvio Z opens until %1$s.</string>
     <string name="selfsign_renewed">Renewed.</string>
