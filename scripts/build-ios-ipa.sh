@@ -48,16 +48,13 @@ if [[ -n "${NUVIO_KOTLIN_NATIVE_JVMARGS:-}" ]]; then
 fi
 # Nuvio Z self-signing (builds linked with the pinned signer, see composeApp/build.gradle.kts): compile
 # SelfSigning.swift's App Intent and background task, which the Info.plist keys added below go with. Debug and
-# Release alike since 0.5.4-z3; the condition list replaces the build setting, so Debug keeps its own DEBUG.
+# Release alike since 0.5.4-z3. Keep $(inherited): a setting given to xcodebuild applies to every target, Swift
+# packages too, and without it they lose SWIFT_PACKAGE and sherpa-onnx no longer imports its own C module.
 self_signing=false
 extra_build_settings=()
 if [[ "$(echo "${NUVIO_IOS_SELF_SIGNING:-false}" | tr '[:upper:]' '[:lower:]')" == "true" ]]; then
     self_signing=true
-    if [[ "${configuration}" == "Debug" ]]; then
-        extra_build_settings+=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG NUVIO_SELF_SIGNING")
-    else
-        extra_build_settings+=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=NUVIO_SELF_SIGNING")
-    fi
+    extra_build_settings+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) NUVIO_SELF_SIGNING')
 fi
 "${build_environment[@]}" \
     xcodebuild \
