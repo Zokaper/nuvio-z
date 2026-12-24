@@ -38,6 +38,7 @@ returns to its results on Back, middle-click scrolling, window repair when a scr
 | Animated splash, gold icon, update channels, upstream's party screens | Left out. |
 | "Play without audio" on ClearKey streams | Not taken. |
 | Desktop image scaling | Ours kept; animated artwork taken. |
+| iPhone Duo layout (video above the fold, vertical bar edge) | In the code, not in our builds. It needs the iOS 27.1 SDK and we build with Xcode 26.6: GitHub has 27 only on small ARM Macs, and the stable release link needs the 14 GB Intel one. `#if compiler(>=6.4)` in `ContentView.swift` turns it on by itself once the workflows move. |
 
 ## Behaviour changes to know about
 
