@@ -308,8 +308,8 @@ internal object DownloadScheduler {
             onTransferFailed(
                 downloadId = downloadId,
                 generation = generation,
-                reason = DownloadFailureReason.SourceNotReady,
-                message = runBlocking { getString(Res.string.downloads_error_source_not_ready) },
+                reportedReason = DownloadFailureReason.SourceNotReady,
+                reportedMessage = runBlocking { getString(Res.string.downloads_error_source_not_ready) },
                 downloadedBytes = 0L,
                 discardFiles = true,
             )
@@ -372,15 +372,25 @@ internal object DownloadScheduler {
         startPendingTransfers()
     }
 
+    /** A variable so a full disk can be tested. */
+    internal var freeStorageBytes: () -> Long = DownloadsPlatformDownloader::freeStorageBytes
+
     internal fun onTransferFailed(
         downloadId: String,
         generation: Long,
-        reason: DownloadFailureReason,
-        message: String,
+        reportedReason: DownloadFailureReason,
+        reportedMessage: String,
         downloadedBytes: Long,
         /** Throw away what arrived, for bytes that are not part of the real file. */
         discardFiles: Boolean = false,
     ) {
+        val outOfSpace = failedForSpace(reportedReason, reportedMessage, freeStorageBytes())
+        val reason = if (outOfSpace) DownloadFailureReason.NoSpace else reportedReason
+        val message = if (outOfSpace) {
+            runBlocking { getString(Res.string.downloads_enqueue_insufficient_storage) }
+        } else {
+            reportedMessage
+        }
         val fallbackMessage = message.ifBlank { runBlocking { getString(Res.string.download_failed) } }
         synchronized(DownloadStore.lock) {
             if (!isCurrentTransferLocked(downloadId, generation)) return
@@ -499,7 +509,7 @@ internal object DownloadScheduler {
                         }
                         current.copy(
                             status = DownloadStatus.Failed,
-                            failureKind = null,
+                            failureKind = DownloadFailureKind.STORAGE.takeIf { reason == DownloadFailureReason.NoSpace },
                             pauseReason = null,
                             downloadedBytes = downloadedBytes.coerceAtLeast(0L),
                             localFileUri = if (discardFiles) null else current.localFileUri,

@@ -107,7 +107,7 @@ private class TorboxDebridProviderApi(
 
             val torrent = TorboxApiClient.getTorrent(apiKey = apiKey, id = torrentId)
             if (!torrent.isSuccessful) {
-                return DirectDebridResolveResult.Stale
+                return torrent.failure(DebridProviders.TORBOX_ID)
             }
             val files = torrent.body?.data?.files.orEmpty()
             val file = fileSelector.selectFile(files, resolve, season, episode)
@@ -120,7 +120,7 @@ private class TorboxDebridProviderApi(
                 fileId = fileId,
             )
             if (!link.isSuccessful) {
-                return DirectDebridResolveResult.Stale
+                return link.failure(DebridProviders.TORBOX_ID)
             }
             val url = link.body?.data?.takeIf { it.isNotBlank() }
                 ?: return DirectDebridResolveResult.Stale
@@ -218,7 +218,7 @@ private class RealDebridProviderApi(
             try {
                 val infoBefore = RealDebridApiClient.getTorrentInfo(apiKey, torrentId)
                 if (!infoBefore.isSuccessful) {
-                    return DirectDebridResolveResult.Stale
+                    return infoBefore.failure(DebridProviders.REAL_DEBRID_ID)
                 }
                 val filesBefore = infoBefore.body?.files.orEmpty()
                 val file = fileSelector.selectFile(
@@ -230,18 +230,18 @@ private class RealDebridProviderApi(
                 val fileId = file.id ?: return DirectDebridResolveResult.Stale
                 val select = RealDebridApiClient.selectFiles(apiKey, torrentId, fileId.toString())
                 if (!select.isSuccessful && select.status != 202) {
-                    return DirectDebridResolveResult.Stale
+                    return select.failure(DebridProviders.REAL_DEBRID_ID)
                 }
 
                 val infoAfter = RealDebridApiClient.getTorrentInfo(apiKey, torrentId)
                 if (!infoAfter.isSuccessful) {
-                    return DirectDebridResolveResult.Stale
+                    return infoAfter.failure(DebridProviders.REAL_DEBRID_ID)
                 }
                 val link = infoAfter.body?.firstDownloadLink()
                     ?: return DirectDebridResolveResult.Stale
                 val unrestrict = RealDebridApiClient.unrestrictLink(apiKey, link)
                 if (!unrestrict.isSuccessful) {
-                    return DirectDebridResolveResult.Stale
+                    return unrestrict.failure(DebridProviders.REAL_DEBRID_ID)
                 }
                 val url = unrestrict.body?.download?.takeIf { it.isNotBlank() }
                     ?: return DirectDebridResolveResult.Stale
@@ -367,10 +367,7 @@ internal suspend fun resolvePremiumizeDirectDownload(
     return try {
         val response = PremiumizeApiClient.directDownload(apiKey = apiKey, source = normalizedSource)
         if (!response.isSuccessful) {
-            return when (response.status) {
-                401, 403 -> DirectDebridResolveResult.Error
-                else -> DirectDebridResolveResult.Stale
-            }
+            return response.failure(DebridProviders.PREMIUMIZE_ID)
         }
         val body = response.body ?: return DirectDebridResolveResult.Stale
         if (body.status.equals("error", ignoreCase = true)) {
@@ -406,17 +403,10 @@ private fun String.toTrackerUrlOrNull(): String? {
 }
 
 private fun DebridApiResponse<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>.toFailureForCreate(): DirectDebridResolveResult =
-    when (status) {
-        401, 403 -> DirectDebridResolveResult.Error
-        409 -> DirectDebridResolveResult.NotCached
-        else -> DirectDebridResolveResult.Stale
-    }
+    if (status == 409) DirectDebridResolveResult.NotCached else failure(DebridProviders.TORBOX_ID)
 
 private fun DebridApiResponse<RealDebridAddTorrentDto>.toFailureForAdd(): DirectDebridResolveResult =
-    when (status) {
-        401, 403 -> DirectDebridResolveResult.Error
-        else -> DirectDebridResolveResult.Stale
-    }
+    failure(DebridProviders.REAL_DEBRID_ID)
 
 private fun RealDebridTorrentInfoDto.firstDownloadLink(): String? {
     if (!status.equals("downloaded", ignoreCase = true)) return null

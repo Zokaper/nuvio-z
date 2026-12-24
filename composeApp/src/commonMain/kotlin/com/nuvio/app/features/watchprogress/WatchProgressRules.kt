@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.core.sync.PendingRemoval
 import com.nuvio.app.features.watching.domain.DefaultContinueWatchingLimit
 import com.nuvio.app.features.watching.domain.WatchingContentRef
 import com.nuvio.app.features.watching.domain.WatchingProgressRecord
@@ -23,6 +24,8 @@ internal data class StoredWatchProgressPayload(
     val deltaCursorEventId: Long = 0L,
     val deltaInitialized: Boolean = false,
     val dirtyProgressKeys: Set<String> = emptySet(),
+    /** Z: see [com.nuvio.app.core.sync.PendingRemovals]. */
+    val pendingRemovals: List<PendingRemoval<WatchProgressEntry>> = emptyList(),
 )
 
 internal object WatchProgressCodec {
@@ -65,6 +68,7 @@ internal object WatchProgressCodec {
         deltaCursorEventId: Long,
         deltaInitialized: Boolean,
         dirtyProgressKeys: Set<String> = emptySet(),
+        pendingRemovals: List<PendingRemoval<WatchProgressEntry>> = emptyList(),
     ): String =
         json.encodeToString(
             StoredWatchProgressPayload(
@@ -76,6 +80,7 @@ internal object WatchProgressCodec {
                 deltaCursorEventId = deltaCursorEventId,
                 deltaInitialized = deltaInitialized,
                 dirtyProgressKeys = dirtyProgressKeys,
+                pendingRemovals = pendingRemovals,
             ),
         )
 }

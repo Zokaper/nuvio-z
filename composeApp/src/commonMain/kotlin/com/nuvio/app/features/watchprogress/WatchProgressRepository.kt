@@ -1,8 +1,10 @@
 package com.nuvio.app.features.watchprogress
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.sync.PendingRemoval
+import com.nuvio.app.core.sync.PendingRemovals
+import com.nuvio.app.core.sync.SyncAccount
+import com.nuvio.app.core.sync.UNSENT_CHANGES_BATCH
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonRepository
@@ -249,6 +251,7 @@ object WatchProgressRepository {
     private val entriesLock = SynchronizedObject()
     private var entriesByProgressKey: MutableMap<String, WatchProgressEntry> = mutableMapOf()
     private var dirtyProgressKeys: MutableSet<String> = mutableSetOf()
+    private val pendingRemovals = PendingRemovals(WatchProgressEntry::resolvedProgressKey)
     private var metadataResolutionJob: Job? = null
     private val metadataResolutionRetryCoordinator = MetadataResolutionRetryCoordinator()
     private val providerMetadataOverlay = ProviderProgressMetadataOverlay()
@@ -351,6 +354,7 @@ object WatchProgressRepository {
             deltaInitialized = storedPayload.deltaInitialized
             replaceLocalEntries(storedPayload.entries)
             replaceDirtyProgressKeys(storedPayload.dirtyProgressKeys)
+            pendingRemovals.replaceAll(storedPayload.pendingRemovals)
         } else {
             lastSuccessfulPushEpochMs = 0L
             deltaCursorEventId = 0L
@@ -526,8 +530,7 @@ object WatchProgressRepository {
         operationGeneration: Long,
         force: Boolean,
     ): Boolean {
-        val authState = AuthRepository.state.value
-        if (authState !is AuthState.Authenticated || authState.isAnonymous) {
+        if (!SyncAccount.isSignedIn()) {
             // There is no upstream source for this account, so local state is authoritative.
             hasLoadedNuvioRemoteProgress = true
             publish()
@@ -547,6 +550,7 @@ object WatchProgressRepository {
                         operationGeneration = operationGeneration,
                     )
                 }
+                sendUnsentChanges(profileId, operationGeneration)
                 true
             } catch (error: CancellationException) {
                 throw error
@@ -719,6 +723,7 @@ object WatchProgressRepository {
         preserveLocalEntries: Boolean = true,
     ) {
         val serverEntries = syncAdapter.pull(profileId = profileId)
+            .filterNot { record -> pendingRemovals.hides(record.resolvedProgressKey(), record.lastWatched) }
         if (!isActiveOperation(profileId, operationGeneration)) return
         log.d {
             "Watch progress snapshot fetched ${serverEntries.size} entries for profile $profileId " +
@@ -797,6 +802,11 @@ object WatchProgressRepository {
         }
 
         latestEventByProgressKey.forEach { (progressKey, event) ->
+            if (event.operation.equals(WATCH_PROGRESS_DELTA_OPERATION_DELETE, ignoreCase = true)) {
+                pendingRemovals.forget(progressKey)
+            } else if (pendingRemovals.hides(progressKey, event.lastWatched)) {
+                return@forEach
+            }
             val current = localEntry(progressKey)
             val decision = decideWatchProgressDeltaEvent(
                 current = current,
@@ -1342,6 +1352,7 @@ object WatchProgressRepository {
 
         upsertLocalEntry(entry)
         markProgressDirty(entry)
+        pendingRemovals.forget(entry.resolvedProgressKey())
         progressProvider?.applyOptimisticProgress(entry)
         publish()
         if (persist) persist()
@@ -1383,6 +1394,7 @@ object WatchProgressRepository {
                 deltaCursorEventId = storedPayload.deltaCursorEventId,
                 deltaInitialized = storedPayload.deltaInitialized,
                 dirtyProgressKeys = storedPayload.dirtyProgressKeys + progressKey,
+                pendingRemovals = storedPayload.pendingRemovals.filterNot { it.item.resolvedProgressKey() == progressKey },
             ),
         )
         return resolvedEntry
@@ -1421,14 +1433,53 @@ object WatchProgressRepository {
     private fun pushDeleteToServer(entries: Collection<WatchProgressEntry>) {
         if (activeSource.providerId != null) return
         val entries = entries.filterNot { ServerItemRef.isServerId(it.parentMetaId) }
+        if (entries.isEmpty() || !SyncAccount.isSignedIn()) return
         val profileId = currentProfileId
+        val operationGeneration = profileGeneration
+        val removals = pendingRemovals.record(entries, WatchProgressClock.nowEpochMs())
+        persist()
         accountScopeSnapshot().launch {
             runCatching {
-                if (entries.isEmpty()) return@runCatching
-                syncAdapter.delete(profileId = profileId, entries = entries)
+                sendRemovals(profileId, operationGeneration, removals)
             }.onFailure { e ->
                 log.e(e) { "Failed to push watch progress delete" }
             }
+        }
+    }
+
+    private suspend fun sendRemovals(
+        profileId: Int,
+        operationGeneration: Long,
+        removals: List<PendingRemoval<WatchProgressEntry>>,
+    ) {
+        if (removals.isEmpty()) return
+        syncAdapter.delete(profileId = profileId, entries = removals.map { it.item })
+        if (profileId != currentProfileId || operationGeneration != profileGeneration) return
+        if (pendingRemovals.confirmSent(removals)) persist()
+    }
+
+    /**
+     * Z: sends what could not be sent when it happened.
+     *
+     * Each change was sent once, as it was made, and a failure was only logged. An episode watched with no
+     * connection therefore never reached the account. After a pull, so anything newer there has already won.
+     */
+    private suspend fun sendUnsentChanges(profileId: Int, operationGeneration: Long) {
+        if (!isActiveOperation(profileId, operationGeneration)) return
+        try {
+            pendingRemovals.snapshot().chunked(UNSENT_CHANGES_BATCH).forEach { sendRemovals(profileId, operationGeneration, it) }
+            dirtyProgressKeysSnapshot().mapNotNull(::localEntry)
+                .filterNot { ServerItemRef.isServerId(it.parentMetaId) }
+                .chunked(UNSENT_CHANGES_BATCH)
+                .forEach { entries ->
+                    syncAdapter.push(profileId = profileId, entries = entries)
+                    recordSuccessfulPush(profileId, operationGeneration, entries)
+                    log.i { "Sent ${entries.size} progress entries that had not reached the server" }
+                }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.w { "Unsent watch progress is still waiting: ${error.message}" }
         }
     }
 
@@ -1453,6 +1504,7 @@ object WatchProgressRepository {
                 deltaCursorEventId = deltaCursorEventId,
                 deltaInitialized = deltaInitialized,
                 dirtyProgressKeys = dirtyProgressKeysSnapshot(),
+                pendingRemovals = pendingRemovals.snapshot(),
             ),
         )
     }
@@ -1525,6 +1577,7 @@ object WatchProgressRepository {
                 deltaCursorEventId = storedPayload.deltaCursorEventId,
                 deltaInitialized = storedPayload.deltaInitialized,
                 dirtyProgressKeys = remainingDirtyKeys,
+                pendingRemovals = storedPayload.pendingRemovals,
             ),
         )
     }
@@ -1592,6 +1645,7 @@ object WatchProgressRepository {
             entriesByProgressKey.clear()
             dirtyProgressKeys.clear()
         }
+        pendingRemovals.replaceAll(emptyList())
     }
 
     private fun dirtyProgressKeysSnapshot(): Set<String> =

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watching.application
 
+import com.nuvio.app.features.home.HomeNextUpCacheRefresh
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
@@ -169,6 +170,8 @@ object WatchingActions {
             markedAtEpochMs = entry.lastUpdatedEpochMs,
         )
         WatchedRepository.markWatchedFromPlaybackCompletion(watchedItem, syncRemote = syncRemote)
+
+        if (entry.isEpisode) actionScope.launch { HomeNextUpCacheRefresh.onEpisodeCompleted(entry) }
 
         if (!syncRemote || !entry.isEpisode) return
         actionScope.launch {

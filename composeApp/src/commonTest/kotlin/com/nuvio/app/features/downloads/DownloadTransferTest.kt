@@ -335,4 +335,20 @@ class DownloadTransferTest {
         assertEquals(50L, stallCheckIntervalMs(0L))
     }
 
+    @Test
+    fun `a full device is recognised by the error or by the space left`() {
+        val transient = DownloadFailureReason.Transient
+        assertTrue(failedForSpace(transient, "write failed: ENOSPC (No space left on device)", freeBytes = -1L))
+        assertTrue(failedForSpace(transient, "There is not enough space on the disk", freeBytes = -1L))
+        assertTrue(failedForSpace(transient, "a localised message", freeBytes = 0L))
+        assertFalse(failedForSpace(transient, "connection reset", freeBytes = 4_000_000_000L))
+        assertFalse(failedForSpace(transient, "connection reset", freeBytes = -1L))
+        assertFalse(failedForSpace(DownloadFailureReason.SourceExpired, "HTTP 403", freeBytes = 0L))
+    }
+
+    @Test
+    fun `a full device is not retried and keeps the partial file`() {
+        assertFalse(shouldRetry(DownloadFailureReason.NoSpace, attempt = 1, canReresolveSource = true))
+        assertFalse(canRestartFromZero(DownloadFailureReason.NoSpace, alreadyRestarted = false, downloadedBytes = 5_000L))
+    }
 }

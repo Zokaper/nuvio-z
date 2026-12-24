@@ -50,6 +50,8 @@ internal data class StoredWatchedPayload(
     val deltaInitialized: Boolean = false,
     val dirtyWatchedKeys: Set<String> = emptySet(),
     val providerPayloads: Map<String, StoredProviderWatchedPayload> = emptyMap(),
+    /** Z: see [com.nuvio.app.core.sync.PendingRemovals]. */
+    val pendingRemovals: List<com.nuvio.app.core.sync.PendingRemoval<WatchedItem>> = emptyList(),
 )
 
 internal fun compactProviderWatchedItems(items: Collection<WatchedItem>): List<StoredWatchedItemGroup> =

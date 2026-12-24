@@ -170,6 +170,11 @@ internal enum class DownloadFailureReason {
      */
     SourceExpired,
 
+    /**
+     * The device filled up. Retrying cannot help until there is room, and the partial file is still good.
+     */
+    NoSpace,
+
     /** The source is gone or refuses us. Retrying cannot help. */
     Fatal,
 }
@@ -256,11 +261,28 @@ internal fun shouldRetry(
     attempt: Int,
     canReresolveSource: Boolean = false,
 ): Boolean = when (reason) {
-    DownloadFailureReason.Fatal -> false
+    DownloadFailureReason.Fatal, DownloadFailureReason.NoSpace -> false
     DownloadFailureReason.SourceExpired ->
         canReresolveSource && attempt <= MAX_SOURCE_RERESOLVE_ATTEMPTS
     DownloadFailureReason.SourceNotReady -> attempt < MAX_SOURCE_NOT_READY_ATTEMPTS
     else -> attempt < MAX_DOWNLOAD_ATTEMPTS
+}
+
+/** Less free than this and a transfer that broke off did so for want of room, whatever the error says. */
+private const val OUT_OF_SPACE_BYTES = 32L * 1024L * 1024L
+
+private val OUT_OF_SPACE_WORDS = listOf("enospc", "no space left", "not enough space", "disk full", "out of space")
+
+/**
+ * Whether a transfer failed because the device is full.
+ *
+ * Every platform reports it as an ordinary failed write, in the system's own language on Windows, so the free
+ * space is asked as well. [freeBytes] below zero means it is not known.
+ */
+internal fun failedForSpace(reason: DownloadFailureReason, message: String, freeBytes: Long): Boolean {
+    if (reason != DownloadFailureReason.Transient) return false
+    val words = message.lowercase()
+    return OUT_OF_SPACE_WORDS.any { it in words } || freeBytes in 0L until OUT_OF_SPACE_BYTES
 }
 
 /**
@@ -284,6 +306,7 @@ internal fun canRestartFromZero(
 ): Boolean = !alreadyRestarted &&
     downloadedBytes > 0L &&
     reason != DownloadFailureReason.Fatal &&
+    reason != DownloadFailureReason.NoSpace &&
     reason != DownloadFailureReason.NoResponse &&
     reason != DownloadFailureReason.SourceExpired
 

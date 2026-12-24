@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -101,6 +102,9 @@ internal object SourceRealizer {
                 )
                 DirectDebridPlayableResult.MissingApiKey -> DownloadSourceResolution.FatalFailure(
                     getString(Res.string.debrid_missing_api_key),
+                )
+                is DirectDebridPlayableResult.AccountRefused -> DownloadSourceResolution.FatalFailure(
+                    resolved.toastMessage().orEmpty(),
                 )
                 DirectDebridPlayableResult.Stale -> DownloadSourceResolution.RetryableFailure(
                     getString(Res.string.debrid_stream_stale),

@@ -3,8 +3,10 @@ package com.nuvio.app.features.watched
 import com.nuvio.app.features.social.SocialWatchedActivity
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.sync.PendingRemoval
+import com.nuvio.app.core.sync.PendingRemovals
+import com.nuvio.app.core.sync.SyncAccount
+import com.nuvio.app.core.sync.UNSENT_CHANGES_BATCH
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
@@ -146,6 +148,7 @@ object WatchedRepository {
     private var activeSource: WatchProgressSource = WatchProgressSource.NUVIO_SYNC
     private var sourceGeneration: Long = 0L
     private val itemsStore = WatchedItemsStore()
+    private val pendingRemovals = PendingRemovals<WatchedItem> { watchedItemKey(it.type, it.id, it.season, it.episode) }
     private var nuvioFullyWatchedSeriesKeys: Set<String> = emptySet()
     private var providerFullyWatchedSeriesKeys: MutableMap<TrackingProviderId, Set<String>> = mutableMapOf()
     private var expandedSiblingKeys: Set<String> = emptySet()
@@ -201,6 +204,7 @@ object WatchedRepository {
             dirtyNuvioKeys.clear()
             dirtyProviderKeys.clear()
         }
+        pendingRemovals.replaceAll(emptyList())
         nuvioFullyWatchedSeriesKeys = emptySet()
         providerFullyWatchedSeriesKeys.clear()
         expandedSiblingKeys = emptySet()
@@ -228,6 +232,7 @@ object WatchedRepository {
             dirtyNuvioKeys.clear()
             dirtyProviderKeys.clear()
         }
+        pendingRemovals.replaceAll(emptyList())
         nuvioFullyWatchedSeriesKeys = emptySet()
         providerFullyWatchedSeriesKeys.clear()
         expandedSiblingKeys = emptySet()
@@ -250,6 +255,7 @@ object WatchedRepository {
             lastSuccessfulPushEpochMs = storedPayload.lastSuccessfulPushEpochMs
             deltaCursorEventId = storedPayload.deltaCursorEventId
             deltaInitialized = storedPayload.deltaInitialized
+            pendingRemovals.replaceAll(storedPayload.pendingRemovals)
             val restoredItems = storedPayload.items
                 .map(WatchedItem::normalizedMarkedAt)
                 .associateBy { watchedItemKey(it.type, it.id, it.season, it.episode) }
@@ -386,8 +392,7 @@ object WatchedRepository {
                 "sourceGeneration=$sourceGeneration"
         }
         if (effectiveSource.providerId == null) {
-            val authState = AuthRepository.state.value
-            if (authState !is AuthState.Authenticated || authState.isAnonymous) {
+            if (!SyncAccount.isSignedIn()) {
                 // Local watched state is authoritative when this account has no Nuvio upstream.
                 nuvioHasLoaded = true
                 nuvioHasLoadedRemote = true
@@ -418,7 +423,7 @@ object WatchedRepository {
                     operation = operation,
                     profileId = profileId,
                 )
-            }
+            }.also { refreshed -> if (refreshed) sendUnsentChanges(operation) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -465,6 +470,13 @@ object WatchedRepository {
             profileId = profileId,
             pageSize = watchedItemsPageSize,
         )
+            .filterNot { item ->
+                operation.sourceOperation.source.providerId == null &&
+                    pendingRemovals.hides(
+                        watchedItemKey(item.type, item.id, item.season, item.episode),
+                        normalizeWatchedMarkedAtEpochMs(item.markedAtEpochMs),
+                    )
+            }
         val fullyWatchedSeriesKeys = adapter.pullFullyWatchedSeriesKeys(profileId)
         val extraWatchedKeys = adapter.pullExtraWatchedKeys(profileId)
         val source = operation.sourceOperation.source
@@ -622,6 +634,7 @@ object WatchedRepository {
             when (event.operation.lowercase()) {
                 watchedDeltaOperationUpsert -> {
                     upsertCount += 1
+                    if (pendingRemovals.hides(key, normalizeWatchedMarkedAtEpochMs(event.watchedAt))) return@forEach
                     val remoteItem = WatchedItem(
                         id = event.contentId,
                         type = event.contentType,
@@ -646,6 +659,7 @@ object WatchedRepository {
                 }
                 watchedDeltaOperationDelete -> {
                     deleteCount += 1
+                    pendingRemovals.forget(key)
                     val matchingKey = if (key in targetItems) {
                         key
                     } else {
@@ -803,6 +817,7 @@ object WatchedRepository {
                 val key = watchedItemKey(watchedItem.type, watchedItem.id, watchedItem.season, watchedItem.episode)
                 targetItems[key] = watchedItem
                 dirtyKeys += key
+                if (source.providerId == null) pendingRemovals.forget(key)
             }
         }
         publish()
@@ -1088,7 +1103,13 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
         source: WatchProgressSource,
     ) {
         val profileId = currentProfileId
+        val operationGeneration = profileGeneration
         ServerWatched.mirror(items, played = false)
+        val removals = if (source.providerId == null && SyncAccount.isSignedIn()) {
+            pendingRemovals.record(items.filterNot(ServerWatched::isServerItem), WatchedClock.nowEpochMs()).also { persist() }
+        } else {
+            emptyList()
+        }
         accountScopeSnapshot().launch {
             runCatching {
                 if (items.isEmpty()) return@runCatching
@@ -1096,6 +1117,7 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
                     profileId = profileId,
                     items = items,
                     source = source,
+                    onNuvioDeleted = { confirmRemovals(profileId, operationGeneration, removals) },
                 )
             }.onFailure { e ->
                 log.e(e) { "Failed to push watched item delete" }
@@ -1242,12 +1264,49 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
                         dirtyWatchedKeys = dirtyProviderKeys[providerId].orEmpty(),
                     )
                 },
+                pendingRemovals = pendingRemovals.snapshot(),
             )
         }
         WatchedStorage.savePayload(
             currentProfileId,
             json.encodeToString(storedPayload),
         )
+    }
+
+    private fun confirmRemovals(
+        profileId: Int,
+        operationGeneration: Long,
+        removals: List<PendingRemoval<WatchedItem>>,
+    ) {
+        if (profileId != currentProfileId || operationGeneration != profileGeneration) return
+        if (pendingRemovals.confirmSent(removals)) persist()
+    }
+
+    /**
+     * Z: sends the marks and removals that could not be sent when they were made. After a pull, so anything newer
+     * on the account has already won. Nuvio Sync only: Trakt and the others would log a second viewing.
+     */
+    private suspend fun sendUnsentChanges(operation: WatchedRefreshOperation) {
+        if (!isActiveOperation(operation)) return
+        val profileId = operation.profileId
+        try {
+            pendingRemovals.snapshot().chunked(UNSENT_CHANGES_BATCH).forEach { removals ->
+                syncAdapter.delete(profileId = profileId, items = removals.map { it.item })
+                confirmRemovals(profileId, operation.profileGeneration, removals)
+            }
+            itemsStore.read { nuvioItems, _, dirtyNuvioKeys, _ -> dirtyNuvioKeys.mapNotNull(nuvioItems::get) }
+                .filterNot(ServerWatched::isServerItem)
+                .chunked(UNSENT_CHANGES_BATCH)
+                .forEach { items ->
+                    syncAdapter.push(profileId = profileId, items = items)
+                    recordSuccessfulPush(profileId, operation.profileGeneration, items)
+                    log.i { "Sent ${items.size} watched marks that had not reached the server" }
+                }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.w { "Unsent watched marks are still waiting: ${error.message}" }
+        }
     }
 
     private fun recordSuccessfulPush(
@@ -1327,6 +1386,7 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
         profileId: Int,
         items: Collection<WatchedItem>,
         source: WatchProgressSource,
+        onNuvioDeleted: () -> Unit,
     ) {
         val (serverItems, items) = items.partition(ServerWatched::isServerItem)
         ServerWatched.apply(serverItems, played = false)
@@ -1334,6 +1394,7 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
         if (source.providerId == null) {
             try {
                 syncAdapter.delete(profileId = profileId, items = items)
+                onNuvioDeleted()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

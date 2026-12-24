@@ -13,6 +13,7 @@ import com.nuvio.app.features.playback.playbackProblemMinutes
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.watchparty.WatchPartyRepository
 import com.nuvio.app.features.watchparty.matchesPlayback
+import com.nuvio.app.features.watchprogress.ResumePromptRepository
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
@@ -129,5 +130,7 @@ internal fun PlayerScreenRuntime.BindProblemEffects() {
     LaunchedEffect(activeVideoId) {
         failedSourceKeys.clear()
         replacementSearchFailed = false
+        // The route notes the episode it opened. After a binge the launch prompt offered one already finished.
+        activeVideoId?.let(ResumePromptRepository::markPlayerEntered)
     }
 }

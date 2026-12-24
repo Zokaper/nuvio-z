@@ -2,6 +2,8 @@ package com.nuvio.app.features.watchprogress
 
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.nextReleasedEpisodeAfter
+import com.nuvio.app.features.home.CachedNextUpRelease
+import com.nuvio.app.features.home.toContinueWatchingItem
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
 import com.nuvio.app.features.shuffle.ShuffleSurface
 import com.nuvio.app.features.shuffle.shuffleEpisodeProgress
@@ -21,6 +23,14 @@ object ResumePromptRepository {
         ResumePromptStorage.saveLastPlayerVideoId(null)
     }
 
+    private fun savedNextUp(videoId: String): ContinueWatchingItem? {
+        val now = WatchProgressClock.nowEpochMs()
+        return ContinueWatchingEnrichmentCache
+            .getNextUpSnapshot(ProfileRepository.activeProfileId, WatchProgressRepository.uiState.value.source)
+            .firstOrNull { it.videoId == videoId }
+            ?.let { it.toContinueWatchingItem(CachedNextUpRelease(it).epochMs(), now) }
+    }
+
     suspend fun consumeResumePrompt(): ContinueWatchingItem? {
         val wasInPlayer = ResumePromptStorage.loadWasInPlayer()
         if (!wasInPlayer) return null
@@ -32,7 +42,9 @@ object ResumePromptRepository {
         if (videoId.isNullOrBlank()) return null
 
         WatchProgressRepository.ensureLoaded()
-        val entry = WatchProgressRepository.progressForVideo(videoId) ?: return null
+        val entry = WatchProgressRepository.progressForVideo(videoId)
+            // Closed in the first seconds of an episode, before there is progress to save.
+            ?: return savedNextUp(videoId)
 
         if (entry.isResumable) {
             return entry.toContinueWatchingItem()

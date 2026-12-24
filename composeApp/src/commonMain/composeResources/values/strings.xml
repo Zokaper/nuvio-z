@@ -2006,6 +2006,8 @@
     <string name="debrid_missing_api_key">Connect an account in Settings.</string>
     <string name="debrid_not_cached">Not cached on Torbox.</string>
     <string name="debrid_stream_stale">This link expired. Refreshing results.</string>
+    <string name="debrid_account_refused">%1$s refused your account. The plan may have ended or reached a limit, or it needs reconnecting in Settings.</string>
+    <string name="player_subtitles_failed">These subtitles couldn't be loaded. Try another one.</string>
     <string name="debrid_resolve_failed">Could not open this link.</string>
     <string name="external_player_failed">Couldn&apos;t open external player</string>
     <string name="external_player_not_configured">Choose an external player in settings first</string>

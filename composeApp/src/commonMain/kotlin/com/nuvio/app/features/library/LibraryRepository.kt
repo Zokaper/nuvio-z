@@ -242,6 +242,8 @@ object LibraryRepository {
                     }
                 }
                 pullLibraryDelta(serializedToken, profileId)
+                // Z: a change that failed to send waited for the next edit. Send it now.
+                pushToServer(localState.snapshot())
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

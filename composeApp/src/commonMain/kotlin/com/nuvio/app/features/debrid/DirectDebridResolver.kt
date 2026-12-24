@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.debrid_account_refused
 import nuvio.composeapp.generated.resources.debrid_missing_api_key
 import nuvio.composeapp.generated.resources.debrid_not_cached
 import nuvio.composeapp.generated.resources.debrid_resolve_failed
@@ -169,6 +170,7 @@ object DirectDebridPlaybackResolver {
             DirectDebridResolveResult.MissingApiKey -> DirectDebridPlayableResult.MissingApiKey
             DirectDebridResolveResult.NotCached -> DirectDebridPlayableResult.NotCached
             DirectDebridResolveResult.Stale -> DirectDebridPlayableResult.Stale
+            is DirectDebridResolveResult.AccountRefused -> DirectDebridPlayableResult.AccountRefused(result.providerId)
             DirectDebridResolveResult.Error -> DirectDebridPlayableResult.Error
         }
     }
@@ -186,6 +188,8 @@ sealed class DirectDebridPlayableResult {
     data object MissingApiKey : DirectDebridPlayableResult()
     data object NotCached : DirectDebridPlayableResult()
     data object Stale : DirectDebridPlayableResult()
+    /** The service turned the account down: a key it no longer takes, a plan that ended, a limit reached. */
+    data class AccountRefused(val providerId: String) : DirectDebridPlayableResult()
     data object Error : DirectDebridPlayableResult()
 }
 
@@ -199,6 +203,7 @@ sealed class DirectDebridResolveResult {
     data object MissingApiKey : DirectDebridResolveResult()
     data object NotCached : DirectDebridResolveResult()
     data object Stale : DirectDebridResolveResult()
+    data class AccountRefused(val providerId: String) : DirectDebridResolveResult()
     data object Error : DirectDebridResolveResult()
 }
 
@@ -208,6 +213,8 @@ fun DirectDebridPlayableResult.toastMessage(): String? =
         DirectDebridPlayableResult.MissingApiKey -> runBlocking { getString(Res.string.debrid_missing_api_key) }
         DirectDebridPlayableResult.NotCached -> runBlocking { getString(Res.string.debrid_not_cached) }
         DirectDebridPlayableResult.Stale -> runBlocking { getString(Res.string.debrid_stream_stale) }
+        is DirectDebridPlayableResult.AccountRefused ->
+            runBlocking { getString(Res.string.debrid_account_refused, DebridProviders.displayName(providerId)) }
         DirectDebridPlayableResult.Error -> runBlocking { getString(Res.string.debrid_resolve_failed) }
     }
 
@@ -269,7 +276,7 @@ private class LocalDebridAddonStreamResolver(
 
             val torrent = TorboxApiClient.getTorrent(apiKey = apiKey, id = torrentId)
             if (!torrent.isSuccessful) {
-                return DirectDebridResolveResult.Stale
+                return torrent.failure(DebridProviders.TORBOX_ID)
             }
             val files = torrent.body?.data?.files.orEmpty()
             val file = fileSelector.selectFile(files, resolve, season, episode)
@@ -282,7 +289,7 @@ private class LocalDebridAddonStreamResolver(
                 fileId = fileId,
             )
             if (!link.isSuccessful) {
-                return DirectDebridResolveResult.Stale
+                return link.failure(DebridProviders.TORBOX_ID)
             }
             val url = link.body?.data?.takeIf { it.isNotBlank() }
                 ?: return DirectDebridResolveResult.Stale
@@ -363,11 +370,7 @@ private fun StreamItem.toResolveMetadata(season: Int?, episode: Int?, providerId
     )
 
 private fun DebridApiResponse<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>.toFailureForCreate(): DirectDebridResolveResult =
-    when (status) {
-        401, 403 -> DirectDebridResolveResult.Error
-        409 -> DirectDebridResolveResult.NotCached
-        else -> DirectDebridResolveResult.Stale
-    }
+    if (status == 409) DirectDebridResolveResult.NotCached else failure(DebridProviders.TORBOX_ID)
 
 private fun String.stableFingerprint(): String {
     val hash = fold(1125899906842597L) { acc, char -> (acc * 31L) + char.code }
