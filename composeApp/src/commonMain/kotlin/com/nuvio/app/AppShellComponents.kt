@@ -373,6 +373,7 @@ internal fun AppTabHost(
                     onCatalogClick = actions.onCatalogClick,
                     onPreviewClick = actions.onPosterClick,
                     onPreviewLongClick = actions.onPosterLongClick,
+                                    onCalendarClick = actions.onCalendarClick,
                                     disintegrationRequest = state.libraryDisintegrationRequest,
                                     topSwitcher = if (librarySwitcher) {
                                         {

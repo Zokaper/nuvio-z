@@ -1,5 +1,8 @@
 # Nuvio Z and Upstream Nuvio
 
+**Current base (2026-12-24, branch `claude/upstream-sync-2026-12`):** mobile `1.1.0-beta.10` (`94be015af`), desktop `0.1.45-beta`
+(`1d282e566`). See `UPSTREAM-SYNC-2026-12-24.md`.
+
 **One-release exception, maintainer 2026-10-18:** the iOS install/self-signing release
 ships as mobile `0.5.4-z3` on the existing `0.5.4-beta` base. The maintainer explicitly
 deferred the upstream sync to the upcoming **Social V2** release, which must sync

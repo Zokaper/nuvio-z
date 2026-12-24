@@ -806,7 +806,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         unlockLabel = stringResource(Res.string.compose_player_unlock_controls),
         submitIntroLabel = stringResource(Res.string.submit_intro_action),
         videoSettingsLabel = stringResource(Res.string.player_action_video_settings),
-        watchTogetherLabel = stringResource(Res.string.watch_party_title),
         tapToUnlockLabel = stringResource(Res.string.compose_player_tap_to_unlock),
         playbackErrorTitle = problemText?.title.orEmpty(),
         playbackErrorMessage = problemText?.body.orEmpty(),
@@ -917,7 +916,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         // genuinely cannot obtain the host's local file. So the affordance is not offered, and if
         // the action arrives anyway it now explains itself rather than dropping.
         // Unshareable is a panel state now, not a hidden button: the reason has to be findable.
-        showWatchTogether = socialEnabled && args.onStartWatchTogether != null,
         showSources = activeVideoId != null,
         showEpisodes = isSeries,
         // Hidden for a guest: the host advances the party's episode, and a control that is
@@ -977,64 +975,68 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 ?: p2pInitialLoadingMessage
         },
         openingProgress = p2pInitialLoadingProgress,
-        // `LocalDensity` here is already `platformDensity x effectiveDesktopUiScale` - see
-        // `NuvioTheme` - so dividing the two recovers the scale the browser needs to match.
-        openingScale = LocalDensity.current.density / LocalNuvioPlatformDensity.current.density,
-        openingStageLabel = connectionStatus?.text ?: waitingForHostToPlay ?: p2pInitialLoadingMessage
-            ?: stringResource(Res.string.playback_progress_starting),
-        openingAttemptLabel = if (openingLoadingState.showsAttempt) {
-            stringResource(
-                Res.string.playback_progress_attempt,
-                openingLoadingState.displayAttempt,
-                openingLoadingState.maxAttempts,
-            )
-        } else {
-            ""
-        },
-        openingFacts = PlaybackLoadingFacts
-            .facts(
-                facts = openingLoadingState.facts,
-                formatSize = ::formatFileSize,
-                contentLanguage = openingLoadingState.contentLanguage,
-                languageName = openingNamer,
-            )
-            .map { fact ->
-                PlayerOpeningFact(
-                    label = stringResource(playbackFactSlotLabelRes(fact.slot)).uppercase(),
-                    value = fact.value ?: PlaybackLoadingFacts.UNKNOWN,
+        z = PlayerControlsZState(
+            // `LocalDensity` here is already `platformDensity x effectiveDesktopUiScale` - see
+            // `NuvioTheme` - so dividing the two recovers the scale the browser needs to match.
+            openingScale = LocalDensity.current.density / LocalNuvioPlatformDensity.current.density,
+            openingStageLabel = connectionStatus?.text ?: waitingForHostToPlay ?: p2pInitialLoadingMessage
+                ?: stringResource(Res.string.playback_progress_starting),
+            openingAttemptLabel = if (openingLoadingState.showsAttempt) {
+                stringResource(
+                    Res.string.playback_progress_attempt,
+                    openingLoadingState.displayAttempt,
+                    openingLoadingState.maxAttempts,
                 )
+            } else {
+                ""
             },
-        openingOffersManualEscape = PlaybackLoadingController.session?.offersManualEscape == true &&
-            PlaybackLoadingController.actions?.onChooseManually != null,
-        openingManualEscapeLabel = stringResource(Res.string.playback_quality_manual),
-        openingProviderLine = PlaybackLoadingFacts
-            .providerLine(openingLoadingState.facts)
-            .orEmpty(),
-        openingReleaseName = openingLoadingState.releaseName.orEmpty(),
-        partyStatus = connectionStatus ?: stallStatus
-            ?: partyStatusBridgeState(partyStatusLine, suppressed = playerControlsLocked),
-        watchTogether = watchTogetherBridge,
-        partyTransportLocked = activeParty != null && !partyMayControl,
-        partyHostName = activeParty?.let { party ->
-            party.members.firstOrNull { it.profileId == party.hostProfileId }?.displayName(viewerProfileId = null)
-        }.orEmpty(),
-        socialNotificationVisible = (activeSocialNotification != null || friendWatchingCard != null) &&
-            !playerControlsLocked,
-        socialNotificationActor = activeSocialNotification?.actor?.displayName
-            ?: friendWatchingCard?.actor?.displayName.orEmpty(),
-        socialNotificationMessage = when (activeSocialNotification?.kind) {
-            SocialNotificationKind.FriendRequest -> "sent you a friend request"
-            SocialNotificationKind.PartyInvitation -> {
-                val mediaTitle = activeSocialNotification.contentSummary?.title
-                if (!mediaTitle.isNullOrBlank()) "invited you to Watch Together · $mediaTitle"
-                else "invited you to Watch Together"
-            }
-            SocialNotificationKind.WatchingNowJoinRequest -> "asked to join your playback"
-            null -> friendWatchingCard?.let(::friendWatchingLine).orEmpty()
-        },
-        socialNotificationActions = activeSocialNotification?.availableActions.orEmpty()
-            .map { it.name.lowercase() }
-            .sorted(),
+            openingFacts = PlaybackLoadingFacts
+                .facts(
+                    facts = openingLoadingState.facts,
+                    formatSize = ::formatFileSize,
+                    contentLanguage = openingLoadingState.contentLanguage,
+                    languageName = openingNamer,
+                )
+                .map { fact ->
+                    PlayerOpeningFact(
+                        label = stringResource(playbackFactSlotLabelRes(fact.slot)).uppercase(),
+                        value = fact.value ?: PlaybackLoadingFacts.UNKNOWN,
+                    )
+                },
+            openingOffersManualEscape = PlaybackLoadingController.session?.offersManualEscape == true &&
+                PlaybackLoadingController.actions?.onChooseManually != null,
+            openingManualEscapeLabel = stringResource(Res.string.playback_quality_manual),
+            openingProviderLine = PlaybackLoadingFacts
+                .providerLine(openingLoadingState.facts)
+                .orEmpty(),
+            openingReleaseName = openingLoadingState.releaseName.orEmpty(),
+            partyStatus = connectionStatus ?: stallStatus
+                ?: partyStatusBridgeState(partyStatusLine, suppressed = playerControlsLocked),
+            watchTogether = watchTogetherBridge,
+            partyTransportLocked = activeParty != null && !partyMayControl,
+            partyHostName = activeParty?.let { party ->
+                party.members.firstOrNull { it.profileId == party.hostProfileId }?.displayName(viewerProfileId = null)
+            }.orEmpty(),
+            socialNotificationVisible = (activeSocialNotification != null || friendWatchingCard != null) &&
+                !playerControlsLocked,
+            socialNotificationActor = activeSocialNotification?.actor?.displayName
+                ?: friendWatchingCard?.actor?.displayName.orEmpty(),
+            socialNotificationMessage = when (activeSocialNotification?.kind) {
+                SocialNotificationKind.FriendRequest -> "sent you a friend request"
+                SocialNotificationKind.PartyInvitation -> {
+                    val mediaTitle = activeSocialNotification.contentSummary?.title
+                    if (!mediaTitle.isNullOrBlank()) "invited you to Watch Together · $mediaTitle"
+                    else "invited you to Watch Together"
+                }
+                SocialNotificationKind.WatchingNowJoinRequest -> "asked to join your playback"
+                null -> friendWatchingCard?.let(::friendWatchingLine).orEmpty()
+            },
+            socialNotificationActions = activeSocialNotification?.availableActions.orEmpty()
+                .map { it.name.lowercase() }
+                .sorted(),
+            showWatchTogether = socialEnabled && args.onStartWatchTogether != null,
+            watchTogetherLabel = stringResource(Res.string.watch_party_title),
+        ),
         skipPromptVisible = nativeSkipInterval != null && !playerControlsLocked,
         skipPromptLabel = skipPromptLabel(nativeSkipInterval?.type),
         skipPromptStartMs = ((nativeSkipInterval?.startTime ?: 0.0) * 1000).toLong().coerceAtLeast(0L),
@@ -1292,7 +1294,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             // Above the pill and the playback overlays, below the modals it can open (Sources).
             // Always composed so the rail can animate out; `open` is its visibility.
             MobileWatchTogetherPanel(
-                state = playerControlsState.watchTogether,
+                state = playerControlsState.z.watchTogether,
                 onDismiss = { handlePlayerControlsEvent("partyRoomClose", 0.0) },
                 onEvent = { type, value -> handlePlayerControlsEvent(type, value) },
             )
@@ -1467,8 +1469,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
-            watchTogether = playerControlsState.watchTogether.takeIf {
-                mobileWatchTogetherButtonVisible(playerControlsState.showWatchTogether, it)
+            watchTogether = playerControlsState.z.watchTogether.takeIf {
+                mobileWatchTogetherButtonVisible(playerControlsState.z.showWatchTogether, it)
             },
             onWatchTogetherClick = {
                 handlePlayerControlsAction(PlayerControlsAction.WatchTogether)

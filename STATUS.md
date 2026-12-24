@@ -1,5 +1,17 @@
 Last updated: 2026-12-24
 
+## Upstream sync (2026-12-24, unreleased)
+
+Branch `claude/upstream-sync-2026-12` in both repositories, on top of `claude/unhappy-paths-2`; the maintainer wants them released
+together. Mobile is on `1.1.0-beta.10`, desktop on `0.1.45-beta`. **`Docs/UPSTREAM-SYNC-2026-12-24.md` has what arrives, what was left
+out, and the test results.** Version numbers do not change until the release.
+
+- Nothing has run on a device yet. Test hardest: Trakt (rebuilt), styled subtitles, automatic subtitle timing, the iPhone build.
+- `PlayerControlsState` has a nested `z` field for our values. Upstream's own fields are close to the JVM's limit of 255 arguments per
+  method; the merged class went over it, compiled, and failed as soon as a player opened. Put new fields in `PlayerControlsZState`.
+- New rows go on our settings pages through `PlaybackExtraSettingsRows.kt`, with an entry in `SettingsSearch.kt`.
+- CI gives the Kotlin compiler 6 GB. The merged app no longer compiles in 3.
+
 ## Unhappy paths, restarted (2026-12-23, unreleased)
 
 Plan: `Nuvio Z/PLAN-unhappy-paths-2.md`. Branch `claude/unhappy-paths-2` here (from `main`, 0.6.2-z5) and in

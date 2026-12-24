@@ -121,7 +121,9 @@ internal object LocalStoreRegistry {
         credential("nuvio_aiostreams_credentials"),
         credential("nuvio_official_session"),
         // Usenet is off in Nuvio Z, but upstream's storage is compiled in. The rest of it is caches below.
+        // The `nuvio_usenet_*` names are the same stores on desktop.
         credential("usenet_sources"),
+        credential("nuvio_usenet_sources"),
 
         // Caches
         cache("nuvio_avatar_cache"),
@@ -137,6 +139,10 @@ internal object LocalStoreRegistry {
         cache("usenet_indexer_state"),
         cache("usenet_source_stats"),
         cache("usenet_unplayable_releases"),
+        cache("nuvio_usenet_performance"),
+        cache("nuvio_usenet_indexer_state"),
+        cache("nuvio_usenet_source_stats"),
+        cache("nuvio_usenet_unplayable_releases"),
         cache("nuvio_stream_link_cache"),
         cache("nuvio_cw_enrichment"),
         cache("nuvio_continue_watching_enrichment"),
@@ -153,6 +159,10 @@ internal object LocalStoreRegistry {
         device("nuvio_network_quality"),
         // How much this device may read ahead to sync subtitles by listening. Not per profile.
         device("nuvio_audio_sync_settings"),
+        device("audio_sync_settings"),
+        // Desktop: whether a gamepad controls the app, and its sounds.
+        device("nuvio_controller_input"),
+        device("nuvio_controller_sound"),
         // The download queue and its files are this device's; wiping the records would orphan them.
         device("nuvio_downloads"),
         device("nuvio_downloads_android"),

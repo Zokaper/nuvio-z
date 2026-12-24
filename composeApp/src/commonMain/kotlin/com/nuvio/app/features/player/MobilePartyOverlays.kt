@@ -219,14 +219,14 @@ internal fun BoxScope.MobilePartyOverlays(
             var shownCard by remember { mutableStateOf(socialCard) }
             if (socialCard != null) shownCard = socialCard
             AnimatedVisibility(
-                visible = state.socialNotificationVisible && socialCard != null && !locked,
+                visible = state.z.socialNotificationVisible && socialCard != null && !locked,
                 enter = slideInVertically { -it / 2 } + fadeIn(),
                 exit = fadeOut(),
             ) {
                 shownCard?.let { card ->
                     SocialNotificationCard(
                         card = card,
-                        actions = state.socialNotificationActions,
+                        actions = state.z.socialNotificationActions,
                         inline = shortSurface,
                         onDismiss = onDismissSocialCard,
                         onEvent = onEvent,

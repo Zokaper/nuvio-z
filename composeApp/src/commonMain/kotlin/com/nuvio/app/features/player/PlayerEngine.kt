@@ -130,6 +130,59 @@ data class PlayerOpeningFact(val label: String, val value: String)
 /** Z: one button on the error screen. [id] is a `PlaybackProblemAction` name. */
 data class PlaybackProblemButton(val id: String, val label: String)
 
+/**
+ * Z: the fields Nuvio Z adds to [PlayerControlsState]. They live in their own class because a JVM method takes at
+ * most 255 arguments and upstream's state alone is near that; past it the class compiles and then fails to load
+ * with `ClassFormatError` when a player opens. Put new Z fields here. The controls page still receives them flat.
+ */
+data class PlayerControlsZState(
+    /**
+     * The app's desktop UI scale, so the native opening overlay is the **same size** as the
+     * Compose loading screen it takes over from.
+     *
+     * ⚠ **This is the bug that made the hand-over obvious.** `NuvioTheme` multiplies `LocalDensity`
+     * by `effectiveDesktopUiScale`, so every Compose dp on desktop is already scaled - but the
+     * controls page is a browser and sizes everything in raw CSS px, which knows nothing about it.
+     * The two loading screens were therefore never the same size, and the moment both became
+     * visible in sequence the takeover read as the screen reloading at a different zoom. Matching
+     * the colour was not enough; they have to match the *scale*.
+     *
+     * Applied to the opening overlay only. The rest of the player chrome never coexists with a
+     * Compose screen, so it has nothing to match and is deliberately left alone.
+     */
+    val openingScale: Float = 1f,
+    /** Desktop-native rendering of Phase 2's shared loading band. */
+    val openingStageLabel: String = "",
+    val openingAttemptLabel: String = "",
+    val openingFacts: List<PlayerOpeningFact> = emptyList(),
+    val openingOffersManualEscape: Boolean = false,
+    val openingManualEscapeLabel: String = "",
+    val openingProviderLine: String = "",
+    val openingReleaseName: String = "",
+    /**
+     * The Watch Together status pill (§5 of the UX pass): who or what the party is waiting on, with at
+     * most one action. Deliberately independent of [controlsVisible]: a player that is paused because
+     * it is waiting on somebody else has to say so even when the chrome has faded - the page compacts
+     * it then rather than hiding it.
+     */
+    val partyStatus: PartyStatusBridgeState = PartyStatusBridgeState(),
+    /** The Watch Together panel, header badge and in-player request mirror. See `WatchTogetherBridge.kt`. */
+    val watchTogether: WatchTogetherBridgeState = WatchTogetherBridgeState(),
+    /**
+     * A guest under host-only controls. Kept flat and apart from [watchTogether] because a dozen
+     * transport entry points on the page ask it before anything moves.
+     */
+    val partyTransportLocked: Boolean = false,
+    /** Who holds the controls, for "Only Seraph can pause or seek". */
+    val partyHostName: String = "",
+    val socialNotificationVisible: Boolean = false,
+    val socialNotificationActor: String = "",
+    val socialNotificationMessage: String = "",
+    val socialNotificationActions: List<String> = emptyList(),
+    val showWatchTogether: Boolean = false,
+    val watchTogetherLabel: String = "Watch Together",
+)
+
 data class PlayerControlsState(
     val title: String = "",
     val episodeText: String = "",
@@ -158,7 +211,6 @@ data class PlayerControlsState(
     val unlockLabel: String = "Unlock player controls",
     val submitIntroLabel: String = "Submit Intro",
     val videoSettingsLabel: String = "Video settings",
-    val watchTogetherLabel: String = "Watch Together",
     val tapToUnlockLabel: String = "Tap to unlock",
     val playbackErrorTitle: String = "Playback error",
     val playbackErrorMessage: String = "",
@@ -251,49 +303,8 @@ data class PlayerControlsState(
     val openingTitle: String = "",
     val openingMessage: String? = null,
     val openingProgress: Float? = null,
-    /**
-     * The app's desktop UI scale, so the native opening overlay is the **same size** as the
-     * Compose loading screen it takes over from.
-     *
-     * ⚠ **This is the bug that made the hand-over obvious.** `NuvioTheme` multiplies `LocalDensity`
-     * by `effectiveDesktopUiScale`, so every Compose dp on desktop is already scaled - but the
-     * controls page is a browser and sizes everything in raw CSS px, which knows nothing about it.
-     * The two loading screens were therefore never the same size, and the moment both became
-     * visible in sequence the takeover read as the screen reloading at a different zoom. Matching
-     * the colour was not enough; they have to match the *scale*.
-     *
-     * Applied to the opening overlay only. The rest of the player chrome never coexists with a
-     * Compose screen, so it has nothing to match and is deliberately left alone.
-     */
-    val openingScale: Float = 1f,
-    /** Desktop-native rendering of Phase 2's shared loading band. */
-    val openingStageLabel: String = "",
-    val openingAttemptLabel: String = "",
-    val openingFacts: List<PlayerOpeningFact> = emptyList(),
-    val openingOffersManualEscape: Boolean = false,
-    val openingManualEscapeLabel: String = "",
-    val openingProviderLine: String = "",
-    val openingReleaseName: String = "",
-    /**
-     * The Watch Together status pill (§5 of the UX pass): who or what the party is waiting on, with at
-     * most one action. Deliberately independent of [controlsVisible]: a player that is paused because
-     * it is waiting on somebody else has to say so even when the chrome has faded - the page compacts
-     * it then rather than hiding it.
-     */
-    val partyStatus: PartyStatusBridgeState = PartyStatusBridgeState(),
-    /** The Watch Together panel, header badge and in-player request mirror. See `WatchTogetherBridge.kt`. */
-    val watchTogether: WatchTogetherBridgeState = WatchTogetherBridgeState(),
-    /**
-     * A guest under host-only controls. Kept flat and apart from [watchTogether] because a dozen
-     * transport entry points on the page ask it before anything moves.
-     */
-    val partyTransportLocked: Boolean = false,
-    /** Who holds the controls, for "Only Seraph can pause or seek". */
-    val partyHostName: String = "",
-    val socialNotificationVisible: Boolean = false,
-    val socialNotificationActor: String = "",
-    val socialNotificationMessage: String = "",
-    val socialNotificationActions: List<String> = emptyList(),
+    /** Z: what our player adds. One nested field, see [PlayerControlsZState]. */
+    val z: PlayerControlsZState = PlayerControlsZState(),
     val skipPromptVisible: Boolean = false,
     val skipPromptLabel: String = "Skip",
     val skipPromptStartMs: Long = 0L,
@@ -308,7 +319,6 @@ data class PlayerControlsState(
     val nextEpisodePlayable: Boolean = false,
     val showSubmitIntro: Boolean = false,
     val showVideoSettings: Boolean = false,
-    val showWatchTogether: Boolean = false,
     val showSources: Boolean = false,
     val showEpisodes: Boolean = false,
     val showNextEpisode: Boolean = false,
