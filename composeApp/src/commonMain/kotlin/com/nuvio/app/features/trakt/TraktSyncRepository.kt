@@ -120,9 +120,11 @@ internal object TraktSyncRepository : TrackingProfileStore {
         } ?: persisted ?: TraktSyncSnapshot()
         val projection = TraktSnapshotProjection.create(snapshot)
         snapshotMutex.withLock {
-            if (generation != profileGeneration) return
-            _projection.value = projection
-            _state.value = TraktSyncState(snapshot = snapshot, hasLoaded = true)
+            synchronized(loadLock) {
+                if (generation != profileGeneration) return
+                _projection.value = projection
+                _state.value = TraktSyncState(snapshot = snapshot, hasLoaded = true)
+            }
         }
     }
 
@@ -138,7 +140,9 @@ internal object TraktSyncRepository : TrackingProfileStore {
             profileGeneration = generation,
             shouldRun = {
                 val current = _state.value
-                isAuthenticated() &&
+                // A profile change can land after awaitLoaded: its own snapshot is not in yet.
+                current.hasLoaded &&
+                    isAuthenticated() &&
                     isCurrent(profileId, generation) &&
                     shouldRunTraktRefresh(
                         intent = intent,
@@ -169,29 +173,30 @@ internal object TraktSyncRepository : TrackingProfileStore {
         snapshotMutex.withLock {
             if (!isCurrent(profileId, generation)) return@withLock
             val current = _state.value
+            if (!current.hasLoaded) return@withLock
             val snapshot = current.snapshot.applyReceipt(receipt)
             if (snapshot == current.snapshot) return@withLock
             val projection = projectionFor(current.snapshot, snapshot)
             val stored = store(profileId, current.snapshot, snapshot)
-            if (isCurrent(profileId, generation)) {
+            publishIfCurrent(profileId, generation) {
                 _projection.value = projection
                 _state.value = current.copy(snapshot = stored)
             }
         }
     }
 
-    private suspend fun refreshSnapshot(profileId: Int, generation: Long) = snapshotMutex.withLock {
-        if (!isCurrent(profileId, generation)) return@withLock
+    private suspend fun refreshSnapshot(profileId: Int, generation: Long): Unit = snapshotMutex.withLock {
         val previous = _state.value
-        _state.value = previous.copy(isLoading = true)
+        if (!previous.hasLoaded) return@withLock
+        if (!publishIfCurrent(profileId, generation) { _state.value = previous.copy(isLoading = true) }) return@withLock
         val result = try {
             engine.synchronize(previous.snapshot)
         } catch (error: CancellationException) {
-            if (isCurrent(profileId, generation)) _state.value = previous
+            publishIfCurrent(profileId, generation) { _state.value = previous }
             throw error
         } catch (error: Throwable) {
             log.w { "Trakt sync failed: ${error.message}" }
-            if (isCurrent(profileId, generation)) {
+            publishIfCurrent(profileId, generation) {
                 _state.value = previous.copy(
                     isLoading = false,
                     hasLoaded = true,
@@ -204,7 +209,7 @@ internal object TraktSyncRepository : TrackingProfileStore {
         if (!isCurrent(profileId, generation)) return@withLock
         val projection = projectionFor(previous.snapshot, result)
         val stored = store(profileId, previous.snapshot, result)
-        if (isCurrent(profileId, generation)) {
+        publishIfCurrent(profileId, generation) {
             _projection.value = projection
             _state.value = TraktSyncState(snapshot = stored, hasLoaded = true)
         }
@@ -253,6 +258,12 @@ internal object TraktSyncRepository : TrackingProfileStore {
     private fun isCurrent(profileId: Int, generation: Long): Boolean =
         profileId == activeProfileId() && generation == profileGeneration
 
+    /** Checks and publishes in one step, so a profile change cannot land between the two. */
+    private inline fun publishIfCurrent(profileId: Int, generation: Long, publish: () -> Unit): Boolean =
+        synchronized(loadLock) {
+            isCurrent(profileId, generation).also { current -> if (current) publish() }
+        }
+
     private suspend fun buildProjection(snapshot: TraktSyncSnapshot): TraktSnapshotProjection =
         withContext(Dispatchers.Default) { TraktSnapshotProjection.create(snapshot) }
 
@@ -263,9 +274,9 @@ internal object TraktSyncRepository : TrackingProfileStore {
         synchronized(loadLock) {
             profileGeneration += 1L
             hasLoaded = false
+            _projection.value = TraktSnapshotProjection.Empty
+            _state.value = TraktSyncState()
         }
-        _projection.value = TraktSnapshotProjection.Empty
-        _state.value = TraktSyncState()
         ensureLoaded()
     }
 
@@ -273,9 +284,9 @@ internal object TraktSyncRepository : TrackingProfileStore {
         synchronized(loadLock) {
             profileGeneration += 1L
             hasLoaded = false
+            _projection.value = TraktSnapshotProjection.Empty
+            _state.value = TraktSyncState()
         }
-        _projection.value = TraktSnapshotProjection.Empty
-        _state.value = TraktSyncState()
         storage.save(activeProfileId(), "")
     }
 

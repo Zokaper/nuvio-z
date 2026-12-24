@@ -198,4 +198,19 @@ class TraktSyncRepositoryTest {
         assertFalse(TraktSyncRepository.state.value.snapshot.isInitialized)
         assertTrue(TraktSyncRepository.projection.value.watchedShowEpisodes.isEmpty())
     }
+
+    @Test
+    fun `a refresh during a profile change does not lose the stored snapshot`() = runBlocking {
+        val playback = listOf(moviePlayback(11, shawshank, 30f, "2026-12-01T00:00:00Z"))
+        val store = resetTraktSyncRepository(remote) { now }
+        store.seed(syncedSnapshot(movies = listOf(shawshank)).copy(playback = playback))
+        reloadTraktSyncRepository()
+        var lost = 0
+        repeat(500) {
+            repeat(4) { TraktSyncRepository.refreshAsync(TrackingRefreshIntent.INVALIDATED) }
+            reloadTraktSyncRepository()
+            if (TraktSyncRepository.state.value.snapshot.playback != playback) lost += 1
+        }
+        assertEquals(0, lost)
+    }
 }
