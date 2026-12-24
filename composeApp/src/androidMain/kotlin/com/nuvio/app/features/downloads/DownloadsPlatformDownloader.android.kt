@@ -446,7 +446,7 @@ internal actual object DownloadsPlatformDownloader {
     }
 
     actual fun freeStorageBytes(): Long =
-        appContext?.filesDir?.usableSpace?.takeIf { it > 0L } ?: -1L
+        appContext?.filesDir?.usableSpace ?: -1L
 
     actual fun removeFile(localFileUri: String?): Boolean {
         if (localFileUri.isNullOrBlank()) return false

@@ -16,6 +16,7 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.ui.SubtitleView
 import com.nuvio.app.R
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_subtitles_failed
+import org.jetbrains.compose.resources.getString
 import java.lang.ref.WeakReference
 
 private const val SIDECAR_TAG = "NuvioSidecar"
@@ -116,8 +120,8 @@ internal class SidecarSubtitleController(
 
         sidecarSubtitleJob = scope.launch {
             try {
-                val rawBody = rawBodyLoader?.invoke() ?: withContext(Dispatchers.IO) {
-                    httpGetTextWithHeaders(url = url, headers = headers)
+                val rawBody = rawBodyLoader?.invoke() ?: loadOnceMore {
+                    withContext(Dispatchers.IO) { httpGetTextWithHeaders(url = url, headers = headers) }
                 }
                 if (!isCurrent()) return@launch
 
@@ -139,6 +143,7 @@ internal class SidecarSubtitleController(
                         view.setTag(R.id.player_view_sidecar_generation_tag, null)
                         view.setCues(emptyList())
                     }
+                    NuvioToastController.show(getString(Res.string.player_subtitles_failed))
                     return@launch
                 }
 
@@ -167,6 +172,7 @@ internal class SidecarSubtitleController(
                     view.setTag(R.id.player_view_sidecar_generation_tag, null)
                     view.setCues(emptyList())
                 }
+                NuvioToastController.show(getString(Res.string.player_subtitles_failed))
             }
         }
         return true
@@ -394,4 +400,14 @@ private fun normalizeSidecarCuePosition(cue: Cue): Cue {
         .setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET)
         .setLineAnchor(Cue.TYPE_UNSET)
         .build()
+}
+
+/** One more try after a moment. A subtitle host that hiccups once is far commoner than one that is down. */
+private suspend fun <T> loadOnceMore(load: suspend () -> T): T = try {
+    load()
+} catch (error: kotlinx.coroutines.CancellationException) {
+    throw error
+} catch (_: Exception) {
+    delay(1_500L)
+    load()
 }

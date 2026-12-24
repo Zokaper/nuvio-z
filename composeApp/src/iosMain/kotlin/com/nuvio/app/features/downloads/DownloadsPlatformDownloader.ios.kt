@@ -18,6 +18,7 @@ import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
@@ -30,6 +31,7 @@ import platform.Foundation.NSURLSessionTaskStateRunning
 import platform.Foundation.NSURLSessionTaskMetrics
 import platform.Foundation.NSURLSessionTaskStateSuspended
 import platform.Foundation.NSURLSessionTaskTransactionMetrics
+import platform.Foundation.NSURLVolumeAvailableCapacityForImportantUsageKey
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
@@ -128,7 +130,16 @@ internal actual object DownloadsPlatformDownloader {
         window = IOS_SUBMISSION_WINDOW,
         coordinator = IosSystemTransferCoordinator,
     )
-    actual fun freeStorageBytes(): Long = -1L
+    /**
+     * What iOS will make room for, not what is empty: it clears caches for a download the viewer asked for, and
+     * the plain figure would refuse files that fit. Zero is how it says it does not know.
+     */
+    @OptIn(ExperimentalForeignApi::class)
+    actual fun freeStorageBytes(): Long =
+        (NSURL.fileURLWithPath(NSHomeDirectory())
+            .resourceValuesForKeys(listOf(NSURLVolumeAvailableCapacityForImportantUsageKey), null)
+            ?.get(NSURLVolumeAvailableCapacityForImportantUsageKey) as? NSNumber)
+            ?.longLongValue?.takeIf { it > 0L } ?: -1L
 
     actual fun start(request: DownloadPlatformRequest, listener: DownloadTransferListener): DownloadsTaskHandle =
         backgroundDownloadManager.start(request, listener)

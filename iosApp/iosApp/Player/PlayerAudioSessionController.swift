@@ -6,7 +6,10 @@ final class PlayerAudioSessionController: NSObject, CXCallObserverDelegate {
     private let callObserver = CXCallObserver()
     private var isActive = false
     private var interruptionObserver: NSObjectProtocol?
+    private var routeObserver: NSObjectProtocol?
     var onConfigurationChanged: (() -> Void)?
+    /// Headphones or a speaker disconnected. iOS moves the sound to the phone; pausing is up to the app.
+    var onOutputLost: (() -> Void)?
 
     func activate() {
         if !isActive {
@@ -22,6 +25,15 @@ final class PlayerAudioSessionController: NSObject, CXCallObserverDelegate {
                 // Restore the session, but leave the player's play/pause decision unchanged.
                 self.configure()
             }
+            routeObserver = NotificationCenter.default.addObserver(
+                forName: AVAudioSession.routeChangeNotification,
+                object: AVAudioSession.sharedInstance(), queue: .main
+            ) { [weak self] notification in
+                guard let self, self.isActive,
+                      let value = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                      AVAudioSession.RouteChangeReason(rawValue: value) == .oldDeviceUnavailable else { return }
+                self.onOutputLost?()
+            }
         }
         configure()
     }
@@ -32,6 +44,10 @@ final class PlayerAudioSessionController: NSObject, CXCallObserverDelegate {
         if let interruptionObserver {
             NotificationCenter.default.removeObserver(interruptionObserver)
             self.interruptionObserver = nil
+        }
+        if let routeObserver {
+            NotificationCenter.default.removeObserver(routeObserver)
+            self.routeObserver = nil
         }
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -68,6 +84,9 @@ final class PlayerAudioSessionController: NSObject, CXCallObserverDelegate {
     deinit {
         if let interruptionObserver {
             NotificationCenter.default.removeObserver(interruptionObserver)
+        }
+        if let routeObserver {
+            NotificationCenter.default.removeObserver(routeObserver)
         }
     }
 }

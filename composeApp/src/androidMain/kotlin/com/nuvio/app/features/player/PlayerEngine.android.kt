@@ -510,6 +510,8 @@ private fun ExoPlayerSurface(
 
         val playerBuilder = ExoPlayer.Builder(context)
             .setAudioAttributes(playbackAudioAttributes, true)
+            // Z: pause when headphones or a speaker disconnect, instead of carrying on out loud.
+            .setHandleAudioBecomingNoisy(true)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
 

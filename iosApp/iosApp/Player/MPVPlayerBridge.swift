@@ -313,6 +313,7 @@ final class MPVPlayerViewController: UIViewController {
     func cachedMediaProperty(_ name: String) -> String { mediaProperties.value(for: name) }
     private lazy var audioSessionController: PlayerAudioSessionController = {
         let controller = PlayerAudioSessionController()
+        controller.onOutputLost = { [weak self] in self?.pausePlayback() }
         controller.onConfigurationChanged = { [weak self] in
             guard let self, self.mpv != nil else { return }
             self.publishCachedNowPlayingInfoIfNeeded()
