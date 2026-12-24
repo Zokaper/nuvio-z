@@ -249,6 +249,10 @@
     {
       "build": 124,
       "text": "Creating a profile can no longer replace your main one when the connection fails, and a resumed download can no longer end up corrupted. When every source for the next episode fails, the screen now says so, and Try again gives up properly if the source is still down."
+    },
+    {
+      "build": 125,
+      "text": "Continue Watching shows the right next episode as soon as you open the app, at the front of the row, and the resume pop-up offers the episode you were really on. What you watch, mark or remove without a connection now reaches your account once you are back online. A download that fills up the device says so and keeps what it has. If your debrid account is refused, the message says it is the account. Android retries subtitles that fail to load and tells you if they still don't. Playback pauses when headphones or a speaker disconnect."
     }
   ]
 }

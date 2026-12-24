@@ -108,6 +108,29 @@ says none of them would play and how many were tried (`EpisodeSourceChain.triedW
 "Try again" now restarts the startup clock (`startupRetries`): it had stopped for good after giving up, so a source that stayed
 silent would have loaded forever. Focused tests only; not tried on a device.
 
+## Failures found by reading the code (debug 125, desktop 145, 2026-12-24)
+
+- **The resume pop-up offered an episode already finished.** The route noted the episode the player was opened with, and nothing noted
+  the ones a binge moved on to. `BindProblemEffects` does now. Closed in an episode's first seconds, it uses the saved next-up card.
+- **Continue Watching lost the show for a while on launch.** Home only saved its next-up cards while on screen, so after finishing an
+  episode and closing from the player the saved card was out of date. Home dropped it, then waited for the whole account sync and the
+  show's details. `HomeNextUpCacheRefresh` saves the right card when an episode finishes.
+- **The new card arrived off the left edge.** A keyed row holds on to the card it was showing. `KeepRowAtStart` keeps a row that is
+  resting at its start there; one the viewer has moved is left alone.
+- **Progress and watched marks made offline were never sent.** Each was sent once and a failure only logged. They go out after the
+  next sync now. Library changes were already kept, but waited for the next library edit. Nuvio Sync only: not Trakt or the others.
+- **Removals made offline came back.** Now remembered (`PendingRemovals`, in the stored payloads) and sent; until then the server's
+  older copy is ignored. Watching the same thing later on another device wins.
+- **A full device** looked like a network fault: five tries, then the partial file was deleted and it started over. It stops at once,
+  keeps the file and shows the existing "free up space" message. iPhone now reports its free space; it never had.
+- **A debrid account that is refused** (401, 402, 403) is named, instead of "could not open this link" or "this link expired". Only for
+  accounts connected in Nuvio Z. An addon that holds the account, like AIOStreams, still looks like dead sources.
+- **Android subtitles** (ExoPlayer) are tried twice, then a message. libmpv, iOS and desktop still fail quietly.
+- **Headphones or a speaker disconnecting** pauses, on Android and iPhone. Both systems leave that to the app.
+
+The offline faults were reproduced first against a server that can be cut off (`UnsentWatchChangesTest`), and the row in
+`KeepRowAtStartTest`. Affected mobile suites: 1,686 tests, 0 failures. **Not tried on a device.** Pausing on disconnect has no test.
+
 ## Data-loss fixes (2026-12-23, unreleased)
 
 Branch `claude/data-loss-fixes` in both Kotlin repositories, from `main` (0.6.2-z5) and `Dev` (0.1.31-alpha-z4).

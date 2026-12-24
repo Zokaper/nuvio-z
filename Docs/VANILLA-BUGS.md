@@ -111,3 +111,13 @@ does at every keyframe. ExoPlayer passes the repeats through, and vanilla does n
 
 Patched because it breaks the first source Instant picks for The Mentalist season 1: `SamsungVc1CodecAdapter.kt` (Z) leaves
 exact repeats out. Drop it if upstream or Media3 starts filtering them.
+
+## V11: watch history made offline never syncs, and removals come back
+
+**Confirmed in upstream source by the unchanged functions; not reproduced on a vanilla build.** Progress, watched marks and their
+removals are sent once, and a failure is only logged. Patched 2026-12-24 because an episode watched offline never reached the account.
+
+## V12: the resume pop-up and Continue Watching fall behind a binge
+
+**Seen by the maintainer in Nuvio Z; the code is upstream's.** The pop-up keeps the episode the player was opened with, and Home saves
+its next-up cards only while it is on screen. Patched 2026-12-24.
