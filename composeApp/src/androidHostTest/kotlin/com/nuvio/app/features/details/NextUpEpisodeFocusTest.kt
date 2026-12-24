@@ -168,6 +168,7 @@ class NextUpEpisodeFocusTest {
                                 onPlay = playback,
                                 onPlayManually = playback,
                                 onWatchTogether = {},
+                                onOpenDownload = {},
                                 sharedTransitionScope = this@SharedTransitionLayout,
                                 animatedVisibilityScope = this,
                             )

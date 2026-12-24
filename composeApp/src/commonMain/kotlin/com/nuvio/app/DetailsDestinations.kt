@@ -84,7 +84,7 @@ internal fun DetailsDestination(
     onWatchTogether: (PartyContent) -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    onOpenDownload: (DownloadItem) -> Unit = {},
+    onOpenDownload: (DownloadItem) -> Unit,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     // Offline, a title whose page cannot load but whose episodes are on disk opens its
@@ -113,6 +113,7 @@ internal fun DetailsDestination(
         onPlay = onPlay,
         onPlayManually = onPlayManually,
         onWatchTogether = onWatchTogether,
+        onPlayDownloadedItem = onOpenDownload,
         onOpenMeta = onOpenMeta,
         modifier = Modifier
             .fillMaxSize()
