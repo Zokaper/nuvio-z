@@ -1,5 +1,19 @@
 Last updated: 2026-12-24
 
+## iPhone self-renewal repair (2026-12-24, unreleased)
+
+Branch `claude/signing-fix`, from `claude/unhappy-paths-2`; merge it into the release branch. It pins the signer to
+`Zokaper/nuviozinstaller` `claude/signing-fix` (isideload 0.6.4). **That repository's `STATUS.md` has the cause and the
+evidence.** A friend's iPhone could not renew and was told the account was wrong after a sign-in Apple accepted.
+
+- The app names three more failures: another account installed this copy, this copy needs Repair, Apple refuses sign-ins.
+- An update still installs when Apple refuses the sign-in: it is signed with what the iPhone already holds. Such a copy
+  keeps its old expiry, so `settleUpdate` compares the version as well.
+- Server addresses and client info for Apple's sign-in come from the installer repository's `signing.json` on `main`.
+- **LocalDevVPN is off the App Store** since about 2026-12-09. Phones that have it are fine; a new iPhone cannot set up
+  self-renewal until there is another way in. The maintainer has to decide (WireGuard with a server inside the app).
+- Nothing here has run on an iPhone yet.
+
 ## Unhappy paths, restarted (2026-12-23, unreleased)
 
 Plan: `Nuvio Z/PLAN-unhappy-paths-2.md`. Branch `claude/unhappy-paths-2` here (from `main`, 0.6.2-z5) and in

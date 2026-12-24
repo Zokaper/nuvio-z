@@ -73,7 +73,10 @@ import nuvio.composeapp.generated.resources.selfsign_done_set_up
 import nuvio.composeapp.generated.resources.selfsign_email
 import nuvio.composeapp.generated.resources.selfsign_err_busy
 import nuvio.composeapp.generated.resources.selfsign_err_code_needed
+import nuvio.composeapp.generated.resources.selfsign_err_identity
+import nuvio.composeapp.generated.resources.selfsign_err_needs_repair
 import nuvio.composeapp.generated.resources.selfsign_err_other
+import nuvio.composeapp.generated.resources.selfsign_err_other_account
 import nuvio.composeapp.generated.resources.selfsign_err_refused
 import nuvio.composeapp.generated.resources.selfsign_err_try_again
 import nuvio.composeapp.generated.resources.selfsign_err_vpn
@@ -429,6 +432,9 @@ internal suspend fun describeRenew(json: String, platform: SelfSigningPlatform):
             "refused" -> getString(Res.string.selfsign_err_refused)
             "wrongPassword" -> getString(Res.string.selfsign_err_wrong_password)
             "network" -> getString(Res.string.selfsign_err_vpn)
+            "identityRejected" -> getString(Res.string.selfsign_err_identity)
+            "otherAccount" -> getString(Res.string.selfsign_err_other_account)
+            "needsRepair" -> getString(Res.string.selfsign_err_needs_repair)
             else -> getString(Res.string.selfsign_err_other, summary)
         }
     }
