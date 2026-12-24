@@ -3,8 +3,11 @@ package com.nuvio.app.features.playback
 import com.nuvio.app.features.playback.SourceStallWatch.Sample
 import com.nuvio.app.features.playback.SourceStallWatch.State
 import com.nuvio.app.features.playback.SourceStallWatch.Verdict
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -78,5 +81,26 @@ class SourceStallWatchTest {
         assertTrue(keepsTheSameTime(2_709_056, 2_706_700))
         assertFalse(keepsTheSameTime(2_709_056, 2_698_300))
         assertTrue(keepsTheSameTime(2_709_056, 0))
+    }
+
+    /** The reports of a swap, as the player makes them: the old file's last, nothing, then the new file's. */
+    private suspend fun swapTo(durationMs: Long) = awaitSwappedFile(
+        previousDurationMs = 2_612_928,
+        reports = flowOf(
+            OpenedFile(2_612_928, firstFrame = true),
+            OpenedFile(0, firstFrame = false),
+            OpenedFile(durationMs, firstFrame = false),
+            OpenedFile(durationMs, firstFrame = true),
+        ),
+    )
+
+    @Test
+    fun theOldFilesLastReportIsNotTheNewFile() = runTest {
+        assertTrue(swapTo(2_613_184))
+        assertFalse(swapTo(2_500_000))
+        // Only the old file has been heard from: still waiting, so the notice cannot be up yet.
+        assertFailsWith<NoSuchElementException> {
+            awaitSwappedFile(2_612_928, flowOf(OpenedFile(2_612_928, firstFrame = true), OpenedFile(0, firstFrame = false)))
+        }
     }
 }

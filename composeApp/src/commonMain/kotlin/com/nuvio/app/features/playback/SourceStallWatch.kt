@@ -1,5 +1,9 @@
 package com.nuvio.app.features.playback
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
+
 // No imports: decided from plain numbers, so it can be tested without a player.
 
 /**
@@ -91,6 +95,23 @@ fun keepsTheSameTime(durationMs: Long, otherDurationMs: Long): Boolean {
     if (durationMs <= 0L || otherDurationMs <= 0L) return true
     val apart = durationMs - otherDurationMs
     return apart in -SAME_TIME_TOLERANCE_MS..SAME_TIME_TOLERANCE_MS
+}
+
+/** What the player says about the file it has open. Both are blank between one file and the next. */
+data class OpenedFile(val durationMs: Long, val firstFrame: Boolean)
+
+/**
+ * Waits for the file a source was swapped for. True once its picture is up, false as soon as it is a different cut.
+ *
+ * The first reports after a swap are still the old file's, with its length and its picture. Taken for the new one's,
+ * they passed every file as the same cut and raised the notice behind the loading screen, gone before the picture
+ * was there. So nothing counts until the player has let go of the old file.
+ */
+suspend fun awaitSwappedFile(previousDurationMs: Long, reports: Flow<OpenedFile>): Boolean {
+    val settled = reports
+        .dropWhile { it.durationMs > 0L || it.firstFrame }
+        .first { it.durationMs > 0L && (it.firstFrame || !keepsTheSameTime(previousDurationMs, it.durationMs)) }
+    return keepsTheSameTime(previousDurationMs, settled.durationMs)
 }
 
 private const val SAME_TIME_TOLERANCE_MS = 2_500L

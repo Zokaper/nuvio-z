@@ -3,17 +3,19 @@ package com.nuvio.app.features.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.features.downloads.LocalPlaybackPolicy
 import com.nuvio.app.features.downloads.SourceFactsExtractor
 import com.nuvio.app.features.playback.FailoverResume
+import com.nuvio.app.features.playback.OpenedFile
 import com.nuvio.app.features.playback.PlaybackMode
 import com.nuvio.app.features.playback.PlaybackRecoveryRepository
 import com.nuvio.app.features.playback.PlaybackSourceSelector
 import com.nuvio.app.features.playback.SourceStallWatch
-import com.nuvio.app.features.playback.keepsTheSameTime
+import com.nuvio.app.features.playback.awaitSwappedFile
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.watchparty.WatchPartyRepository
 import kotlinx.coroutines.delay
@@ -96,21 +98,23 @@ internal fun PlayerScreenRuntime.BindStallSwitchEffect() {
             onSourceStruggling(verdict)
         }
     }
-    // The new file has opened. Only now is it known whether it keeps the same time.
-    LaunchedEffect(activePlaybackKey, playbackSnapshot.durationMs, firstFrameReached, stallSwap) {
+    LaunchedEffect(stallSwap) {
         val swap = stallSwap ?: return@LaunchedEffect
-        val duration = playbackSnapshot.durationMs
-        // The last report from the old source would otherwise pass for the new one's.
-        if (playbackSnapshotKey != activePlaybackKey) return@LaunchedEffect
-        if (duration <= 0L || activeStream === swap.previous) return@LaunchedEffect
-        if (!keepsTheSameTime(swap.previousDurationMs, duration)) {
-            stallLog.w { "stall switch: different cut (${duration}ms against ${swap.previousDurationMs}ms), going back" }
-            stallSwap = null
+        val sameCut = awaitSwappedFile(
+            previousDurationMs = swap.previousDurationMs,
+            reports = snapshotFlow { OpenedFile(playbackSnapshot.durationMs, firstFrameReached) },
+        )
+        stallSwap = null
+        // The chain can end up back where it started, and then nothing was switched.
+        if (activeStream === swap.previous) return@LaunchedEffect
+        if (!sameCut) {
+            stallLog.w {
+                "stall switch: different cut (${playbackSnapshot.durationMs}ms against ${swap.previousDurationMs}ms), going back"
+            }
             stallSnoozedUntilMs = stallNowMs() + SNOOZE_MS
             switchToReplacement(swap.previous)
-        } else if (firstFrameReached) {
-            stallSwap = null
-            if (swap.announce) stallNotice = StallNotice.Switched(swap.previous, stallLabel(activeStream))
+        } else if (swap.announce) {
+            stallNotice = StallNotice.Switched(swap.previous, stallLabel(activeStream))
         }
     }
     LaunchedEffect(stallNotice) {
