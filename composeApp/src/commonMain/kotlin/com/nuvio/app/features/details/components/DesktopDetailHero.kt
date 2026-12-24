@@ -464,7 +464,6 @@ private fun DesktopHeroMetaRow(meta: MetaDetails) {
             ) {
                 ImdbRatingSourceLabel(
                     storeTextStyle = imdbTextStyle,
-                    storeTextColor = ImdbYellow,
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(

@@ -44,6 +44,7 @@ data class DetailRoute(
     val type: String,
     val id: String,
     override val title: String? = null,
+    val episodeFocus: DetailEpisodeFocus? = null,
 ) : AppRoute
 
 @Serializable
@@ -54,6 +55,13 @@ data class WatchPartyLobbyRoute(
 ) : AppRoute {
     override val hidesNavigationBar: Boolean get() = true
 }
+
+@Serializable
+data class DetailEpisodeFocus(
+    val videoId: String,
+    val seasonNumber: Int?,
+    val episodeNumber: Int?,
+)
 
 @Serializable
 data class PersonDetailRoute(
@@ -89,6 +97,9 @@ data class SettingsPageRoute(
 data class HomescreenSettingsRoute(override val title: String = "") : SettingsDestinationRoute
 
 @Serializable
+data class CatalogsSettingsRoute(override val title: String = "") : SettingsDestinationRoute
+
+@Serializable
 data class MetaScreenSettingsRoute(override val title: String = "") : SettingsDestinationRoute
 
 @Serializable
@@ -105,6 +116,12 @@ data class PartyRoute(
 
 @Serializable
 data class DownloadsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Library"
+}
+
+@Serializable
+data class CalendarRoute(override val title: String = "") : AppRoute {
     override val preferredTabName: String
         get() = "Library"
 }

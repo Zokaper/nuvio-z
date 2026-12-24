@@ -51,7 +51,7 @@ internal fun PlayerScreenRuntime.handlePlaybackError(message: String?) {
         if (waitOutLostConnection(sourceFailed = true)) return@launch
         // The check takes a moment, long enough for the viewer to have picked something else.
         if (activePlaybackKey != failedKey) return@launch
-        if (!tryRefreshCredentialedSourceAfterError(message)) failPlaybackFatally(message)
+        if (!tryRefreshExpiredLinkAfterError(message)) failPlaybackFatally(message)
     }
 }
 

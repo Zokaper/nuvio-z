@@ -12,10 +12,11 @@ if ! git cat-file -e "${target_ref}^{commit}" 2>/dev/null; then
     exit 1
 fi
 
-read_version() {
+read_value() {
     local commit="$1"
+    local key="$2"
     git show "${commit}:${version_file}" \
-        | sed -nE 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*([^[:space:]#]+).*$/\1/p' \
+        | sed -nE "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*([^[:space:]#]+).*$/\\1/p" \
         | head -n 1
 }
 
@@ -30,16 +31,19 @@ read_serial() {
 }
 
 current_version=""
+current_build=""
 current_bump=""
 previous_version=""
+previous_build=""
 previous_bump=""
 
 while IFS= read -r commit; do
-    version="$(read_version "$commit")"
+    version="$(read_value "$commit" MARKETING_VERSION)"
     [[ -n "$version" ]] || continue
 
     if [[ -z "$current_version" ]]; then
         current_version="$version"
+        current_build="$(read_value "$commit" CURRENT_PROJECT_VERSION)"
         current_bump="$commit"
     elif [[ -z "$previous_version" && "$version" == "$current_version" ]]; then
         # Keep walking to the oldest commit in this same-version group. Comments or
@@ -47,6 +51,7 @@ while IFS= read -r commit; do
         current_bump="$commit"
     elif [[ -z "$previous_version" ]]; then
         previous_version="$version"
+        previous_build="$(read_value "$commit" CURRENT_PROJECT_VERSION)"
         previous_bump="$commit"
     elif [[ "$version" == "$previous_version" ]]; then
         previous_bump="$commit"
@@ -60,7 +65,7 @@ if [[ -z "$current_bump" || -z "$previous_bump" ]]; then
     exit 1
 fi
 
-if [[ ! "$current_version" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+if [[ ! "$current_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
     echo "Invalid release version: ${current_version}" >&2
     exit 1
 fi
@@ -85,4 +90,5 @@ printf 'tag=%s\n' "$release_tag"
 printf 'release_commit=%s\n' "$(git rev-parse "${target_ref}^{commit}")"
 printf 'current_bump=%s\n' "$current_bump"
 printf 'previous_version=%s\n' "$previous_version"
+printf 'previous_build=%s\n' "$previous_build"
 printf 'previous_bump=%s\n' "$previous_bump"

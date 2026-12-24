@@ -11,9 +11,32 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
         SubtitleRepository.clear()
         return
     }
+    // Without a network the addon lookup can only hang; keep the local state untouched.
+    if (isNetworkOffline()) return
     val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return
     val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: return
-    SubtitleRepository.fetchAddonSubtitles(type, videoId)
+    val extras = activeSubtitleExtras
+    // For P2P streams activeSourceUrl is a torrent:// sentinel — the real HTTP URL
+    // comes from the local engine once the stream is resolved, mirroring NuvioTV where
+    // currentStreamUrl is set to the local engine URL for torrents.
+    val hashableUrl = p2pResolvedSourceUrl ?: activeSourceUrl
+    if (extras?.videoHash == null && hashableUrl.isNotBlank() &&
+        (hashableUrl.startsWith("http://", true) || hashableUrl.startsWith("https://", true))
+    ) {
+        // Compute hash lazily — same pattern as NuvioTV.
+        SubtitleRepository.fetchAddonSubtitlesWithHashComputation(
+            type = type,
+            videoId = videoId,
+            extras = extras,
+            sourceUrl = hashableUrl,
+            sourceHeaders = if (p2pResolvedSourceUrl != null) emptyMap() else activeSourceHeaders,
+            onExtrasUpdated = { enriched ->
+                activeSubtitleExtras = enriched
+            },
+        )
+    } else {
+        SubtitleRepository.fetchAddonSubtitles(type, videoId, extras)
+    }
 }
 
 internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {
@@ -27,6 +50,8 @@ internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {
 internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false) {
     val subtitle = selectedAddonSubtitle ?: return
     if (!force && subtitleAutoSyncState.cues.isNotEmpty()) return
+    // Offline: the cue download would only hang, so skip it and leave the state as is.
+    if (isNetworkOffline()) return
     subtitleAutoSyncState = subtitleAutoSyncState.copy(isLoading = true, errorMessage = null)
     scope.launch {
         val result = runCatching {
@@ -34,7 +59,7 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
                 url = subtitle.url,
                 headers = sanitizePlaybackHeaders(activeSourceHeaders),
             )
-            PlayerSubtitleCueParser.parse(body, subtitle.url)
+            fixSubtitleSyncCuesForDisplay(PlayerSubtitleCueParser.parse(body, subtitle.url))
         }
         result.fold(
             onSuccess = { cues ->

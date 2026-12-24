@@ -54,6 +54,7 @@ import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
+import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
 import com.nuvio.app.core.ui.catalogPosterBaseWidthDp
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
@@ -256,6 +257,7 @@ fun CatalogScreen(
                         key = { item -> item.lazyKey },
                     ) { keyedItem ->
                         val item = keyedItem.value
+                        val libraryMembershipLookup = LocalLibraryMembershipLookup.current
                         val isWatched = WatchingState.isPosterWatched(
                             watchedKeys = watchedUiState.watchedKeys,
                             item = item,
@@ -275,6 +277,8 @@ fun CatalogScreen(
                                 cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                                 hideLabels = posterCardStyle.hideLabelsEnabled,
                                 isWatched = isWatched,
+                                isInLibrary = target !is CatalogTarget.Library &&
+                                    libraryMembershipLookup.contains(item.id, item.type),
                                 onClick = onPosterClick?.let { { it(item) } },
                                 onLongClick = onPosterLongClick?.let { { it(item) } },
                             )
@@ -366,6 +370,7 @@ private fun CatalogPosterTile(
     cornerRadiusDp: Int,
     hideLabels: Boolean,
     isWatched: Boolean,
+    isInLibrary: Boolean,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -422,7 +427,10 @@ private fun CatalogPosterTile(
                         contentScale = ContentScale.Crop,
                     )
                 }
-                NuvioPosterWatchedOverlay(isWatched = isWatched)
+            NuvioPosterWatchedOverlay(
+                isWatched = isWatched,
+                isInLibrary = isInLibrary,
+            )
             }
             if (!hideLabels) {
                 Text(

@@ -55,6 +55,7 @@ import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.features.usenet.isLabelBadge
 
 internal val LocalStreamHighlight = staticCompositionLocalOf<(StreamItem) -> String?> { { null } }
 
@@ -81,13 +82,14 @@ internal fun StreamCard(
     currentLabel: String? = null,
     /** Why this row cannot be chosen here, shown under its name ("Not cached on your debrid service"). */
     disabledNote: String? = null,
+    outlined: Boolean = false,
 ) {
-    val highlightLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
-    val marked = isCurrent || highlightLabel != null
-    val markedLabel = if (isCurrent) currentLabel else highlightLabel
+    val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
-    val hasBadges = badgeImages.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints.videoSize != null)
+    val labelBadges = stream.badges.filter { it.isLabelBadge() }
+    val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
+        (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     var cardPositionInRoot by remember { mutableStateOf(Offset.Zero) }
     Row(
         modifier = modifier
@@ -101,14 +103,14 @@ internal fun StreamCard(
             )
             .clip(cardShape)
             .background(
-                if (marked) {
+                if (isCurrent) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                 } else {
                     Color.White.copy(alpha = 0.05f)
                 },
             )
             .then(
-                if (marked) {
+                if (isCurrent || outlined) {
                     Modifier.border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
@@ -147,6 +149,7 @@ internal fun StreamCard(
             if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
+                    labelBadges = labelBadges,
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
                 )
@@ -157,9 +160,20 @@ internal fun StreamCard(
                 stream = stream,
                 appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
             ) {
-                if (marked && !markedLabel.isNullOrBlank()) {
+                if (isCurrent && !currentLabel.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    CurrentStreamBadge(label = markedLabel)
+                    CurrentStreamBadge(label = currentLabel)
+                }
+                if (partyLabel != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = partyLabel,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
@@ -189,6 +203,7 @@ internal fun StreamCard(
                 Spacer(modifier = Modifier.height(5.dp))
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
+                    labelBadges = labelBadges,
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
                 )
@@ -242,6 +257,7 @@ internal fun StreamCardSkeleton(modifier: Modifier = Modifier) {
 @Composable
 private fun StreamCardBadgeRow(
     badgeImages: List<StreamBadge>,
+    labelBadges: List<StreamBadge>,
     stream: StreamItem,
     showFileSizeBadges: Boolean,
     modifier: Modifier = Modifier,
@@ -255,6 +271,9 @@ private fun StreamCardBadgeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        labelBadges.forEach { badge ->
+            StreamLabelBadge(badge = badge)
+        }
         badgeImages.forEach { badge ->
             StreamBadgeImage(badge = badge)
         }

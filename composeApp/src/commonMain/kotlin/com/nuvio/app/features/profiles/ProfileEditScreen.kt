@@ -55,6 +55,7 @@ import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.ProfileBackgroundRepository
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -81,7 +82,7 @@ fun ProfileEditScreen(
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
     var isSaving by remember { mutableStateOf(false) }
-    var createFailed by remember { mutableStateOf(false) }
+    var createError by remember { mutableStateOf<StringResource?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
     var showPinClear by remember { mutableStateOf(false) }
@@ -273,9 +274,9 @@ fun ProfileEditScreen(
 
         item {
             Spacer(modifier = Modifier.height(8.dp))
-            if (createFailed) {
+            createError?.let { error ->
                 Text(
-                    text = stringResource(Res.string.profile_create_failed),
+                    text = stringResource(error),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -292,9 +293,9 @@ fun ProfileEditScreen(
                 enabled = name.isNotBlank() && !avatarUrlIsInvalid && !isSaving,
                 onClick = {
                     isSaving = true
-                    createFailed = false
+                    createError = null
                     scope.launch {
-                        val saved = try {
+                        val result = try {
                             val avatarColorHex = visibleAvatarItem?.bgColor ?: fallbackColorHex
                             if (isNew) {
                                 ProfileRepository.createProfile(
@@ -315,12 +316,17 @@ fun ProfileEditScreen(
                                     profileBackgroundUrl = selectedBackgroundUrl,
                                     usesPrimaryAddons = usesPrimaryAddons,
                                 )
-                                true
+                                ProfileCreationResult.Created
                             }
                         } finally {
                             isSaving = false
                         }
-                        if (saved) onSaved() else createFailed = true
+                        when (result) {
+                            ProfileCreationResult.Created -> onSaved()
+                            ProfileCreationResult.Failed -> createError = Res.string.profile_create_failed
+                            ProfileCreationResult.LimitReached -> createError = Res.string.profile_create_limit_reached
+                            ProfileCreationResult.SignInRequired -> createError = Res.string.profile_create_sign_in_required
+                        }
                     }
                 },
             )

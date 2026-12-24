@@ -148,7 +148,7 @@ internal fun LazyListScope.playbackSettingsContent(
     mapDV7ToHevc: Boolean,
     tunnelingEnabled: Boolean,
     useLibass: Boolean,
-    libassRenderType: String,
+    libassRenderMode: String,
 ) {
     item {
         PlaybackSettingsSection(
@@ -170,7 +170,7 @@ internal fun LazyListScope.playbackSettingsContent(
             mapDV7ToHevc = mapDV7ToHevc,
             tunnelingEnabled = tunnelingEnabled,
             useLibass = useLibass,
-            libassRenderType = libassRenderType,
+            libassRenderMode = libassRenderMode,
         )
     }
 }
@@ -192,6 +192,7 @@ internal fun p2pProfileLabel(profile: P2pTorrentProfile): String = when (profile
 
 @Composable
 internal fun p2pCacheSizeLabel(size: P2pCacheSize): String = when (size) {
+    P2pCacheSize.MEMORY_ONLY -> stringResource(Res.string.settings_p2p_cache_memory_only)
     P2pCacheSize.NONE -> stringResource(Res.string.settings_p2p_cache_none)
     P2pCacheSize.GB_2 -> stringResource(Res.string.settings_p2p_cache_2_gb)
     P2pCacheSize.GB_5 -> stringResource(Res.string.settings_p2p_cache_5_gb)
@@ -355,7 +356,7 @@ private fun PlaybackSettingsSection(
     mapDV7ToHevc: Boolean,
     tunnelingEnabled: Boolean,
     useLibass: Boolean,
-    libassRenderType: String,
+    libassRenderMode: String,
 ) {
     var showPreferredAudioDialog by remember { mutableStateOf(false) }
     var showSecondaryAudioDialog by remember { mutableStateOf(false) }
@@ -378,7 +379,6 @@ private fun PlaybackSettingsSection(
     var showIosHardwareDecoderDialog by remember { mutableStateOf(false) }
     var showIosTargetPrimariesDialog by remember { mutableStateOf(false) }
     var showIosTargetTransferDialog by remember { mutableStateOf(false) }
-    var showLibassRenderTypeDialog by remember { mutableStateOf(false) }
     var showAutoPlayModeDialog by remember { mutableStateOf(false) }
     var showAutoPlaySourceDialog by remember { mutableStateOf(false) }
     var showAutoPlayAddonSelectionDialog by remember { mutableStateOf(false) }
@@ -1596,48 +1596,6 @@ private fun HoldToSpeedValueDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun LibassRenderTypeDialog(
-    selectedRenderType: String,
-    onRenderTypeSelected: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val options = listOf(
-        "OVERLAY_OPEN_GL" to Res.string.settings_playback_render_type_overlay_opengl,
-        "OVERLAY_CANVAS" to Res.string.settings_playback_render_type_overlay_canvas,
-        "EFFECTS_OPEN_GL" to Res.string.settings_playback_render_type_effects_opengl,
-        "EFFECTS_CANVAS" to Res.string.settings_playback_render_type_effects_canvas,
-        "CUES" to Res.string.settings_playback_render_type_cues,
-    )
-
-    DialogSurface(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.settings_playback_render_type),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            options.forEach { (value, labelRes) ->
-                val isSelected = value == selectedRenderType
-                DialogOption(
-                    text = stringResource(labelRes),
-                    selected = isSelected,
-                    onClick = { onRenderTypeSelected(value) },
-                )
-            }
-        }
-
-        DialogButtons {
-            DialogButton(
-                text = stringResource(Res.string.action_done),
-                onClick = onDismiss,
-            )
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
 internal fun AddonSubtitleStartupModeDialog(
     selectedMode: AddonSubtitleStartupMode,
     onModeSelected: (AddonSubtitleStartupMode) -> Unit,
@@ -2313,18 +2271,6 @@ private val com.nuvio.app.features.player.skip.NextEpisodeThresholdMode.labelRes
         com.nuvio.app.features.player.skip.NextEpisodeThresholdMode.MINUTES_BEFORE_END ->
             Res.string.settings_playback_threshold_mode_minutes_before_end
     }
-
-internal fun libassRenderTypeRes(renderType: String): StringResource = when (renderType) {
-    "OVERLAY_OPEN_GL" -> Res.string.settings_playback_render_type_overlay_opengl
-    "OVERLAY_CANVAS" -> Res.string.settings_playback_render_type_overlay_canvas
-    "EFFECTS_OPEN_GL" -> Res.string.settings_playback_render_type_effects_opengl
-    "EFFECTS_CANVAS" -> Res.string.settings_playback_render_type_effects_canvas
-    "CUES" -> Res.string.settings_playback_render_type_cues
-    else -> Res.string.settings_playback_render_type_cues
-}
-
-@Composable
-internal fun libassRenderTypeLabel(renderType: String): String = stringResource(libassRenderTypeRes(renderType))
 
 @Composable
 private fun playbackCodecPreferenceLabel(preference: CodecPreference): String = when (preference) {

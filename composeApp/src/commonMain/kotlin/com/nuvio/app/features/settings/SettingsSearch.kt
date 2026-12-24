@@ -852,7 +852,7 @@ internal fun settingsSearchEntries(
             icon = Icons.Rounded.PlayArrow,
             rows = listOf(
                 PlaybackSearchRow("libass", stringResource(Res.string.settings_playback_enable_libass), stringResource(Res.string.settings_playback_enable_libass_description)),
-                PlaybackSearchRow("libass-render", stringResource(Res.string.settings_playback_render_type)),
+                PlaybackSearchRow("libass-render", stringResource(Res.string.settings_playback_render_mode)),
             ),
         )
     }
@@ -1114,14 +1114,6 @@ internal fun settingsSearchEntries(
             description = stringResource(Res.string.settings_notifications_episode_release_alerts_description),
             pageLabel = notificationsPage,
             section = notificationsAlerts,
-            icon = Icons.Rounded.Notifications,
-        )
-        addRow(
-            page = SettingsPage.Notifications,
-            key = "notification-test",
-            title = stringResource(Res.string.settings_notifications_test_title),
-            pageLabel = notificationsPage,
-            section = stringResource(Res.string.settings_notifications_section_test),
             icon = Icons.Rounded.Notifications,
         )
     }

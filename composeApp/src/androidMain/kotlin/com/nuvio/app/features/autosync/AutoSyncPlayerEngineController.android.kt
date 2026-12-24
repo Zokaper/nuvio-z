@@ -68,12 +68,20 @@ internal class AutoSyncPlayerEngineController(
     private val coordinator: AutoSyncPlayerCoordinator,
 ) : PlayerEngineController by base, AutoSyncPlayerController {
 
+    override fun setAutoSyncContent(contentType: String?, videoId: String?) =
+        coordinator.setContent(contentType, videoId)
+
     override fun setAutoSyncSubtitleCandidates(candidates: List<AutoSyncSubtitleCandidate>) =
         coordinator.setCandidates(candidates)
 
     override fun setAutoSyncAppliedListener(
         listener: ((subtitleUrl: String, delayMs: Int) -> Unit)?,
     ) = coordinator.setAppliedListener(listener)
+
+    override fun setAutoSyncOverrides(overrides: Map<String, AutoSyncOverride>) =
+        coordinator.setOverrides(overrides)
+
+    override fun canSyncToAudio(url: String): Boolean = coordinator.canSyncToAudio(url)
 
     override fun setSubtitleUri(url: String) =
         coordinator.attachWithoutAutoSync(url, base::setSubtitleUri)
@@ -92,18 +100,28 @@ internal class AutoSyncPlayerEngineController(
             fallbackAttach = base::setSubtitleUri,
         )
 
+    override fun setSubtitleUriWithRestoredAutoSync(url: String) =
+        coordinator.start(
+            url = url,
+            candidateScope = AutoSyncCandidateScope.SELECTED_THEN_SEARCH,
+            fallbackAttach = base::setSubtitleUri,
+        )
+
     override fun selectSubtitleTrack(index: Int) {
         coordinator.cancel()
+        coordinator.forgetLibassCopies()
         base.selectSubtitleTrack(index)
     }
 
     override fun clearExternalSubtitle() {
         coordinator.cancel()
+        coordinator.forgetLibassCopies()
         base.clearExternalSubtitle()
     }
 
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
         coordinator.cancel()
+        coordinator.forgetLibassCopies()
         base.clearExternalSubtitleAndSelect(trackIndex)
     }
 

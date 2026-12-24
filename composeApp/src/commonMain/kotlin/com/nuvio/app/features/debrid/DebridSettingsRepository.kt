@@ -35,6 +35,7 @@ object DebridSettingsRepository {
     private var streamNameTemplate = DebridStreamFormatterDefaults.NAME_TEMPLATE
     private var streamDescriptionTemplate = DebridStreamFormatterDefaults.DESCRIPTION_TEMPLATE
     private var streamPreferenceScope = DebridStreamPreferenceScope.ALL_ADDON_STREAMS
+    private var formatServerResults = false
 
     fun ensureLoaded() {
         if (hasLoaded) return
@@ -234,6 +235,14 @@ object DebridSettingsRepository {
         DebridSettingsStorage.saveStreamDescriptionTemplate(streamDescriptionTemplate)
     }
 
+    fun setFormatServerResults(value: Boolean) {
+        ensureLoaded()
+        if (formatServerResults == value) return
+        formatServerResults = value
+        publish()
+        DebridSettingsStorage.saveFormatServerResults(value)
+    }
+
     fun resetStreamTemplates() {
         setStreamTemplates(
             nameTemplate = DebridStreamFormatterDefaults.NAME_TEMPLATE,
@@ -352,6 +361,7 @@ object DebridSettingsRepository {
         streamPreferenceScope = normalizeDebridStreamPreferenceScope(
             DebridSettingsStorage.loadStreamPreferenceScope(),
         )
+        formatServerResults = DebridSettingsStorage.loadFormatServerResults() ?: false
         publish()
     }
 
@@ -372,6 +382,7 @@ object DebridSettingsRepository {
             streamNameTemplate = streamNameTemplate,
             streamDescriptionTemplate = streamDescriptionTemplate,
             streamPreferenceScope = streamPreferenceScope,
+            formatServerResults = formatServerResults,
         )
     }
 
@@ -403,6 +414,8 @@ object DebridSettingsRepository {
         return when {
             trimmed.isBlank() -> ""
             kind == DebridTemplateKind.NAME && trimmed == DebridStreamFormatterDefaults.LEGACY_NAME_TEMPLATE -> ""
+            kind == DebridTemplateKind.NAME && trimmed == DebridStreamFormatterDefaults.PREVIOUS_NAME_TEMPLATE ->
+                DebridStreamFormatterDefaults.NAME_TEMPLATE
             kind == DebridTemplateKind.DESCRIPTION && trimmed == DebridStreamFormatterDefaults.LEGACY_DESCRIPTION_TEMPLATE -> ""
             else -> value
         }

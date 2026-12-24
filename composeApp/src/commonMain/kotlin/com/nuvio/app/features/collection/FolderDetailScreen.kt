@@ -69,6 +69,7 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.canOpenCatalog
 import com.nuvio.app.features.home.stableKey
@@ -97,6 +98,7 @@ fun FolderDetailScreen(
     onBack: () -> Unit,
     onCatalogClick: (HomeCatalogSection) -> Unit,
     onPosterClick: (MetaPreview) -> Unit,
+    onPosterLongClick: ((MetaPreview) -> Unit)? = null,
 ) {
     val uiState by FolderDetailRepository.uiState.collectAsState()
     val watchedUiState by remember {
@@ -116,6 +118,7 @@ fun FolderDetailScreen(
             onBack = onBack,
             onCatalogClick = onCatalogClick,
             onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
         )
         return
     }
@@ -188,6 +191,7 @@ fun FolderDetailScreen(
                         modifier = Modifier.weight(1f),
                         onTabSelected = { FolderDetailRepository.selectTab(it) },
                         onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
                     )
                     FolderViewMode.ROWS -> RowsContent(
                         uiState = uiState,
@@ -195,6 +199,7 @@ fun FolderDetailScreen(
                         modifier = Modifier.weight(1f),
                         onCatalogClick = onCatalogClick,
                         onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
                     )
                     FolderViewMode.FOLLOW_LAYOUT -> RowsContent(
                         uiState = uiState,
@@ -202,6 +207,7 @@ fun FolderDetailScreen(
                         modifier = Modifier.weight(1f),
                         onCatalogClick = onCatalogClick,
                         onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
                     )
                 }
             }
@@ -218,6 +224,7 @@ private fun MobileFolderDetailContent(
     onBack: () -> Unit,
     onCatalogClick: (HomeCatalogSection) -> Unit,
     onPosterClick: (MetaPreview) -> Unit,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
 ) {
     val folder = uiState.folder
     val density = LocalDensity.current
@@ -303,6 +310,7 @@ private fun MobileFolderDetailContent(
                 modifier = Modifier.weight(1f).then(contentModifier),
                 onTabSelected = { FolderDetailRepository.selectTab(it) },
                 onPosterClick = onPosterClick,
+                onPosterLongClick = onPosterLongClick,
             )
             FolderViewMode.ROWS,
             FolderViewMode.FOLLOW_LAYOUT,
@@ -312,6 +320,7 @@ private fun MobileFolderDetailContent(
                 modifier = Modifier.weight(1f).then(contentModifier),
                 onCatalogClick = onCatalogClick,
                 onPosterClick = onPosterClick,
+                onPosterLongClick = onPosterLongClick,
             )
         }
     }
@@ -341,6 +350,7 @@ private fun TabbedGridContent(
     modifier: Modifier = Modifier,
     onTabSelected: (Int) -> Unit,
     onPosterClick: (MetaPreview) -> Unit,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
 ) {
     val gridState = rememberLazyGridState()
 
@@ -464,7 +474,9 @@ private fun TabbedGridContent(
                                             shape = NuvioPosterShape.Poster,
                                             detailLine = item.releaseInfo,
                                             isWatched = isWatched,
+                                            isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
                                             onClick = { onPosterClick(item) },
+                                onLongClick = onPosterLongClick?.let { { it(item) } },
                                         )
                                     }
                                 }
@@ -497,6 +509,7 @@ private fun RowsContent(
     modifier: Modifier = Modifier,
     onCatalogClick: (HomeCatalogSection) -> Unit,
     onPosterClick: (MetaPreview) -> Unit,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
 ) {
     val sections = FolderDetailRepository.getCatalogSectionsForRows()
     val listState = rememberLazyListState()
@@ -554,6 +567,7 @@ private fun RowsContent(
                     },
                     watchedKeys = watchedKeys,
                     onPosterClick = { onPosterClick(it) },
+                onPosterLongClick = onPosterLongClick,
                 )
             }
         }

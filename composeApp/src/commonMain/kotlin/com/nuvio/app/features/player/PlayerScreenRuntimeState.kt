@@ -8,7 +8,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.network.NetworkThroughputMeter
+import com.nuvio.app.features.addons.AddonPlayerAction
+import com.nuvio.app.features.addons.AddonPlayerEventTarget
 import com.nuvio.app.features.addons.AddonsUiState
+import com.nuvio.app.features.autosync.AutoSyncOverride
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
@@ -30,8 +33,10 @@ import com.nuvio.app.features.watchparty.PartyStartupHold
 import com.nuvio.app.features.watchparty.PendingPartySeek
 import com.nuvio.app.features.watchparty.StallHoldBudget
 import com.nuvio.app.features.watchparty.WatchPartyStatus
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressUiState
 import kotlinx.coroutines.CoroutineScope
+import com.nuvio.app.features.usenet.UsenetFallbackSession
 import kotlinx.coroutines.Job
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -75,6 +80,21 @@ internal class PlayerReleaseSurfaceRetention {
         return true
     }
 }
+
+/**
+ * Audio/subtitle selection captured right before the playback engine changes, together with the
+ * engine expected to take over. Re-applied as soon as the new engine exposes its track list.
+ */
+internal data class PendingEngineSwitchTrackPreference(
+    val sourceIdentity: String,
+    val capturedController: PlayerEngineController?,
+    val targetEngine: AndroidPlaybackEngine,
+    val preference: PersistedPlayerTrackPreference,
+    val hasAudioSelection: Boolean,
+    val hasSubtitleSelection: Boolean,
+    val audioApplied: Boolean = false,
+    val subtitleApplied: Boolean = false,
+)
 
 internal class PlayerScreenRuntime(
     args: PlayerScreenArgs,
@@ -136,15 +156,16 @@ internal class PlayerScreenRuntime(
     var sourceStreamsState by mutableStateOf(StreamsUiState())
     var episodeStreamsRepoState by mutableStateOf(StreamsUiState())
     var metaUiState: MetaDetailsUiState = MetaDetailsUiState()
-    var addonsUiState: AddonsUiState = AddonsUiState()
-    var addonSubtitles: List<AddonSubtitle> = emptyList()
-    var isLoadingAddonSubtitles: Boolean = false
+    var addonsUiState by mutableStateOf(AddonsUiState())
+    var addonSubtitles by mutableStateOf<List<AddonSubtitle>>(emptyList())
+    var isLoadingAddonSubtitles by mutableStateOf(false)
 
     var horizontalSafePadding: Dp = 0.dp
     var metrics: PlayerLayoutMetrics = PlayerLayoutMetrics.fromWidth(0.dp)
     var sliderEdgePadding: Dp = 0.dp
     var overlayBottomPadding: Dp = 0.dp
     var sideGestureSystemEdgeExclusionPx: Float = 0f
+    var horizontalSeekSystemEdgeExclusionPx: Float = 0f
     var resizeModeFitLabel: String = ""
     var resizeModeFillLabel: String = ""
     var resizeModeZoomLabel: String = ""
@@ -194,22 +215,35 @@ internal class PlayerScreenRuntime(
     )
     var activeStreamTitle by mutableStateOf(streamTitle)
     var activeStreamSubtitle by mutableStateOf(streamSubtitle)
+    // behaviorHints filename (or URL basename) for the auto engine resolver's HDR/DV detection.
+    var activeStreamFilename by mutableStateOf(sourceFilenameFromUrl(sourceUrl))
     var activeProviderName by mutableStateOf(providerName)
     var activeProviderAddonId by mutableStateOf(providerAddonId)
     var activePartySourceDescriptor by mutableStateOf(args.partySourceDescriptor)
     var partyLocalSourceChoice by mutableStateOf(initialPartySourceChoice(args))
     var activeStream by mutableStateOf(args.stream)
     var currentStreamBingeGroup by mutableStateOf(initialBingeGroup)
-    var currentStreamFilename by mutableStateOf<String?>(null)
-    var currentStreamInfoHash by mutableStateOf<String?>(null)
+    var currentStreamFilename by mutableStateOf(args.stream?.behaviorHints?.filename)
+    var currentStreamInfoHash by mutableStateOf(args.stream?.infoHash)
     var activeSeasonNumber by mutableStateOf(seasonNumber)
     var activeEpisodeNumber by mutableStateOf(episodeNumber)
     var activeEpisodeTitle by mutableStateOf(episodeTitle)
     var activeEpisodeThumbnail by mutableStateOf(episodeThumbnail)
     var activePauseDescription by mutableStateOf(pauseDescription)
     var activeVideoId by mutableStateOf(videoId)
-    var activeInitialPositionMs by mutableStateOf(initialPositionMs)
-    var activeInitialProgressFraction by mutableStateOf(initialProgressFraction)
+    var activeSubtitleExtras by mutableStateOf(args.subtitleExtras)
+    // A launch position made from a provider's runtime is replaced by the percentage it stands for,
+    // which the first seek places on the stream's own duration.
+    private val percentOnlyResumeFraction = WatchProgressRepository.progressForVideo(
+        videoId = videoId ?: parentMetaId,
+        parentMetaId = parentMetaId,
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+    ).percentOnlyResumeFraction(initialPositionMs)
+    var activeInitialPositionMs by mutableStateOf(
+        if (percentOnlyResumeFraction != null) 0L else initialPositionMs,
+    )
+    var activeInitialProgressFraction by mutableStateOf(percentOnlyResumeFraction ?: initialProgressFraction)
     var shouldPlay by mutableStateOf(true)
     var resizeMode by mutableStateOf(playerSettingsUiState.resizeMode.supportedOnCurrentPlatform())
     var layoutSize by mutableStateOf(IntSize.Zero)
@@ -306,14 +340,28 @@ internal class PlayerScreenRuntime(
     var lastProgressPersistEpochMs by mutableStateOf(0L)
     var previousIsPlaying by mutableStateOf(false)
     var hasRequestedScrobbleStartForCurrentItem by mutableStateOf(false)
+    /** A start was sent for this item while the playback was already past the completion bar. */
+    var hasSentStartAboveCompletionBarForCurrentItem by mutableStateOf(false)
     var scrobbleStartRequestGeneration by mutableStateOf(0L)
     var pendingSeekScrobbleRestart by mutableStateOf(false)
     var hasSentCompletionScrobbleForCurrentItem by mutableStateOf(false)
+    /** A playback session was opened for this item, even if a pause has since closed it. */
+    var hasOpenedScrobbleSessionForCurrentItem by mutableStateOf(false)
+    var scrobblePlaybackId by mutableStateOf(0L)
+    var scrobbleStartProgressPercent by mutableStateOf<Double?>(null)
     var currentTrackingMedia by mutableStateOf<TrackingMediaReference?>(null)
+    var activeAddonPlayerEventTarget: AddonPlayerEventTarget? = null
+    var lastAddonPlayerAction: AddonPlayerAction? = null
 
     var showSourcesPanel by mutableStateOf(false)
     var showEpisodesPanel by mutableStateOf(false)
+    var showChaptersPanel by mutableStateOf(false)
+    /** The file's chapters, sorted; empty when it has fewer than two. */
+    var chapters by mutableStateOf<List<PlayerChapter>>(emptyList())
+    /** The source whose chapters [chapters] holds, so a rebuffer does not read them again. */
+    var chaptersLoadedForSourceUrl: String? = null
     var showSubmitIntroModal by mutableStateOf(false)
+    var showSwitchEngineConfirm by mutableStateOf(false)
     var submitIntroSegmentType by mutableStateOf("intro")
     var submitIntroStartTimeStr by mutableStateOf("00:00")
     var submitIntroEndTimeStr by mutableStateOf("00:00")
@@ -331,6 +379,18 @@ internal class PlayerScreenRuntime(
     var playerMetaVideos by mutableStateOf<List<MetaVideo>>(emptyList())
     var playerMeta by mutableStateOf<MetaDetails?>(null)
     var skipIntervals by mutableStateOf<List<SkipInterval>>(emptyList())
+    /**
+     * The credits marker of the current item, resolved even when the skip buttons are turned off.
+     *
+     * It answers a second question, where a playback really ends, so that the tracker does not have to
+     * rely on a percentage alone. The repository caches what it finds, so with skipping on this is the
+     * same answer the skip button asked for, not another request.
+     */
+    var contentEndIntervals by mutableStateOf<List<SkipInterval>>(emptyList())
+    var chapterSkipIntervals: List<SkipInterval> = emptyList()
+    var apiSkipIntervals: List<SkipInterval> = emptyList()
+    var skipDetectionChapters: List<PlayerChapter> = emptyList()
+    var skipChaptersComputedForDuration: Long = 0L
     var lastManualSkipSeekPositions by mutableStateOf<Pair<Long, Long>?>(null)
     var activeSkipInterval by mutableStateOf<SkipInterval?>(null)
     var skipIntervalDismissed by mutableStateOf(false)
@@ -366,9 +426,18 @@ internal class PlayerScreenRuntime(
     var nextEpisodeAutoPlayAutomatic by mutableStateOf(false)
     var nextEpisodePreloadJob by mutableStateOf<Job?>(null)
     var nextEpisodePreloadTriggered by mutableStateOf(false)
+    var consecutiveAutoPlayCount by mutableStateOf(0)
+    var stillWatchingCountdown by mutableStateOf<Int?>(null)
+    var stillWatchingJob by mutableStateOf<Job?>(null)
+    var stillWatchingPlaybackPaused by mutableStateOf(false)
     var pendingP2pSwitch by mutableStateOf<PendingPlayerP2pSwitch?>(null)
     var credentialRefreshJob by mutableStateOf<Job?>(null)
     var credentialRefreshAttemptedSourceUrl by mutableStateOf<String?>(null)
+    /** Every connected tracker has said it is ready; until then nothing plays (see RenderPlayerRuntimeUi). */
+    var trackersPrepared by mutableStateOf(false)
+    /** Automatic Usenet fallback of the release playing now, from the stream screen or a source switch. */
+    var usenetFallbackSession: UsenetFallbackSession? = null
+    var usenetFallbackJob: Job? = null
 
     /**
      * The next `activeSourceUrl` change is a re-mint of the source already playing, not a new one.
@@ -401,6 +470,9 @@ internal class PlayerScreenRuntime(
     var showStreamInfo by mutableStateOf(false)
     var showPartyPanel by mutableStateOf(false)
     var showPartyChat by mutableStateOf(false)
+    val isPanelOpen: Boolean
+        get() = showAudioModal || showSubtitleModal || showVideoSettingsModal || showStreamInfo ||
+            showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal
     var partyBehind by mutableStateOf(false)
     var partyBehindMs by mutableStateOf<Long?>(null)
     var partyRateNudge: Float? = null
@@ -410,6 +482,10 @@ internal class PlayerScreenRuntime(
     var pendingSeekTarget: Pair<Long, TimeMark>? = null
     var streamMediaInfo by mutableStateOf(PlayerMediaInfo())
     var playbackEngineOverride by mutableStateOf<AndroidPlaybackEngine?>(null)
+    var engineFailoverTriggered by mutableStateOf(false)
+    var engineFailoverDisarmed by mutableStateOf(false)
+    var engineFailoverSourceIdentity: String? = null
+    var pendingEngineSwitchTrackPreference by mutableStateOf<PendingEngineSwitchTrackPreference?>(null)
     var audioTracks by mutableStateOf<List<AudioTrack>>(emptyList())
     var serverAudioTracks by mutableStateOf<List<AudioTrack>>(emptyList())
     var serverSubtitleTracks by mutableStateOf<List<SubtitleTrack>>(emptyList())
@@ -453,7 +529,16 @@ internal class PlayerScreenRuntime(
     var autoFetchedAddonSubtitlesForKey by mutableStateOf<String?>(null)
     var trackPreferenceRestoreApplied by mutableStateOf(false)
     var subtitleDelayMs by mutableStateOf(0)
+    var audioDelayMs by mutableStateOf(0)
+    /** Output the audio delay is remembered for; null while that setting is off. */
+    var audioOutputKey: String? = null
+    var audioAmplificationDb by mutableStateOf(0)
+    var centerMixLevelDb by mutableStateOf(0)
+    var centerMixAvailable by mutableStateOf(false)
     var subtitleAutoSyncState by mutableStateOf(SubtitleAutoSyncUiState())
+    var subtitleSyncPanel by mutableStateOf<SubtitleSyncPanelState?>(null)
+    val autoSyncOverrides = mutableMapOf<String, AutoSyncOverride>()
+    var subtitleBeforeToggleOff: SubtitleBeforeToggleOff? = null
 
     /**
      * The party generation whose start gate has already been released, or null while it still holds.
@@ -723,5 +808,7 @@ internal class PlayerScreenRuntime(
 
     var lastSyncedSettingsResizeMode: PlayerResizeMode? = null
     var lastResetPlaybackIdentity: PlaybackKey? = null
+    var lastResetSourcePlaybackIdentity: PlaybackKey? = null
+    var lastAddonSubtitleSourceIdentity: PlaybackKey? = null
     var lastResetVideoIdentity: String? = null
 }

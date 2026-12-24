@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +22,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 // Z's hero keeps its +/-1 neighbour layers composed (alpha 0 at rest) so parallax never reads
 // pager offsets in composition; the guarantee tested is the settled title, as on desktop.
@@ -57,12 +60,27 @@ class HomeHeroPagerTest {
         assertSettledHero(expectedIndex = 0)
     }
 
-    private fun showHero() {
+    @Test
+    fun tappingTheBannerOpensTheCurrentTitleAfterSwiping() {
+        var selected: MetaPreview? = null
+        showHero { selected = it }
+        compose.onNodeWithText("View Details").assertDoesNotExist()
+
+        swipeRight()
+        assertSettledHero(expectedIndex = 7)
+        compose.runOnIdle { assertNull(selected) }
+
+        compose.onNodeWithTag("hero").performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals(items[7], selected) }
+    }
+
+    private fun showHero(onItemClick: ((MetaPreview) -> Unit)? = null) {
         compose.setContent {
             MaterialTheme {
                 HomeHeroSection(
                     items = items,
                     modifier = Modifier.width(390.dp).testTag("hero"),
+                    onItemClick = onItemClick,
                 )
             }
         }

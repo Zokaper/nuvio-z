@@ -51,6 +51,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.nuvio.app.core.ui.NuvioDesktopImageScaling
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
+import com.nuvio.app.core.ui.focusedAlignment
+import com.nuvio.app.core.ui.rememberBackdropFocusState
+import com.nuvio.app.core.ui.revealAlpha
+import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.core.ui.heroStretchHeight
 import com.nuvio.app.core.ui.heroStretchZoom
 import com.nuvio.app.features.details.MetaDetails
@@ -58,6 +62,8 @@ import com.nuvio.app.features.tmdb.originalTmdbImageUrl
 import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.verticalBarWidth
 
 @Composable
 fun DetailHero(
@@ -74,6 +80,7 @@ fun DetailHero(
     heroTrailerPlayWhenReady: () -> Boolean = { false },
     heroTrailerMuted: Boolean = true,
     heroGradientColor: Color? = null,
+    cinematicBackground: Boolean = false,
     onBackdropLoaded: (Painter, ImageBitmap?) -> Unit = { _, _ -> },
     onHeroTrailerMuteToggle: () -> Unit = {},
     onHeroTrailerReady: () -> Unit = {},
@@ -84,7 +91,7 @@ fun DetailHero(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
-        val heroHeight = detailHeroHeight(maxWidth, viewportHeight, isTablet)
+        val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), viewportHeight, isTablet)
         val foregroundHorizontalPadding = if (isDesktop) {
             desktopPageHorizontalPaddingForWidth(maxWidth.value)
         } else if (isTablet) {
@@ -123,9 +130,15 @@ fun DetailHero(
                     .fillMaxSize(),
                 contentAlignment = Alignment.BottomCenter,
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (cinematicBackground) Modifier.featherArtwork() else Modifier),
+                ) {
                 val imageUrl = meta.background ?: meta.poster
                 val backdropScale = if (isTablet) 1f else 1.08f
                 if (imageUrl != null) {
+                        val backdropFocus = rememberBackdropFocusState(imageUrl)
                     AsyncImage(
                         model = if (isDesktop) originalTmdbImageUrl(imageUrl) else imageUrl,
                         contentDescription = meta.name,
@@ -135,19 +148,24 @@ fun DetailHero(
                             .height(heroHeight)
                             .heroStretchZoom(stretchPx)
                             .graphicsLayer {
+                                    alpha = backdropFocus.revealAlpha
                                 translationY = scrollOffset() * 0.5f
                                 scaleX = backdropScale
                                 scaleY = backdropScale
                             },
-                        alignment = if (isTablet) Alignment.TopCenter else Alignment.Center,
+                            alignment = backdropFocus.focusedAlignment(
+                                if (isTablet) Alignment.TopCenter else Alignment.Center,
+                            ),
                         contentScale = ContentScale.Crop,
                         desktopImageScaling = NuvioDesktopImageScaling.Disabled,
                         onSuccess = { state ->
+                                backdropFocus.onImageLoaded(state.result.image)
                             onBackdropLoaded(
                                 state.painter,
                                 loadedBackdropImageBitmap(state.result),
                             )
                         },
+                            onError = { backdropFocus.onImageFailed() },
                     )
                 } else {
                     Box(
@@ -177,6 +195,9 @@ fun DetailHero(
                         onEnded = onHeroTrailerEnded,
                         onError = onHeroTrailerError,
                     )
+                    }
+                }
+                if (heroTrailerSourceUrl != null) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -191,6 +212,7 @@ fun DetailHero(
                         targetState = heroTrailerMuted,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
+                            .padding(LocalVerticalBarPadding.current)
                             .padding(
                                 top = heroChromeTopPadding,
                                 end = if (isDesktop) foregroundHorizontalPadding else if (isTablet) 32.dp else 22.dp,
@@ -218,6 +240,7 @@ fun DetailHero(
                     }
                 }
 
+                if (!cinematicBackground) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -237,6 +260,7 @@ fun DetailHero(
                             ),
                         ),
                 )
+                }
 
                 Column(
                     modifier = Modifier
@@ -260,6 +284,7 @@ fun DetailHero(
                     } else {
                         Text(
                             text = meta.name,
+                            modifier = Modifier.fillMaxWidth(),
                             style = if (isTablet) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                             textAlign = TextAlign.Center,

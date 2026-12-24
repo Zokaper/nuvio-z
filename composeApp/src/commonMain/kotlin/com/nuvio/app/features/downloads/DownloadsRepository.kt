@@ -302,6 +302,8 @@ object DownloadsRepository {
             ?.trim()
             ?.takeIf { it.isNotBlank() }
         if (sourceUrl == null && sourceOrigin == null) return DownloadEnqueueResult.MissingUrl
+        // A ClearKey file would be stored encrypted, with no keys to play it back (upstream 1.1.0).
+        if (stream.behaviorHints.clearKeys != null) return DownloadEnqueueResult.UnsupportedFormat
         if (sourceUrl != null && !sourceUrl.isSupportedDownloadUrl()) {
             return DownloadEnqueueResult.UnsupportedFormat
         }
@@ -1022,17 +1024,13 @@ private fun buildFileName(
 private fun String.sanitizeFileName(): String =
     trim().replace(Regex("[^A-Za-z0-9._ -]"), "_")
 
-private fun String.fileExtensionFromUrl(): String {
+private fun String.fileExtensionFromUrl(): String? {
     val withoutQuery = substringBefore('?').substringBefore('#')
     val suffix = withoutQuery.substringAfterLast('.', missingDelimiterValue = "")
         .lowercase()
         .trim()
 
-    return if (suffix.length in 2..5 && suffix.all { it.isLetterOrDigit() }) {
-        suffix
-    } else {
-        "mp4"
-    }
+    return suffix.takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
 }
 
 private fun String.isSupportedDownloadUrl(): Boolean {

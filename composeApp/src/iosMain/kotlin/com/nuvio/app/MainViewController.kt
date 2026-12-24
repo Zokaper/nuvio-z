@@ -1,13 +1,20 @@
 package com.nuvio.app
 
 import com.nuvio.app.core.ui.NativeSocialBadge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.nuvio.app.core.debug.installSelfSigningSpike
+import com.nuvio.app.core.ui.LocalFold
+import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.LocalVerticalBarWidth
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
+import com.nuvio.app.features.autosync.AutoSyncPreferencesIos
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.features.watchparty.IosPartyLifecycle
+import com.nuvio.app.navigation.LibraryToolbarItem
+import com.nuvio.app.navigation.LocalLibraryToolbarItem
 import platform.UIKit.UIColor
 import platform.UIKit.UIViewController
 
@@ -29,11 +36,12 @@ fun MainViewController(
     onActivate: (String) -> Unit,
     onTabTitles: (String, String, String, String, String, String, String) -> Unit,
     appGateController: AppGateController,
+    verticalBar: VerticalBar,
 ): UIViewController {
     val initialTab = AppScreenTab.fromName(initialTabName)
     NativeSocialBadge.start()
     com.nuvio.app.features.social.PhoneSocialAlerts.install()
-    return nuvioComposeViewController {
+    return nuvioComposeViewController(verticalBar) {
         App(
             initialTab = initialTab,
             useNativeNavigation = true,
@@ -59,7 +67,11 @@ fun ScreenViewController(
     onReplace: (AppRoute) -> Unit,
     onActivate: (String) -> Unit,
     appGateController: AppGateController,
-): UIViewController = nuvioComposeViewController {
+    verticalBar: VerticalBar,
+    hinge: Hinge,
+    libraryToolbarItem: LibraryToolbarItem,
+): UIViewController = nuvioComposeViewController(verticalBar, hinge) {
+    CompositionLocalProvider(LocalLibraryToolbarItem provides libraryToolbarItem) {
     App(
         initialRoute = route,
         useNativeNavigation = true,
@@ -71,6 +83,7 @@ fun ScreenViewController(
         onActivate = { tab -> onActivate(tab.name) },
         appGateController = appGateController,
     )
+    }
 }
 
 @Suppress("unused")
@@ -82,12 +95,14 @@ fun AppGateViewController(
     onAppReady: (Boolean) -> Unit,
     onMainContentMountChanged: (Boolean) -> Unit,
     onMainContentVisibleChanged: (Boolean) -> Unit,
+    verticalBar: VerticalBar,
 ): UIViewController = ComposeUIViewController(
     configure = {
         onFocusBehavior = OnFocusBehavior.DoNothing
         opaque = false
     },
     content = {
+        CompositionLocalProvider(LocalVerticalBarPadding provides verticalBar.padding) {
         AppGateOverlay(
             onActivate = { tab -> onActivate(tab.name) },
             onAppReady = onAppReady,
@@ -96,20 +111,31 @@ fun AppGateViewController(
             nativeProfileSwitcherController = nativeProfileSwitcherController,
             appGateController = appGateController,
         )
+        }
     },
 ).apply {
     view.backgroundColor = UIColor.clearColor
 }
 
 private fun nuvioComposeViewController(
+    verticalBar: VerticalBar = VerticalBar(),
+    hinge: Hinge = Hinge(),
     content: @androidx.compose.runtime.Composable () -> Unit,
 ): UIViewController {
     IosPartyLifecycle.start()
     installSelfSigningSpike()
+    AutoSyncPreferencesIos.initialize()
     return ComposeUIViewController(
-    configure = { onFocusBehavior = OnFocusBehavior.DoNothing },
-    content = content,
-).apply {
-    view.backgroundColor = nuvioBackgroundColor
-}
+        configure = { onFocusBehavior = OnFocusBehavior.DoNothing },
+        content = {
+            CompositionLocalProvider(
+                LocalVerticalBarPadding provides verticalBar.padding,
+                LocalVerticalBarWidth provides verticalBar.width,
+                LocalFold provides hinge.fold,
+                content = content,
+            )
+        },
+    ).apply {
+        view.backgroundColor = nuvioBackgroundColor
+    }
 }

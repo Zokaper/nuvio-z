@@ -11,7 +11,9 @@ actual object AppFeaturePolicy {
     actual val personalMediaAddonCopyEnabled: Boolean = false
     actual val p2pEnabled: Boolean = true
     actual val externalPlayerSupported: Boolean = true
+    actual val usenetEnabled: Boolean = false
     actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.IN_APP
+    actual val youTubeTrailerPlaybackEnabled: Boolean = true
     actual val heroTrailerPlaybackSupported: Boolean = false
     // Only a build that signs itself can install an IPA; see AppUpdaterPlatform.ios.kt.
     actual val inAppUpdaterEnabled: Boolean get() = com.nuvio.app.core.debug.selfSigningActive

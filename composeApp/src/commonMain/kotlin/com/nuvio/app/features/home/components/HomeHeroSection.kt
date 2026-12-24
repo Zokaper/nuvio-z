@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.MutatePriority
@@ -19,10 +20,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -66,12 +67,18 @@ import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.isFullscreenActionSupported
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.core.ui.focusedAlignment
+import com.nuvio.app.core.ui.rememberBackdropFocusState
+import com.nuvio.app.core.ui.revealAlpha
 import com.nuvio.app.core.ui.heroStretchHeight
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.heroStretchZoom
 import com.nuvio.app.core.ui.ultrawideViewportProgress
+import com.nuvio.app.core.ui.centeredVerticalBarPadding
+import com.nuvio.app.core.ui.withVerticalBar
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
+import com.nuvio.app.features.home.stableKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,6 +130,9 @@ fun HomeHeroSection(
     sectionPadding: Dp? = null,
     listState: LazyListState? = null,
     stretchPx: () -> Float = { 0f },
+    showImdbRating: Boolean = true,
+    showMdbListRatings: Boolean = false,
+    ratingOrder: List<String> = emptyList(),
     onItemClick: ((MetaPreview) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
@@ -233,6 +243,9 @@ fun HomeHeroSection(
                     stretchPx = stretchPx,
                     includePagerNeighbors = pagerDragActive,
                     coroutineScope = coroutineScope,
+                    showImdbRating = showImdbRating,
+                    showMdbListRatings = showMdbListRatings,
+                    ratingOrder = ratingOrder,
                     onItemClick = onItemClick,
                 )
             }
@@ -272,6 +285,8 @@ private fun HeroBackgroundLayers(
                 .height(layout.heroHeight)
                 .heroStretchZoom(stretchPx)
         }
+        key(page) {
+        val backdropFocus = rememberBackdropFocusState(imageUrl)
         AsyncImage(
             model = if (desktopFrame) originalTmdbImageUrl(imageUrl) else imageUrl,
             contentDescription = item.name,
@@ -285,7 +300,7 @@ private fun HeroBackgroundLayers(
                         heroBackgroundScrollScale(scrollOffsetPx)
                     }
 
-                    alpha = heroPageVisibility(pageOffset)
+                    alpha = heroPageVisibility(pageOffset) * (if (desktopFrame) 1f else backdropFocus.revealAlpha)
                     translationX = -pageOffset * heroWidthPx * HERO_BACKGROUND_PARALLAX
                     translationY = if (desktopFrame) {
                         heroDesktopBackgroundScrollTranslationY(scrollOffsetPx) * backgroundMotionStrength
@@ -301,12 +316,16 @@ private fun HeroBackgroundLayers(
                     horizontalBias = 0f,
                     verticalBias = DesktopBackdropVerticalBias,
                 )
-                layout.isTablet -> Alignment.TopCenter
-                else -> Alignment.Center
+                else -> backdropFocus.focusedAlignment(
+                    if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
+                )
             },
             contentScale = ContentScale.Crop,
             desktopImageScaling = NuvioDesktopImageScaling.Disabled,
+            onSuccess = { state -> if (!desktopFrame) backdropFocus.onImageLoaded(state.result.image) },
+            onError = { if (!desktopFrame) backdropFocus.onImageFailed() },
         )
+        }
     }
 }
 
@@ -316,7 +335,9 @@ private fun HeroContentLayers(
     pagerState: PagerState,
     layout: HomeHeroLayout,
     heroWidthPx: Float,
-    onItemClick: ((MetaPreview) -> Unit)?,
+    showImdbRating: Boolean,
+    showMdbListRatings: Boolean,
+    ratingOrder: List<String>,
     includePagerNeighbors: Boolean,
 ) {
     val layerPages = rememberHeroLayerPages(
@@ -326,19 +347,24 @@ private fun HeroContentLayers(
     )
 
     layerPages.forEach { page ->
-        Box(
-            modifier = Modifier.graphicsLayer {
-                val pageOffset = heroPageOffset(pagerState, page)
+        val item = items[page % items.size]
+        key(item.stableKey()) {
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    val pageOffset = heroPageOffset(pagerState, page)
 
-                alpha = heroPageVisibility(pageOffset)
-                translationX = -pageOffset * heroWidthPx * HERO_CONTENT_PARALLAX
-            },
-        ) {
-            HeroContentBlock(
-                item = items[page % items.size],
-                layout = layout,
-                onItemClick = onItemClick,
-            )
+                    alpha = heroPageVisibility(pageOffset)
+                    translationX = -pageOffset * heroWidthPx * HERO_CONTENT_PARALLAX
+                },
+            ) {
+                HeroContentBlock(
+                    item = item,
+                    layout = layout,
+                    showImdbRating = showImdbRating,
+                    showMdbListRatings = showMdbListRatings,
+                    ratingOrder = ratingOrder,
+                )
+            }
         }
     }
 }
@@ -422,10 +448,21 @@ private fun DefaultHomeHeroFrame(
     stretchPx: () -> Float,
     includePagerNeighbors: Boolean,
     coroutineScope: CoroutineScope,
+    showImdbRating: Boolean,
+    showMdbListRatings: Boolean,
+    ratingOrder: List<String>,
     onItemClick: ((MetaPreview) -> Unit)?,
 ) {
+    // Upstream 1.1.0: the whole banner opens the title, so the "View details" button is gone.
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                enabled = onItemClick != null,
+                onClickLabel = stringResource(Res.string.home_view_details),
+            ) {
+                onItemClick?.invoke(currentHeroItem(items, pagerState))
+            },
     ) {
         HeroBackgroundLayers(
             items = items,
@@ -473,9 +510,13 @@ private fun DefaultHomeHeroFrame(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(
-                    horizontal = layout.contentHorizontalPadding,
-                    vertical = layout.contentVerticalPadding,
-                ),
+                    if (layout.isTablet) {
+                        PaddingValues(horizontal = layout.contentHorizontalPadding).withVerticalBar()
+                    } else {
+                        centeredVerticalBarPadding(layout.contentHorizontalPadding)
+                    },
+                )
+                .padding(vertical = layout.contentVerticalPadding),
             horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             Box(
@@ -489,29 +530,11 @@ private fun DefaultHomeHeroFrame(
                     pagerState = pagerState,
                     layout = layout,
                     heroWidthPx = heroWidthPx,
-                    onItemClick = onItemClick,
+                    showImdbRating = showImdbRating,
+                    showMdbListRatings = showMdbListRatings,
+                    ratingOrder = ratingOrder,
                     includePagerNeighbors = includePagerNeighbors,
                 )
-            }
-
-            if (!layout.isTablet) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    modifier = Modifier
-                        .clickable(enabled = onItemClick != null) {
-                            onItemClick?.invoke(currentHeroItem(items, pagerState))
-                        },
-                    color = MaterialTheme.colorScheme.onBackground,
-                    contentColor = MaterialTheme.colorScheme.background,
-                    shape = RoundedCornerShape(40.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.home_view_details),
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
             }
 
             HeroPageIndicatorRow(
@@ -810,7 +833,9 @@ fun HomeHeroReservedSpace(
 private fun HeroContentBlock(
     item: MetaPreview,
     layout: HomeHeroLayout,
-    onItemClick: ((MetaPreview) -> Unit)?,
+    showImdbRating: Boolean,
+    showMdbListRatings: Boolean,
+    ratingOrder: List<String>,
 ) {
     var logoLoadError by remember(item.type, item.id, item.logo) {
         mutableStateOf(false)
@@ -818,7 +843,9 @@ private fun HeroContentBlock(
     val logoUrl = item.logo?.takeIf { it.isNotBlank() }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
         horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         if (logoUrl != null && !logoLoadError) {
@@ -827,10 +854,7 @@ private fun HeroContentBlock(
                 contentDescription = item.name,
                 modifier = Modifier
                     .fillMaxWidth(layout.logoWidthFraction)
-                    .aspectRatio(2.6f)
-                    .clickable(enabled = onItemClick != null) {
-                        onItemClick?.invoke(item)
-                    },
+                    .aspectRatio(2.6f),
                 alignment = if (layout.isTablet) Alignment.CenterStart else Alignment.Center,
                 contentScale = ContentScale.Fit,
                 onError = { logoLoadError = true },
@@ -838,11 +862,7 @@ private fun HeroContentBlock(
         } else {
             Text(
                 text = item.name,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = onItemClick != null) {
-                        onItemClick?.invoke(item)
-                    },
+                modifier = Modifier.fillMaxWidth(),
                 style = if (layout.isTablet) {
                     MaterialTheme.typography.displaySmall
                 } else {
@@ -857,25 +877,13 @@ private fun HeroContentBlock(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = if (layout.isTablet) {
-                Arrangement.spacedBy(8.dp, Alignment.Start)
-            } else {
-                Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-            },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HeroMetaText(text = item.type.replaceFirstChar(Char::uppercase))
-            item.genres.firstOrNull()?.let { genre ->
-                HeroMetaDot()
-                HeroMetaText(text = genre)
-            }
-            item.releaseInfo?.takeIf { it.isNotBlank() }?.let { info ->
-                HeroMetaDot()
-                HeroMetaText(text = formatReleaseDateForDisplay(info))
-            }
-        }
+        HomeHeroMetaRows(
+            item = item,
+            isTablet = layout.isTablet,
+            showImdbRating = showImdbRating,
+            showMdbListRatings = showMdbListRatings,
+            ratingOrder = ratingOrder,
+        )
     }
 }
 
@@ -1020,18 +1028,6 @@ private fun desktopHeroGenreText(item: MetaPreview): String =
         .take(3)
         .joinToString(" • ")
         .ifBlank { item.type.replaceFirstChar(Char::uppercase) }
-
-@Composable
-private fun HeroMetaText(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
 
 internal fun homeHeroLayout(
     maxWidthDp: Float,
@@ -1182,16 +1178,6 @@ private fun mobileHeroHeight(
     } else {
         cappedHeight.coerceIn(MOBILE_HERO_MIN_HEIGHT_DP.dp, MOBILE_HERO_MAX_HEIGHT_DP.dp)
     }
-}
-
-@Composable
-private fun HeroMetaDot() {
-    Box(
-        modifier = Modifier
-            .size(4.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)),
-    )
 }
 
 /** The `LazyColumn` key of the hero item in `HomeScreen`; [heroScrollOffsetPx] finds the hero by it. */

@@ -49,8 +49,6 @@
     <string name="addons_modal_failure_title">Pemasangan Gagal</string>
     <string name="addons_modal_success_message">%1$s berhasil divalidasi dan ditambahkan.</string>
     <string name="addons_modal_success_title">Addon Terpasang</string>
-    <string name="addons_move_down">Turunkan addon</string>
-    <string name="addons_move_up">Naikkan addon</string>
     <string name="addons_overview_active">Aktif</string>
     <string name="addons_overview_addons">Addon</string>
     <string name="addons_overview_catalogs">Katalog</string>
@@ -346,7 +344,6 @@
     <string name="compose_player_panel_streams">Stream</string>
     <string name="compose_player_playback_error">Kesalahan pemutaran</string>
     <string name="compose_player_playing">Memutar</string>
-    <string name="compose_player_fetch_subtitles">Ketuk untuk mengambil subtitle</string>
     <string name="compose_player_go_back">Kembali</string>
     <string name="compose_player_reload">Muat Ulang</string>
     <string name="compose_player_reset">Setelan Bawaan</string>
@@ -479,7 +476,6 @@
     <string name="detail_trailers_title">Trailer</string>
     <string name="downloads_empty_episodes">Tidak ada episode yang selesai diunduh</string>
     <string name="downloads_empty_title">Belum ada unduhan</string>
-    <string name="downloads_episode_count">%1$d episode diunduh</string>
     <string name="downloads_section_active">Aktif</string>
     <string name="downloads_section_movies">Film</string>
     <string name="downloads_section_shows">Serial</string>
@@ -705,18 +701,10 @@
     <string name="settings_meta_tab_layout_description">Kelompokkan bagian ke dalam tab seperti aplikasi TV. Tetapkan hingga 3 bagian per grup tab.</string>
     <string name="settings_meta_trailers">Trailer</string>
     <string name="settings_meta_trailers_description">Baris trailer dan pintasan pemutaran.</string>
-    <string name="settings_notifications_disabled_in_app">Notifikasi saat ini dinonaktifkan di Nuvio.</string>
     <string name="settings_notifications_episode_release_alerts">Peringatan rilis episode</string>
     <string name="settings_notifications_episode_release_alerts_description">Jadwalkan notifikasi lokal ketika episode baru untuk serial yang disimpan tersedia.</string>
     <string name="settings_notifications_permission_disabled">Notifikasi sistem dinonaktifkan untuk Nuvio. Aktifkan untuk menerima peringatan dan uji notifikasi.</string>
-    <string name="settings_notifications_scheduled_count">%1$d peringatan rilis saat ini dijadwalkan di perangkat ini.</string>
     <string name="settings_notifications_section_alerts">PERINGATAN</string>
-    <string name="settings_notifications_section_test">UJI COBA</string>
-    <string name="settings_notifications_send_test">Kirim Notifikasi Uji Coba</string>
-    <string name="settings_notifications_sending_test">Mengirim Notifikasi Uji Coba...</string>
-    <string name="settings_notifications_test_for_title">Kirim notifikasi uji coba lokal untuk %1$s.</string>
-    <string name="settings_notifications_test_requires_saved_show">Simpan serial ke pustaka Anda terlebih dahulu untuk menguji notifikasi.</string>
-    <string name="settings_notifications_test_title">Notifikasi uji coba</string>
     <string name="community_section_title">Komunitas</string>
     <string name="community_section_description">Lihat orang-orang yang membangun dan mendukung Nuvio di Mobile, TV, dan Web.</string>
     <string name="community_supporters_not_configured">API Donatur tidak dikonfigurasi. Tambahkan DONATIONS_BASE_URL ke local.properties.</string>
@@ -827,11 +815,6 @@
     <string name="settings_playback_regex_preset_quality_720p_smaller">720p / Lebih Kecil</string>
     <string name="settings_playback_regex_preset_web_sources">Sumber WEB</string>
     <string name="settings_playback_render_type">Mode Render Libass</string>
-    <string name="settings_playback_render_type_cues">Cues Standar</string>
-    <string name="settings_playback_render_type_effects_canvas">Effects Canvas</string>
-    <string name="settings_playback_render_type_effects_opengl">Effects OpenGL</string>
-    <string name="settings_playback_render_type_overlay_canvas">Overlay Canvas</string>
-    <string name="settings_playback_render_type_overlay_opengl">Overlay OpenGL (Direkomendasikan)</string>
     <string name="settings_playback_reuse_last_link">Gunakan Ulang Tautan Terakhir</string>
     <string name="settings_playback_reuse_last_link_description">Putar otomatis stream terakhir yang berfungsi untuk film/episode yang sama ketika cache masih valid</string>
     <string name="settings_playback_secondary_audio_language">Bahasa Audio Sekunder</string>
@@ -985,6 +968,14 @@
     <string name="player_skip_intro">Lewati Intro</string>
     <string name="player_skip_outro">Lewati Outro</string>
     <string name="player_skip_recap">Lewati Rekap</string>
+    <string name="player_ios_preset_native_edr_label">EDR Asli</string>
+    <string name="player_ios_preset_native_edr_desc">Terbaik untuk iPhone dan iPad yang mendukung HDR.</string>
+    <string name="player_ios_preset_sdr_tone_mapped_label">Pemetaan nada SDR</string>
+    <string name="player_ios_preset_sdr_tone_mapped_desc">Putih dan hitam lebih konsisten pada output bergaya SDR.</string>
+    <string name="player_ios_preset_compatibility_label">Kompatibilitas</string>
+    <string name="player_ios_preset_compatibility_desc">Paling dekat dengan perilaku MPV iOS versi lama.</string>
+    <string name="player_ios_preset_custom_label">Kustom</string>
+    <string name="player_ios_preset_custom_desc">Gunakan nilai lanjutan di bawah.</string>
     <string name="compose_player_no_subtitles_found">Tidak ada subtitle ditemukan</string>
     <string name="lang_afrikaans">Afrikaans</string>
     <string name="lang_albanian">Albania</string>
@@ -1270,10 +1261,14 @@
     <string name="library_remove_title">Hapus dari Pustaka?</string>
     <string name="media_movie">Film</string>
     <string name="notifications_channel_episode_releases_description">Peringatan saat episode baru dari serial yang disimpan dirilis.</string>
-    <string name="notifications_test_preview_body">Pratinjau peringatan rilis episode.</string>
-    <string name="notifications_test_send_failed">Gagal mengirim notifikasi uji coba.</string>
-    <string name="notifications_test_sent_for">Notifikasi uji coba terkirim untuk %1$s.</string>
     <string name="player_unable_to_play_stream">Tidak dapat memutar stream ini.</string>
+    <string name="player_error_stream_expired">Tautan stream telah kedaluwarsa. Coba sumber lain.</string>
+    <string name="player_error_stream_removed">Tautan stream telah kedaluwarsa atau dihapus. Coba sumber lain.</string>
+    <string name="player_error_stream_rate_limited">Terlalu banyak permintaan ke sumber stream. Tunggu sebentar dan coba lagi.</string>
+    <string name="player_error_stream_unavailable">Server stream saat ini tidak tersedia. Coba sumber lain.</string>
+    <string name="player_error_stream_blocked">Sumber stream diblokir atau dibatasi. Coba sumber lain.</string>
+    <string name="player_error_source_invalid_content">Error sumber: Sumber stream menghasilkan konten tidak valid atau tidak dapat diputar. Tautan mungkin telah kedaluwarsa atau server menghasilkan halaman error, bukan video.\n\nCoba sumber lain. [%1$s]</string>
+    <string name="player_error_unsupported_format">Stream ini menggunakan format yang mungkin tidak didukung perangkat Anda. Coba sumber lain. [%1$s]</string>
     <string name="profile_pin_changed_requires_refresh">PIN profil ini berubah. Hubungkan sekali untuk menyegarkan kunci di perangkat ini.</string>
     <string name="profile_pin_clear_failed">Tidak dapat menghapus kunci PIN. Coba lagi.</string>
     <string name="profile_pin_clear_requires_internet">Hubungkan ke internet untuk menghapus kunci PIN.</string>
@@ -1371,6 +1366,11 @@
     <string name="library_source_cloud">Cloud</string>
     <string name="library_source_saved">Tersimpan</string>
     <string name="library_title">Pustaka</string>
+    <string name="library_status_watching">Sedang ditonton</string>
+    <string name="library_status_plan_to_watch">Rencana ditonton</string>
+    <string name="library_status_on_hold">Ditunda</string>
+    <string name="library_status_completed">Selesai</string>
+    <string name="library_status_dropped">Dibatalkan</string>
     <string name="library_trakt_empty_message">Hubungkan Trakt dan simpan judul ke daftar tonton atau daftar pribadi Anda.</string>
     <string name="library_trakt_empty_title">Pustaka Trakt Anda kosong</string>
     <string name="library_trakt_load_failed">Tidak dapat memuat pustaka Trakt</string>
@@ -1485,4 +1485,6 @@
     <string name="stream_info_subtitle_source_addon">Addon</string>
     <string name="stream_info_subtitle_source_embedded">Tertanam</string>
     <string name="stream_info_player_engine">Mesin Pemutar</string>
+    <string name="player_android_libmpv_output_gpu_next_desc">Renderer libmpv modern dengan pemrosesan berkualitas lebih tinggi.</string>
+    <string name="player_android_libmpv_output_gpu_desc">Renderer kompatibilitas untuk perangkat yang bermasalah dengan GPU next.</string>
 </resources>

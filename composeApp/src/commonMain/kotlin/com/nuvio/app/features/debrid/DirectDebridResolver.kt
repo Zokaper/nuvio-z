@@ -30,6 +30,7 @@ object DirectDebridPlaybackResolver {
     private val resolvedCache = mutableMapOf<String, CachedDirectDebridResolve>()
     private val inFlightResolves = mutableMapOf<String, Deferred<DirectDebridResolveResult>>()
 
+    /** [forceRefresh] drops the in-memory resolved link first, so a new one is requested from the provider. */
     suspend fun resolve(
         stream: StreamItem,
         season: Int?,
@@ -43,10 +44,11 @@ object DirectDebridPlaybackResolver {
         if (cacheKey == null) {
             return resolveUncached(stream, season, episode)
         }
-        if (!forceRefresh) {
-            getCachedResult(cacheKey)?.let {
-                return it
-            }
+        if (forceRefresh) {
+            mutex.withLock { resolvedCache.remove(cacheKey) }
+        }
+        getCachedResult(cacheKey)?.let {
+            return it
         }
 
         var ownsResolve = false
@@ -382,6 +384,7 @@ private fun StreamItem.withResolvedDebridUrl(result: DirectDebridResolveResult.S
         url = result.url,
         externalUrl = null,
         behaviorHints = behaviorHints.mergeResolvedDebridHints(result),
+        debridResolved = true,
     )
 
 private fun StreamBehaviorHints.mergeResolvedDebridHints(result: DirectDebridResolveResult.Success): StreamBehaviorHints =

@@ -69,7 +69,7 @@ class LocalStoreRegistryCoverageTest {
     private companion object {
         // `preferencesName = "..."`, `PREFS_NAME = "..."`, `getSharedPreferences("...")` and friends.
         val preferenceNamePattern = Regex(
-            """(?:(?:preferencesName|prefsName|PREFS_NAME|PREFERENCES_NAME|legacyPrefName|platformPreferencesName|legacyDebridPreferencesName)\s*=\s*|getSharedPreferences\(\s*)"([a-z_0-9]+)"""",
+            """(?:(?:preferencesName|prefsName|PREFS_NAME|PREFERENCES_NAME|legacyPrefName|platformPreferencesName|legacyDebridPreferencesName|PREFERENCES)\s*=\s*|getSharedPreferences\(\s*)"([a-z_0-9]+)"""",
         )
     }
 }

@@ -65,6 +65,7 @@ internal object LocalStoreRegistry {
         account("nuvio_addons"),
         account("nuvio_library"),
         account("nuvio_library_display_settings"),
+        account("nuvio_calendar"),
         account("nuvio_home_catalog_settings"),
         account("nuvio_player_settings"),
         account("nuvio_player_track_preferences"),
@@ -119,6 +120,8 @@ internal object LocalStoreRegistry {
         credential("nuvio_profile_pin_cache"),
         credential("nuvio_aiostreams_credentials"),
         credential("nuvio_official_session"),
+        // Usenet is off in Nuvio Z, but upstream's storage is compiled in. The rest of it is caches below.
+        credential("usenet_sources"),
 
         // Caches
         cache("nuvio_avatar_cache"),
@@ -126,6 +129,14 @@ internal object LocalStoreRegistry {
         cache("nuvio_mdblist_sync"),
         cache("nuvio_simkl_sync"),
         cache("nuvio_trakt_library"),
+        cache("nuvio_trakt_sync"),
+        cache("nuvio_trakt_episode_mappings"),
+        // Speech timings already worked out for a file.
+        cache("nuvio_audio_sync"),
+        cache("usenet_performance"),
+        cache("usenet_indexer_state"),
+        cache("usenet_source_stats"),
+        cache("usenet_unplayable_releases"),
         cache("nuvio_stream_link_cache"),
         cache("nuvio_cw_enrichment"),
         cache("nuvio_continue_watching_enrichment"),
@@ -140,6 +151,8 @@ internal object LocalStoreRegistry {
         device("nuvio_sync_client_identity"),
         device("nuvio_sentry_settings"),
         device("nuvio_network_quality"),
+        // How much this device may read ahead to sync subtitles by listening. Not per profile.
+        device("nuvio_audio_sync_settings"),
         // The download queue and its files are this device's; wiping the records would orphan them.
         device("nuvio_downloads"),
         device("nuvio_downloads_android"),

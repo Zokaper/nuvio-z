@@ -9,6 +9,7 @@ import com.nuvio.app.features.cloud.playbackVideoId
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.watchprogress.CachedInProgressItem
 import com.nuvio.app.features.watchprogress.CachedNextUpItem
+import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -239,6 +240,39 @@ class HomeScreenTest {
         assertEquals(
             listOf("sooner:1:2", "later:1:2"),
             upcoming.map(ContinueWatchingItem::videoId),
+        )
+    }
+
+    @Test
+    fun `continue watching click action opens details as chosen`() {
+        val nowEpochMs = requireNotNull(parseReleaseDateToEpochMs("2026-07-19T12:00:00Z"))
+        val inProgress = progressEntry(
+            videoId = "movie-1",
+            title = "Movie",
+            lastUpdatedEpochMs = 500L,
+            seasonNumber = null,
+            episodeNumber = null,
+            episodeTitle = null,
+        ).toContinueWatchingItem()
+        val aired = continueWatchingItem(
+            videoId = "aired:1:2",
+            subtitle = "S1E2 • Aired",
+        ).copy(released = "2026-07-19T11:59:59Z")
+        val unknownRelease = continueWatchingItem(
+            videoId = "unknown:1:2",
+            subtitle = "S1E2 • Unknown",
+        )
+        val upcoming = continueWatchingItem(
+            videoId = "later:1:2",
+            subtitle = "S1E2 • Later",
+        ).copy(released = "2026-07-21T00:00:00Z")
+        val items = listOf(inProgress, aired, unknownRelease, upcoming)
+
+        assertTrue(items.none { ContinueWatchingClickAction.STREAM.opensDetails(it, nowEpochMs) })
+        assertTrue(items.all { ContinueWatchingClickAction.DETAILS.opensDetails(it, nowEpochMs) })
+        assertEquals(
+            listOf(upcoming),
+            items.filter { ContinueWatchingClickAction.DETAILS_FOR_UPCOMING.opensDetails(it, nowEpochMs) },
         )
     }
 
@@ -926,6 +960,70 @@ class HomeScreenTest {
 
         assertFalse(hasUsableHomeNextUpMetadata(decision.item))
         assertEquals(HomeNextUpCandidateMetadataOutcome.Dismissed, decision.outcome)
+    }
+
+    @Test
+    fun `dismissed next up stays hidden after its seed episode changes`() {
+        val laterEpisode = continueWatchingItem(
+            videoId = "show:1:4",
+            subtitle = "S1E4 • Later",
+            seasonNumber = 1,
+            episodeNumber = 4,
+            seedSeasonNumber = 1,
+            seedEpisodeNumber = 3,
+        )
+
+        val decision = classifyHomeNextUpCandidateMetadata(
+            freshItem = laterEpisode,
+            cachedFallbackItem = null,
+            dismissedNextUpKeys = setOf(nextUpDismissKey("show", 1, 1)),
+        )
+
+        assertEquals(HomeNextUpCandidateMetadataOutcome.Dismissed, decision.outcome)
+    }
+
+    @Test
+    fun aShownCardWaitsForTheNextUpOfItsNewSeed() {
+        val shown = listOf(
+            continueWatchingItem(videoId = "show:1:4", subtitle = "S1E4"),
+            continueWatchingItem(videoId = "other:1:2", subtitle = "S1E2"),
+        )
+
+        val awaiting = continueWatchingCardsAwaitingNextUp(
+            shownItems = shown,
+            placedContentIds = setOf("other"),
+            pendingSeeds = mapOf("show" to (1 to 4)),
+            dismissedNextUpKeys = emptySet(),
+            hiddenContentIds = emptySet(),
+        )
+
+        assertEquals(listOf("show:1:4"), awaiting.map { it.videoId })
+    }
+
+    @Test
+    fun aCardLeavesOnceItsSeedIsSettledDismissedOrHidden() {
+        val shown = listOf(continueWatchingItem(videoId = "show:1:4", subtitle = "S1E4"))
+        fun awaiting(
+            pendingSeeds: Map<String, Pair<Int, Int>> = mapOf("show" to (1 to 4)),
+            dismissed: Set<String> = emptySet(),
+            hidden: Set<String> = emptySet(),
+        ) = continueWatchingCardsAwaitingNextUp(shown, emptySet(), pendingSeeds, dismissed, hidden)
+
+        assertTrue(awaiting(pendingSeeds = emptyMap()).isEmpty())
+        assertTrue(awaiting(dismissed = setOf(nextUpDismissKey("show", 1, 3))).isEmpty())
+        assertTrue(awaiting(hidden = setOf("show")).isEmpty())
+    }
+
+    @Test
+    fun nextUpSeedsKeepTheLatestSeedOfEachSeries() {
+        val candidates = listOf(
+            completedSeriesCandidate(1),
+            completedSeriesCandidate(2),
+            completedSeriesCandidate(1).copy(episodeNumber = 0),
+        )
+
+        assertEquals(mapOf("show-1" to (1 to 1), "show-2" to (1 to 2)), candidates.nextUpSeeds())
+        assertEquals(mapOf("show-2" to (1 to 2)), candidates.nextUpSeeds(setOf("show-2")))
     }
 
     private fun progressEntry(

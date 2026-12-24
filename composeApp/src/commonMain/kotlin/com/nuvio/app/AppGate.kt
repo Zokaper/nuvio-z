@@ -70,6 +70,8 @@ import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
+import com.nuvio.app.features.profiles.RememberedStartup
+import com.nuvio.app.features.profiles.rememberedStartup
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.setup.AdvancedSetupLauncher
 import com.nuvio.app.features.setup.advancedSetupAreasChangedSince
@@ -291,6 +293,7 @@ internal fun AppGate(
     }
     var pendingProfileSwitch by remember { mutableStateOf<PendingProfileSwitch?>(null) }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
+    var startupUnlockProfileIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
     // The global changelog (release events, see `WhatsNewSelection.kt`): after an update, a screen of
     // the events this device has not acknowledged; in Settings, a "New" badge while any is unviewed.
@@ -574,20 +577,6 @@ internal fun AppGate(
         }
     }
 
-    fun rememberedStartupProfile(profiles: List<NuvioProfile>): NuvioProfile? {
-        val currentProfileState = ProfileRepository.state.value
-        if (
-            !currentProfileState.rememberLastProfileEnabled ||
-            !currentProfileState.hasEverSelectedProfile
-        ) {
-            return null
-        }
-
-        return profiles
-            .find { it.profileIndex == ProfileRepository.activeProfileId }
-            ?.takeUnless { it.pinEnabled }
-    }
-
     fun requestProfileSwitch(profile: NuvioProfile, sync: Boolean) {
         if (!renderMainContent) {
             appGateController?.beginContentReload()
@@ -628,6 +617,34 @@ internal fun AppGate(
         }
     }
 
+    /** Upstream 1749b49d5: a remembered profile with a PIN goes straight to its PIN, not to the full list. */
+    fun handleRememberedStartup(profiles: List<NuvioProfile>, sync: Boolean): Boolean {
+        val state = ProfileRepository.state.value
+        when (
+            val startup = rememberedStartup(
+                profiles,
+                state.rememberLastProfileEnabled,
+                state.hasEverSelectedProfile,
+                ProfileRepository.activeProfileId,
+            )
+        ) {
+            RememberedStartup.None -> {
+                startupUnlockProfileIndex = null
+                return false
+            }
+            is RememberedStartup.Enter -> {
+                startupUnlockProfileIndex = null
+                requestProfileSwitch(startup.profile, sync)
+            }
+            is RememberedStartup.Unlock -> {
+                startupUnlockProfileIndex = startup.profile.profileIndex
+                autoSkipProfileSelection = true
+                gateScreen = AppGateScreen.ProfileSelection.name
+            }
+        }
+        return true
+    }
+
     fun enterProfileGate(profiles: List<NuvioProfile>, syncOnEnter: Boolean) {
         profileSelectionLoading = false
         profileSelectionTransitionActive = false
@@ -637,10 +654,7 @@ internal fun AppGate(
             return
         }
 
-        rememberedStartupProfile(profiles)?.let { profile ->
-            requestProfileSwitch(profile, sync = syncOnEnter)
-            return
-        }
+        if (handleRememberedStartup(profiles, syncOnEnter)) return
 
         autoSkipProfileSelection = true
         if (profiles.size == 1) {
@@ -750,10 +764,7 @@ internal fun AppGate(
             autoSkipProfileSelection &&
             gateScreen == AppGateScreen.ProfileSelection.name
         ) {
-            rememberedStartupProfile(profileState.profiles)?.let { profile ->
-                requestProfileSwitch(profile, sync = true)
-                return@LaunchedEffect
-            }
+            if (handleRememberedStartup(profileState.profiles, sync = true)) return@LaunchedEffect
 
             if (profileState.profiles.size != 1) return@LaunchedEffect
 
@@ -988,6 +999,7 @@ internal fun AppGate(
                             profileSelectionLoading = true
                             profileSelectionTransitionActive = true
                             skipProfileSelectionEnterAnimation = false
+                            startupUnlockProfileIndex = null
                             requestProfileSwitch(
                                 profile = profile,
                                 sync = authState is AuthState.Authenticated,
@@ -1011,6 +1023,7 @@ internal fun AppGate(
                     onBack = onBack,
                     activeProfileIndex = if (autoSkipProfileSelection) null else profileState.activeProfile?.profileIndex,
                     contentVisible = !profileSelectionTransitionActive,
+                    startupUnlockProfileIndex = startupUnlockProfileIndex,
                     modifier = Modifier.fillMaxSize(),
                 )
                 androidx.compose.animation.AnimatedVisibility(

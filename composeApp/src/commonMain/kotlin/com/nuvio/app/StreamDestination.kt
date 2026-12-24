@@ -101,6 +101,7 @@ import com.nuvio.app.features.player.resolvePreferredAudioLanguageTargets
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.PartyPlayerLaunchKey
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.forTitle
 import com.nuvio.app.features.player.sanitizePlaybackHeaders
 import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
@@ -219,6 +220,7 @@ internal fun buildP2pPlayerLaunch(
     initialProgressFraction = resolvedResumeProgressFraction,
     contentLanguage = contentLanguage,
     sourceFilename = stream.behaviorHints.filename,
+    subtitleExtras = SubtitleRequestExtras.from(stream.behaviorHints),
     stream = stream,
     autoPickedWithFailureChain = autoPickedWithFailureChain,
     sourceFacts = SourceFactsExtractor.extract(stream),
@@ -1437,6 +1439,7 @@ internal fun StreamDestination(
             },
             contentLanguage = requestedContentLanguage,
             sourceFilename = stream.behaviorHints.filename,
+            subtitleExtras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
             stream = stream,
             autoPickedWithFailureChain = hasFailureChain,
             // The band the player draws is the band the route was drawing a frame ago.
@@ -1476,7 +1479,7 @@ internal fun StreamDestination(
         // that is now working.
         autoPickFailure = null
 
-        if (playerSettings.externalPlayerEnabled && stream.serverTarget == null) {
+        if (playerSettings.externalPlayerEnabled && stream.serverTarget == null && stream.behaviorHints.clearKeys == null) {
             lastHandedOffFacts = playerLaunch.sourceFacts
             playbackHandedOff = true
             val outcome = openExternalPlayback(playerLaunch)
@@ -1719,10 +1722,12 @@ internal fun StreamDestination(
             expectedRuntimeMinutes = launch.runtimeMinutes,
             partySourceDescriptor = retainedPartySource,
             sourceFilename = stream.behaviorHints.filename,
+            subtitleExtras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
             stream = stream,
         )
 
-        if (!forceInternal && (forceExternal || playerSettings.externalPlayerEnabled)) {
+        // External players cannot be handed ClearKey keys.
+        if (!forceInternal && stream.behaviorHints.clearKeys == null && (forceExternal || playerSettings.externalPlayerEnabled)) {
             manualPlaybackStarting = false
             manualCandidateFacts = null
             loadingToken?.let { PlaybackLoadingController.close(it, reason = "manual_pick_external_player") }

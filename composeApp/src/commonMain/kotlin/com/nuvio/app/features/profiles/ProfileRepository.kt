@@ -34,6 +34,7 @@ import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -44,6 +45,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -135,7 +137,7 @@ object ProfileRepository {
             if (!_state.value.isLoaded) {
                 _state.value = _state.value.copy(isLoaded = true)
             }
-            return null
+            return _state.value.profiles
         }
         val requestAuth = AuthRepository.state.value
         val requestCacheUser = loadedCacheForUserId
@@ -161,6 +163,7 @@ object ProfileRepository {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            if (AuthRepository.state.value != requestAuth) return null
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile pull")) return null
             log.e { "Failed to pull profiles" }
             if (!_state.value.isLoaded) {
@@ -174,6 +177,16 @@ object ProfileRepository {
         profileSwitchMutex.withLock {
             withContext(Dispatchers.Default) {
                 selectProfile(profileIndex)
+            }
+        }
+    }
+
+    suspend fun preload(profileIndex: Int) {
+        coroutineScope {
+            launch { runCatching { WatchedRepository.preload(profileIndex) } }
+            launch { runCatching { WatchProgressRepository.preload(profileIndex) } }
+            if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {
+                launch { runCatching { PluginRepository.preload(profileIndex) } }
             }
         }
     }
@@ -205,6 +218,7 @@ object ProfileRepository {
         PlayerSettingsRepository.onProfileChanged()
         StreamBadgeSettingsRepository.onProfileChanged()
         P2pSettingsRepository.onProfileChanged()
+        UsenetRepository.onProfileChanged()
         HomeCatalogSettingsRepository.onProfileChanged()
         HomeRepository.clear()
         MetaScreenSettingsRepository.onProfileChanged()
@@ -261,18 +275,19 @@ object ProfileRepository {
         avatarId: String? = null,
         avatarUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
-    ): Boolean = profileCreationMutex.withLock {
-        val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return@withLock false
-        // The free slot is chosen from what the server holds now, never from memory: after a failed
-        // read the list in memory is empty, slot 1 looks free, and the push replaces the primary profile.
+    ): ProfileCreationResult = profileCreationMutex.withLock {
+        val authState = AuthRepository.state.value as? AuthState.Authenticated
+            ?: return@withLock ProfileCreationResult.SignInRequired
         val existing = if (authState.isAnonymous) {
             _state.value.profiles
         } else {
-            pullProfiles() ?: return@withLock false
+            pullProfiles()
         }
-        if (AuthRepository.state.value != authState) return@withLock false
+        if (AuthRepository.state.value != authState) return@withLock ProfileCreationResult.SignInRequired
+        if (existing == null) return@withLock ProfileCreationResult.Failed
         val occupiedIndexes = existing.map { it.profileIndex }.toSet()
-        val nextIndex = (1..MAX_PROFILES).firstOrNull { it !in occupiedIndexes } ?: return@withLock false
+        val nextIndex = (1..MAX_PROFILES).firstOrNull { it !in occupiedIndexes }
+            ?: return@withLock ProfileCreationResult.LimitReached
 
         val allPayloads = existing.map { profile ->
             ProfilePushPayload(
@@ -295,7 +310,11 @@ object ProfileRepository {
             avatarUrl = avatarUrl,
         )
 
-        pushProfiles(allPayloads)
+        when {
+            pushProfiles(allPayloads) -> ProfileCreationResult.Created
+            AuthRepository.state.value != authState -> ProfileCreationResult.SignInRequired
+            else -> ProfileCreationResult.Failed
+        }
     }
 
     suspend fun updateProfile(
@@ -343,6 +362,7 @@ object ProfileRepository {
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             ProfilePinCacheStorage.removePayload(profileIndex)
             ServerRepository.removeProfile(profileIndex)
+            UsenetRepository.removeProfile(profileIndex)
             _state.value = _state.value.copy(
                 profiles = remaining,
                 activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
@@ -360,6 +380,7 @@ object ProfileRepository {
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
             ServerRepository.removeProfile(profileIndex)
+            UsenetRepository.removeProfile(profileIndex)
             pullProfiles()
         } catch (e: Throwable) {
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile delete")) return

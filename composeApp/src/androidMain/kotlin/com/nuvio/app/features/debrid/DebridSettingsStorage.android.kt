@@ -32,6 +32,7 @@ actual object DebridSettingsStorage {
     private const val streamNameTemplateKey = "debrid_stream_name_template"
     private const val streamDescriptionTemplateKey = "debrid_stream_description_template"
     private const val streamPreferenceScopeKey = "debrid_stream_preference_scope"
+    private const val formatServerResultsKey = "debrid_format_server_results"
     private const val pendingDeviceAuthorizationPrefix = "debrid_pending_device_authorization_"
     private fun syncKeys(): List<String> =
         listOf(
@@ -49,6 +50,7 @@ actual object DebridSettingsStorage {
             streamNameTemplateKey,
             streamDescriptionTemplateKey,
             streamPreferenceScopeKey,
+            formatServerResultsKey,
         ) + DebridProviders.all().map { providerApiKeyKey(it.id) }
 
     private var preferences: SharedPreferences? = null
@@ -160,6 +162,12 @@ actual object DebridSettingsStorage {
         saveString(streamPreferenceScopeKey, scope)
     }
 
+    actual fun loadFormatServerResults(): Boolean? = loadBoolean(formatServerResultsKey)
+
+    actual fun saveFormatServerResults(enabled: Boolean) {
+        saveBoolean(formatServerResultsKey, enabled)
+    }
+
     actual fun loadPendingDeviceAuthorization(providerId: String): String? =
         loadString(pendingDeviceAuthorizationKey(providerId))
 
@@ -238,6 +246,7 @@ actual object DebridSettingsStorage {
         loadStreamNameTemplate()?.let { put(streamNameTemplateKey, encodeSyncString(it)) }
         loadStreamDescriptionTemplate()?.let { put(streamDescriptionTemplateKey, encodeSyncString(it)) }
         loadStreamPreferenceScope()?.let { put(streamPreferenceScopeKey, encodeSyncString(it)) }
+        loadFormatServerResults()?.let { put(formatServerResultsKey, encodeSyncBoolean(it)) }
     }
 
     actual fun replaceFromSyncPayload(payload: JsonObject) {
@@ -265,6 +274,7 @@ actual object DebridSettingsStorage {
         payload.decodeSyncString(streamNameTemplateKey)?.let(::saveStreamNameTemplate)
         payload.decodeSyncString(streamDescriptionTemplateKey)?.let(::saveStreamDescriptionTemplate)
         payload.decodeSyncString(streamPreferenceScopeKey)?.let(::saveStreamPreferenceScope)
+        payload.decodeSyncBoolean(formatServerResultsKey)?.let(::saveFormatServerResults)
     }
 
     private fun providerApiKeyKey(providerId: String): String {

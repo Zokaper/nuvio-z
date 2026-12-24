@@ -50,8 +50,6 @@
     <string name="addons_modal_failure_title">Instalarea a eșuat</string>
     <string name="addons_modal_success_message">%1$s a fost validat și adăugat cu succes.</string>
     <string name="addons_modal_success_title">Extensie instalată</string>
-    <string name="addons_move_down">Mută extensia mai jos</string>
-    <string name="addons_move_up">Mută extensia mai sus</string>
     <string name="addons_overview_active">Active</string>
     <string name="addons_overview_addons">Extensii</string>
     <string name="addons_overview_catalogs">Cataloage</string>
@@ -367,7 +365,6 @@
     <string name="compose_player_panel_streams">Fluxuri</string>
     <string name="compose_player_playback_error">Eroare de redare</string>
     <string name="compose_player_playing">Redare</string>
-    <string name="compose_player_fetch_subtitles">Apasă pentru a prelua subtitrările</string>
     <string name="compose_player_go_back">Înapoi</string>
     <string name="compose_player_reload">Reîncarcă</string>
     <string name="compose_player_reset">Resetează</string>
@@ -529,7 +526,6 @@
     <string name="detail_trailers_title">Trailere</string>
     <string name="downloads_empty_episodes">Niciun episod finalizat</string>
     <string name="downloads_empty_title">Nicio descărcare încă</string>
-    <string name="downloads_episode_count">%1$d episod(e) descărcat(e)</string>
     <string name="downloads_open_directory">Deschide dosarul de descărcări</string>
     <string name="downloads_open_directory_failed">Nu s-a putut deschide dosarul de descărcări</string>
     <string name="downloads_section_active">Active</string>
@@ -802,18 +798,10 @@
     <string name="settings_meta_tab_layout_description">Grupează secțiunile în file ca în aplicația TV. Alocă până la 3 secțiuni per grup de file.</string>
     <string name="settings_meta_trailers">Trailere</string>
     <string name="settings_meta_trailers_description">Rând cu trailere și scurtături de redare.</string>
-    <string name="settings_notifications_disabled_in_app">Notificările sunt în prezent dezactivate în Nuvio.</string>
     <string name="settings_notifications_episode_release_alerts">Alerte de lansare episoade</string>
     <string name="settings_notifications_episode_release_alerts_description">Programează notificări locale atunci când un nou episod dintr-un serial salvat devine disponibil.</string>
     <string name="settings_notifications_permission_disabled">Notificările de sistem sunt dezactivate pentru Nuvio. Activează-le pentru a primi alerte și notificări de test.</string>
-    <string name="settings_notifications_scheduled_count">%1$d alerte de lansare sunt programate în prezent pe acest dispozitiv.</string>
     <string name="settings_notifications_section_alerts">ALERTE</string>
-    <string name="settings_notifications_section_test">TEST</string>
-    <string name="settings_notifications_send_test">Trimite notificare de test</string>
-    <string name="settings_notifications_sending_test">Se trimite notificarea de test...</string>
-    <string name="settings_notifications_test_for_title">Trimite o notificare locală de test pentru %1$s.</string>
-    <string name="settings_notifications_test_requires_saved_show">Salvează mai întâi un serial în bibliotecă pentru a testa notificările.</string>
-    <string name="settings_notifications_test_title">Notificare de test</string>
     <string name="community_section_title">Comunitate</string>
     <string name="community_section_description">Vezi persoanele care construiesc și susțin Nuvio pe Mobile, TV și Web.</string>
     <string name="community_donation_progress_title">Serverul și întreținerea din această lună</string>
@@ -940,18 +928,13 @@
     <string name="settings_playback_regex_preset_quality_720p_smaller">720p / Mai mic</string>
     <string name="settings_playback_regex_preset_web_sources">Surse WEB</string>
     <string name="settings_playback_render_type">Mod randare Libass</string>
-    <string name="settings_playback_render_type_cues">Standard Cues</string>
-    <string name="settings_playback_render_type_effects_canvas">Effects Canvas</string>
-    <string name="settings_playback_render_type_effects_opengl">Effects OpenGL</string>
-    <string name="settings_playback_render_type_overlay_canvas">Overlay Canvas</string>
-    <string name="settings_playback_render_type_overlay_opengl">Overlay OpenGL (Recomandat)</string>
     <string name="settings_playback_reuse_last_link">Reutilizează ultimul link</string>
     <string name="settings_playback_reuse_last_link_description">Redă automat ultimul flux funcțional pentru același film/episod atunci când memoria cache este încă valabilă</string>
     <string name="settings_playback_secondary_audio_language">Limba audio secundară</string>
     <string name="settings_playback_secondary_subtitle_language">Limba secundară preferată</string>
     <string name="settings_playback_section_decoder">DECODOR</string>
     <string name="settings_playback_engine">Motor de redare</string>
-    <string name="settings_playback_engine_auto_description">Folosește ExoPlayer mai întâi și revine la libmpv dacă redarea eșuează.</string>
+    <string name="settings_playback_engine_auto_description">ExoPlayer pentru Filme și Seriale · MPV pentru Anime</string>
     <string name="settings_playback_engine_exoplayer_description">Folosește ExoPlayer și decodoarele Android Media3.</string>
     <string name="settings_playback_engine_libmpv_description">Folosește libmpv pentru redarea pe Android.</string>
     <string name="settings_playback_libmpv_video_output">Randator libmpv</string>
@@ -1410,9 +1393,6 @@
     <string name="library_remove_title">Elimini din bibliotecă?</string>
     <string name="media_movie">Film</string>
     <string name="notifications_channel_episode_releases_description">Alerte când apare un nou episod dintr-un serial salvat.</string>
-    <string name="notifications_test_preview_body">Previzualizare alertă lansare episod.</string>
-    <string name="notifications_test_send_failed">Nu s-a putut trimite notificarea de test.</string>
-    <string name="notifications_test_sent_for">Notificarea de test a fost trimisă pentru %1$s.</string>
     <string name="player_unable_to_play_stream">Acest flux nu poate fi redat.</string>
     <string name="player_engine_unavailable_rebuild">Motorul de redare MPV nu este disponibil. Te rugăm să reconstruiești aplicația.</string>
     <string name="profile_pin_changed_requires_refresh">Codul PIN al acestui profil s-a schimbat. Conectează-te o dată pentru a actualiza blocarea pe acest dispozitiv.</string>
@@ -1560,6 +1540,11 @@
     <string name="library_source_cloud">Cloud</string>
     <string name="library_source_saved">Salvate</string>
     <string name="library_title">Bibliotecă</string>
+    <string name="library_status_watching">Se uită</string>
+    <string name="library_status_plan_to_watch">De vizionat</string>
+    <string name="library_status_on_hold">În așteptare</string>
+    <string name="library_status_completed">Finalizat</string>
+    <string name="library_status_dropped">Abandonat</string>
     <string name="library_trakt_empty_message">Conectează Trakt și salvează titluri în lista de urmărire sau în listele personale.</string>
     <string name="library_trakt_empty_title">Biblioteca ta Trakt este goală</string>
     <string name="library_trakt_load_failed">Nu s-a putut încărca biblioteca Trakt</string>
@@ -1945,4 +1930,6 @@
     <string name="movie_status_rumored">Zvon</string>
     <string name="movie_status_in_production">În producție</string>
     <string name="movie_status_post_production">În postproducție</string>
+    <string name="player_android_libmpv_output_gpu_next_desc">Renderer libmpv modern cu procesare de calitate superioară.</string>
+    <string name="player_android_libmpv_output_gpu_desc">Renderer de compatibilitate pentru dispozitivele cu probleme la GPU next.</string>
 </resources>

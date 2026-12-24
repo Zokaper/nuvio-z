@@ -34,6 +34,7 @@ private data class StoredPosterCardStylePreferences(
     val hoverPreviewTrailerSoundEnabled: Boolean = false,
     val hoverPreviewTrailerStartSeconds: Int = DefaultHoverPreviewTrailerStartSeconds,
     val alwaysShowLandscapeClearlogo: Boolean = false,
+    val showLibraryBadge: Boolean = true,
 )
 
 data class PosterCardStyleUiState(
@@ -48,6 +49,7 @@ data class PosterCardStyleUiState(
     val hoverPreviewTrailerSoundEnabled: Boolean = false,
     val hoverPreviewTrailerStartSeconds: Int = DefaultHoverPreviewTrailerStartSeconds,
     val alwaysShowLandscapeClearlogo: Boolean = false,
+    val showLibraryBadge: Boolean = true,
 )
 
 object PosterCardStyleRepository {
@@ -154,6 +156,13 @@ object PosterCardStyleRepository {
         persist()
     }
 
+    fun setShowLibraryBadge(enabled: Boolean) {
+        ensureLoaded()
+        if (_uiState.value.showLibraryBadge == enabled) return
+        _uiState.value = _uiState.value.copy(showLibraryBadge = enabled)
+        persist()
+    }
+
     fun resetToDefaults() {
         ensureLoaded()
         val defaults = PosterCardStyleUiState(
@@ -201,6 +210,7 @@ object PosterCardStyleRepository {
                     stored.hoverPreviewTrailerStartSeconds,
                 ),
                 alwaysShowLandscapeClearlogo = stored.alwaysShowLandscapeClearlogo,
+                showLibraryBadge = stored.showLibraryBadge,
             )
         } else {
             PosterCardStyleUiState()
@@ -222,6 +232,7 @@ object PosterCardStyleRepository {
                     hoverPreviewTrailerSoundEnabled = _uiState.value.hoverPreviewTrailerSoundEnabled,
                     hoverPreviewTrailerStartSeconds = _uiState.value.hoverPreviewTrailerStartSeconds,
                     alwaysShowLandscapeClearlogo = _uiState.value.alwaysShowLandscapeClearlogo,
+                    showLibraryBadge = _uiState.value.showLibraryBadge,
                 ),
             ),
         )

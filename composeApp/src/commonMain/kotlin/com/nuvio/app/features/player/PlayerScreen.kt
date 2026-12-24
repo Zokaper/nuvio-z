@@ -55,9 +55,12 @@ internal fun PlayerScreen(
     expectedRuntimeMinutes: Int? = null,
     partySourceDescriptor: PartySourceDescriptorV2? = null,
     automaticSourceSelection: Boolean = false,
+    subtitleExtras: SubtitleRequestExtras? = null,
     launchId: Long? = null,
     sourceFilename: String? = null,
     stream: com.nuvio.app.features.streams.StreamItem? = null,
+    sourceFromLinkCache: Boolean = false,
+    sourceAutoSelected: Boolean = false,
 ) {
     PlayerScreenContent(
         PlayerScreenArgs(
@@ -107,10 +110,13 @@ internal fun PlayerScreen(
             expectedRuntimeMinutes = expectedRuntimeMinutes,
             partySourceDescriptor = partySourceDescriptor,
             automaticSourceSelection = automaticSourceSelection,
+            subtitleExtras = subtitleExtras,
             launchId = launchId,
             sourceFilename = sourceFilename,
             onOpenPartyMedia = onOpenPartyMedia,
             stream = stream,
+            sourceFromLinkCache = sourceFromLinkCache,
+            sourceAutoSelected = sourceAutoSelected,
         )
     )
 }

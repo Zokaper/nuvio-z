@@ -3,6 +3,9 @@ package com.nuvio.app.features.setup
 import com.nuvio.app.features.addons.AddAddonResult
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.setup_sources_tracking_addon
+import org.jetbrains.compose.resources.getString
 
 /** Stable public instance documented by AIOStreams and operated by TorBox's community manager. */
 internal const val AIOSTREAMS_INSTANCE_BASE_URL =
@@ -51,6 +54,8 @@ internal suspend fun installSetupSource(
     if (rawUrl.isBlank()) return SetupSourceInstallResult.Failed(emptyUrlMessage)
     return when (val result = installer(rawUrl)) {
         is AddAddonResult.Success -> SetupSourceInstallResult.Installed(result.manifest.name)
+        // Only an add-on that tracks viewing asks for this, and no source add-on in Setup does.
+        is AddAddonResult.TrackingConsentRequired -> SetupSourceInstallResult.Failed(getString(Res.string.setup_sources_tracking_addon))
         is AddAddonResult.Error -> SetupSourceInstallResult.Failed(result.message)
     }
 }

@@ -57,9 +57,10 @@ internal fun PlayerScreenRuntime.restorePersistedAudioPreference(preference: Per
 
 internal fun PlayerScreenRuntime.refreshAudioTracksIfChanged() {
     val controller = playerController ?: return
-    val currentTracks = controller.getAudioTracks()
-    if (playbackSnapshot.isLoading && currentTracks.isEmpty()) return
-    if (!preferredAudioSelectionApplied || currentTracks != audioTracks) {
+    val tracks = controller.getAudioTracks()
+    if (playbackSnapshot.isLoading && tracks.isEmpty()) return
+    // The engine caches its track list, so the same instance means nothing changed.
+    if (!preferredAudioSelectionApplied || (tracks !== audioTracks && tracks != audioTracks)) {
         refreshTracks()
     }
 }

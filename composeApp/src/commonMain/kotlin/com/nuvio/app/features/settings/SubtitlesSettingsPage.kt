@@ -57,13 +57,13 @@ private fun SubtitlesSettingsSection(
     var showSubtitleTextColorDialog by remember { mutableStateOf(false) }
     var showSubtitleBackgroundColorDialog by remember { mutableStateOf(false) }
     var showSubtitleOutlineColorDialog by remember { mutableStateOf(false) }
-    var showLibassRenderTypeDialog by remember { mutableStateOf(false) }
+    var showLibassRenderModeDialog by remember { mutableStateOf(false) }
     // Read in place rather than threaded down: `SettingsScreen.kt` differs by 602 lines
     // between the repositories, so twenty more value parameters would be twenty more hand-ports.
     // This is the pattern `advancedSettingsContent` and `SettingsRootPage` already follow.
     val autoPlayPlayerSettings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
     val useLibass = autoPlayPlayerSettings.useLibass
-    val libassRenderType = autoPlayPlayerSettings.libassRenderType
+    val libassRenderMode = autoPlayPlayerSettings.libassRenderMode
     val androidPlaybackEngine = autoPlayPlayerSettings.androidPlaybackEngine
     val sectionSpacing = if (isTablet) 18.dp else 12.dp
 
@@ -98,7 +98,6 @@ private fun SubtitlesSettingsSection(
                     AutoSyncPlaybackSettingsRows(
                         isTablet = isTablet,
                         enabled = otherSubtitleOptionsEnabled && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv,
-                        preferredSubtitleLanguage = autoPlayPlayerSettings.preferredSubtitleLanguage,
                     )
                 }
                 // Z: "Use Forced Subtitles" is gone - Forced is one of the subtitle choices in
@@ -236,11 +235,11 @@ private fun SubtitlesSettingsSection(
                     if (useLibass) {
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(
-                            title = stringResource(Res.string.settings_playback_render_type),
-                            description = libassRenderTypeLabel(libassRenderType),
+                            title = stringResource(Res.string.settings_playback_render_mode),
+                            description = libassRenderModeLabel(libassRenderMode, autoPlayPlayerSettings.tunnelingEnabled),
                             enabled = subtitleRenderingEnabled,
                             isTablet = isTablet,
-                            onClick = { showLibassRenderTypeDialog = true },
+                            onClick = { showLibassRenderModeDialog = true },
                         )
                     }
                 }
@@ -298,14 +297,14 @@ private fun SubtitlesSettingsSection(
         )
     }
 
-    if (showLibassRenderTypeDialog) {
-        LibassRenderTypeDialog(
-            selectedRenderType = libassRenderType,
-            onRenderTypeSelected = { renderType ->
-                PlayerSettingsRepository.setLibassRenderType(renderType)
-                showLibassRenderTypeDialog = false
+    if (showLibassRenderModeDialog) {
+        LibassRenderModeDialog(
+            selectedMode = libassRenderMode,
+            onModeSelected = { mode ->
+                PlayerSettingsRepository.setLibassRenderMode(mode)
+                showLibassRenderModeDialog = false
             },
-            onDismiss = { showLibassRenderTypeDialog = false },
+            onDismiss = { showLibassRenderModeDialog = false },
         )
     }
 

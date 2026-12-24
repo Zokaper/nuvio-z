@@ -6,6 +6,8 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
+import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
 
 /** Register before any image or tray cache access, including a windowless desktop launch.
  * Coil permits repeat registration after our loader exists, but rejects it after its default
@@ -20,6 +22,8 @@ internal fun configureAppImageLoader() {
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .components {
                     add(CustomPosterFallbackInterceptor())
+                    add(PlexArtworkInterceptor())
+                    add(SiloArtworkInterceptor())
                     add(SvgDecoder.Factory())
                     add(
                         coil3.network.ktor3.KtorNetworkFetcherFactory(

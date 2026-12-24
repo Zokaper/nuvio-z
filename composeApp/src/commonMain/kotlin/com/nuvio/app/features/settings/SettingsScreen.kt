@@ -58,7 +58,10 @@ import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import com.nuvio.app.core.ui.NuvioReorderableLazyColumn
 import com.nuvio.app.core.ui.NuvioScreen
+import com.nuvio.app.features.addons.AddonListRow
+import com.nuvio.app.features.addons.rememberAddonListRows
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
@@ -237,6 +240,7 @@ fun SettingsScreen(
             HomeCatalogSettingsRepository.uiState
         }.collectAsStateWithLifecycle()
         val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
+        val addonListRows = rememberAddonListRows()
         val metaScreenSettingsUiState by remember {
             MetaScreenSettingsRepository.ensureLoaded()
             MetaScreenSettingsRepository.uiState
@@ -351,7 +355,7 @@ fun SettingsScreen(
                 mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
                 tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
                 useLibass = playerSettingsUiState.useLibass,
-                libassRenderType = playerSettingsUiState.libassRenderType,
+                libassRenderMode = playerSettingsUiState.libassRenderMode,
                 rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
                 selectedTheme = selectedTheme,
                 onThemeSelected = ThemeSettingsRepository::setTheme,
@@ -379,6 +383,8 @@ fun SettingsScreen(
                 homescreenHeroEnabled = homescreenSettingsUiState.heroEnabled,
                 homescreenShowCatalogType = homescreenSettingsUiState.showCatalogType,
                 homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
+                homescreenFollowAddonsOrder = homescreenSettingsUiState.followAddonsOrder,
+                addonListRows = addonListRows,
                 homescreenItems = homescreenSettingsUiState.items,
                 homescreenCatalogLoading = addonManifestsLoading,
                 homescreenCatalogErrorMessage = addonManifestErrorMessage,
@@ -423,7 +429,7 @@ fun SettingsScreen(
                 mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
                 tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
                 useLibass = playerSettingsUiState.useLibass,
-                libassRenderType = playerSettingsUiState.libassRenderType,
+                libassRenderMode = playerSettingsUiState.libassRenderMode,
                 rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
                 selectedTheme = selectedTheme,
                 onThemeSelected = ThemeSettingsRepository::setTheme,
@@ -451,6 +457,8 @@ fun SettingsScreen(
                 homescreenHeroEnabled = homescreenSettingsUiState.heroEnabled,
                 homescreenShowCatalogType = homescreenSettingsUiState.showCatalogType,
                 homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
+                homescreenFollowAddonsOrder = homescreenSettingsUiState.followAddonsOrder,
+                addonListRows = addonListRows,
                 homescreenItems = homescreenSettingsUiState.items,
                 homescreenCatalogLoading = addonManifestsLoading,
                 homescreenCatalogErrorMessage = addonManifestErrorMessage,
@@ -513,7 +521,7 @@ private fun MobileSettingsScreen(
     mapDV7ToHevc: Boolean,
     tunnelingEnabled: Boolean,
     useLibass: Boolean,
-    libassRenderType: String,
+    libassRenderMode: String,
     rememberLastProfileEnabled: Boolean,
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
@@ -541,6 +549,8 @@ private fun MobileSettingsScreen(
     homescreenHeroEnabled: Boolean,
     homescreenShowCatalogType: Boolean,
     homescreenHideUnreleasedContent: Boolean,
+    homescreenFollowAddonsOrder: Boolean,
+    addonListRows: List<AddonListRow>,
     homescreenItems: List<HomeCatalogSettingsItem>,
     homescreenCatalogLoading: Boolean,
     homescreenCatalogErrorMessage: String?,
@@ -664,6 +674,7 @@ private fun MobileSettingsScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
             topPadding = if (topChromePadding != null) 0.dp else null,
             listState = listState,
+            onReorder = ::moveSettingsListRow,
         ) {
             stickyHeader {
                 val previousPage = page.previousPage()
@@ -740,7 +751,7 @@ private fun MobileSettingsScreen(
                     mapDV7ToHevc = mapDV7ToHevc,
                     tunnelingEnabled = tunnelingEnabled,
                     useLibass = useLibass,
-                    libassRenderType = libassRenderType,
+                    libassRenderMode = libassRenderMode,
                 )
                 SettingsPage.Subtitles -> subtitlesSettingsContent(
                     isTablet = false,
@@ -795,9 +806,11 @@ private fun MobileSettingsScreen(
                     upNextFromFurthestEpisode = continueWatchingPreferencesUiState.upNextFromFurthestEpisode,
                     useEpisodeThumbnails = continueWatchingPreferencesUiState.useEpisodeThumbnails,
                     showUnairedNextUp = continueWatchingPreferencesUiState.showUnairedNextUp,
+                            showPremieresInCw = continueWatchingPreferencesUiState.showPremieresInCw,
                     blurNextUp = continueWatchingPreferencesUiState.blurNextUp,
                     showResumePromptOnLaunch = continueWatchingPreferencesUiState.showResumePromptOnLaunch,
                     sortMode = continueWatchingPreferencesUiState.sortMode,
+                            clickAction = continueWatchingPreferencesUiState.clickAction,
                 )
                 SettingsPage.PosterCustomization -> posterCustomizationSettingsContent(
                     isTablet = false,
@@ -810,7 +823,7 @@ private fun MobileSettingsScreen(
                     onPluginsClick = onPluginsClick,
                     onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
                 )
-                SettingsPage.Addons -> addonsSettingsContent()
+                SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
                     isTablet = false,
                     onServerClick = { onPageChange(SettingsPage.MediaServer) },
@@ -819,16 +832,24 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     onBack = { onPageChange(SettingsPage.MediaServers) },
                 )
-                SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent()
-                SettingsPage.Homescreen -> homescreenSettingsContent(
-                    isTablet = false,
-                    heroEnabled = homescreenHeroEnabled,
-                    showCatalogType = homescreenShowCatalogType,
-                    hideUnreleasedContent = homescreenHideUnreleasedContent,
-                    items = homescreenItems,
-                    isCatalogLoading = homescreenCatalogLoading,
-                    catalogErrorMessage = homescreenCatalogErrorMessage,
-                )
+                SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
+                SettingsPage.Homescreen -> {
+                    homescreenSettingsContent(
+                        isTablet = false,
+                        heroEnabled = homescreenHeroEnabled,
+                        showCatalogType = homescreenShowCatalogType,
+                        hideUnreleasedContent = homescreenHideUnreleasedContent,
+                        items = homescreenItems,
+                    )
+                    // Upstream gave catalogs a page of their own; Nuvio Z keeps them with the rest of Home.
+                    catalogsSettingsContent(
+                        isTablet = false,
+                        followAddonsOrder = homescreenFollowAddonsOrder,
+                        items = homescreenItems,
+                        isCatalogLoading = homescreenCatalogLoading,
+                        catalogErrorMessage = homescreenCatalogErrorMessage,
+                    )
+                }
                 SettingsPage.MetaScreen -> metaScreenSettingsContent(
                     isTablet = false,
                     uiState = metaScreenSettingsUiState,
@@ -941,7 +962,7 @@ private fun TabletSettingsScreen(
     mapDV7ToHevc: Boolean,
     tunnelingEnabled: Boolean,
     useLibass: Boolean,
-    libassRenderType: String,
+    libassRenderMode: String,
     rememberLastProfileEnabled: Boolean,
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
@@ -969,6 +990,8 @@ private fun TabletSettingsScreen(
     homescreenHeroEnabled: Boolean,
     homescreenShowCatalogType: Boolean,
     homescreenHideUnreleasedContent: Boolean,
+    homescreenFollowAddonsOrder: Boolean,
+    addonListRows: List<AddonListRow>,
     homescreenItems: List<HomeCatalogSettingsItem>,
     homescreenCatalogLoading: Boolean,
     homescreenCatalogErrorMessage: String?,
@@ -1139,8 +1162,10 @@ private fun TabletSettingsScreen(
                     SettingsTabletMinimumGutter,
                     (maxWidth - SettingsTabletContentMaxWidth) / 2,
                 )
-                LazyColumn(
+                NuvioReorderableLazyColumn(
                     state = listState,
+                    onReorder = ::moveSettingsListRow,
+                    itemSpacing = 18.dp,
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(rootSearchRevealConnection),
@@ -1150,7 +1175,6 @@ private fun TabletSettingsScreen(
                         end = horizontalGutter,
                         bottom = 40.dp + bottomOverlayPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     item {
                         val previousPage = page.previousPage()
@@ -1228,7 +1252,7 @@ private fun TabletSettingsScreen(
                             mapDV7ToHevc = mapDV7ToHevc,
                             tunnelingEnabled = tunnelingEnabled,
                             useLibass = useLibass,
-                            libassRenderType = libassRenderType,
+                            libassRenderMode = libassRenderMode,
                         )
                         SettingsPage.Subtitles -> subtitlesSettingsContent(
                             isTablet = true,
@@ -1283,9 +1307,11 @@ private fun TabletSettingsScreen(
                             upNextFromFurthestEpisode = continueWatchingPreferencesUiState.upNextFromFurthestEpisode,
                             useEpisodeThumbnails = continueWatchingPreferencesUiState.useEpisodeThumbnails,
                             showUnairedNextUp = continueWatchingPreferencesUiState.showUnairedNextUp,
+                            showPremieresInCw = continueWatchingPreferencesUiState.showPremieresInCw,
                             blurNextUp = continueWatchingPreferencesUiState.blurNextUp,
                             showResumePromptOnLaunch = continueWatchingPreferencesUiState.showResumePromptOnLaunch,
                             sortMode = continueWatchingPreferencesUiState.sortMode,
+                            clickAction = continueWatchingPreferencesUiState.clickAction,
                         )
                         SettingsPage.PosterCustomization -> posterCustomizationSettingsContent(
                             isTablet = true,
@@ -1306,17 +1332,25 @@ private fun TabletSettingsScreen(
                             isTablet = true,
                             onBack = { openInlinePage(SettingsPage.MediaServers) },
                         )
-                        SettingsPage.Addons -> addonsSettingsContent()
-                        SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent()
-                        SettingsPage.Homescreen -> homescreenSettingsContent(
-                            isTablet = true,
-                            heroEnabled = homescreenHeroEnabled,
-                            showCatalogType = homescreenShowCatalogType,
-                            hideUnreleasedContent = homescreenHideUnreleasedContent,
-                            items = homescreenItems,
-                            isCatalogLoading = homescreenCatalogLoading,
-                            catalogErrorMessage = homescreenCatalogErrorMessage,
-                        )
+                        SettingsPage.Addons -> addonsSettingsContent(addonListRows)
+                        SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
+                        SettingsPage.Homescreen -> {
+                    homescreenSettingsContent(
+                        isTablet = true,
+                        heroEnabled = homescreenHeroEnabled,
+                        showCatalogType = homescreenShowCatalogType,
+                        hideUnreleasedContent = homescreenHideUnreleasedContent,
+                        items = homescreenItems,
+                    )
+                    // Upstream gave catalogs a page of their own; Nuvio Z keeps them with the rest of Home.
+                    catalogsSettingsContent(
+                        isTablet = true,
+                        followAddonsOrder = homescreenFollowAddonsOrder,
+                        items = homescreenItems,
+                        isCatalogLoading = homescreenCatalogLoading,
+                        catalogErrorMessage = homescreenCatalogErrorMessage,
+                    )
+                }
                         SettingsPage.MetaScreen -> metaScreenSettingsContent(
                             isTablet = true,
                             uiState = metaScreenSettingsUiState,

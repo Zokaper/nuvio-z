@@ -45,8 +45,6 @@
     <string name="addons_modal_failure_title">Installation fehlgeschlagen</string>
     <string name="addons_modal_success_message">%1$s wurde erfolgreich geprüft und hinzugefügt.</string>
     <string name="addons_modal_success_title">Addon installiert</string>
-    <string name="addons_move_down">Addon nach unten verschieben</string>
-    <string name="addons_move_up">Addon nach oben verschieben</string>
     <string name="addons_overview_active">Aktiv</string>
     <string name="addons_overview_addons">Addons</string>
     <string name="addons_overview_catalogs">Kataloge</string>
@@ -324,7 +322,6 @@
     <string name="compose_player_panel_streams">Streams</string>
     <string name="compose_player_playback_error">Wiedergabefehler</string>
     <string name="compose_player_playing">Wird abgespielt</string>
-    <string name="compose_player_fetch_subtitles">Tippen, um Untertitel zu laden</string>
     <string name="compose_player_go_back">Zurück</string>
     <string name="compose_player_reset_defaults">Standard wiederherstellen</string>
     <string name="compose_player_resize_fill">Ausfüllen</string>
@@ -421,7 +418,6 @@
     <string name="detail_trailers_title">Trailer</string>
     <string name="downloads_empty_episodes">Keine abgeschlossenen Episoden</string>
     <string name="downloads_empty_title">Noch keine Downloads</string>
-    <string name="downloads_episode_count">%1$d heruntergeladene Episode(n)</string>
     <string name="downloads_section_active">Aktiv</string>
     <string name="downloads_section_movies">Filme</string>
     <string name="downloads_section_shows">Serien</string>
@@ -581,18 +577,10 @@
     <string name="settings_meta_tab_layout_description">Abschnitte wie in der TV-App in Tabs gruppieren. Weise bis zu 3 Abschnitte pro Tab-Gruppe zu.</string>
     <string name="settings_meta_trailers">Trailer</string>
     <string name="settings_meta_trailers_description">Trailer-Reihe und Wiedergabe-Verknüpfungen.</string>
-    <string name="settings_notifications_disabled_in_app">Benachrichtigungen sind in Nuvio derzeit deaktiviert.</string>
     <string name="settings_notifications_episode_release_alerts">Episode-Release-Benachrichtigungen</string>
     <string name="settings_notifications_episode_release_alerts_description">Lokale Benachrichtigungen planen, wenn eine neue Episode für eine gespeicherte Serie verfügbar wird.</string>
     <string name="settings_notifications_permission_disabled">System-Benachrichtigungen sind für Nuvio deaktiviert. Aktiviere sie, um Benachrichtigungen und Tests zu erhalten.</string>
-    <string name="settings_notifications_scheduled_count">%1$d Release-Benachrichtigungen sind derzeit auf diesem Gerät geplant.</string>
     <string name="settings_notifications_section_alerts">BENACHRICHTIGUNGEN</string>
-    <string name="settings_notifications_section_test">TEST</string>
-    <string name="settings_notifications_send_test">Test-Benachrichtigung senden</string>
-    <string name="settings_notifications_sending_test">Test-Benachrichtigung wird gesendet...</string>
-    <string name="settings_notifications_test_for_title">Lokale Test-Benachrichtigung für %1$s senden.</string>
-    <string name="settings_notifications_test_requires_saved_show">Speichere zuerst eine Serie in deiner Bibliothek, um Benachrichtigungen zu testen.</string>
-    <string name="settings_notifications_test_title">Test-Benachrichtigung</string>
     <string name="community_section_title">Community</string>
     <string name="community_section_description">Sieh dir die Menschen an, die Nuvio auf Mobile, TV und Web entwickeln und unterstützen.</string>
     <string name="community_supporters_not_configured">Supporters-API ist nicht konfiguriert. Füge DONATIONS_BASE_URL zu local.properties hinzu.</string>
@@ -696,11 +684,6 @@
     <string name="settings_playback_regex_preset_quality_720p_smaller">720p / Kleiner</string>
     <string name="settings_playback_regex_preset_web_sources">WEB-Quellen</string>
     <string name="settings_playback_render_type">Render-Typ</string>
-    <string name="settings_playback_render_type_cues">Standard (Cues)</string>
-    <string name="settings_playback_render_type_effects_canvas">Effekte Canvas</string>
-    <string name="settings_playback_render_type_effects_opengl">Effekte OpenGL</string>
-    <string name="settings_playback_render_type_overlay_canvas">Overlay Canvas</string>
-    <string name="settings_playback_render_type_overlay_opengl">Overlay OpenGL</string>
     <string name="settings_playback_reuse_last_link">Letzten Link wiederverwenden</string>
     <string name="settings_playback_reuse_last_link_description">Den letzten funktionierenden Stream für denselben Film/dieselbe Episode automatisch abspielen, solange der Cache gültig ist.</string>
     <string name="settings_playback_secondary_audio_language">Zweite Audiosprache</string>
@@ -818,6 +801,14 @@
     <string name="player_skip_intro">Intro überspringen</string>
     <string name="player_skip_outro">Outro überspringen</string>
     <string name="player_skip_recap">Rückblick überspringen</string>
+    <string name="player_ios_preset_native_edr_label">Natives EDR</string>
+    <string name="player_ios_preset_native_edr_desc">Am besten für HDR-fähige iPhones und iPads.</string>
+    <string name="player_ios_preset_sdr_tone_mapped_label">SDR-Tonemapping</string>
+    <string name="player_ios_preset_sdr_tone_mapped_desc">Vorhersehbarere Weiß- und Schwarztöne bei SDR-Ausgabe.</string>
+    <string name="player_ios_preset_compatibility_label">Kompatibilität</string>
+    <string name="player_ios_preset_compatibility_desc">Am nächsten am bisherigen MPV-Verhalten unter iOS.</string>
+    <string name="player_ios_preset_custom_label">Benutzerdefiniert</string>
+    <string name="player_ios_preset_custom_desc">Verwende die erweiterten Werte unten.</string>
     <string name="compose_player_no_subtitles_found">Keine Untertitel gefunden</string>
     <string name="lang_afrikaans">Afrikaans</string>
     <string name="lang_albanian">Albanisch</string>
@@ -1086,10 +1077,14 @@
     <string name="library_remove_title">Aus Bibliothek entfernen?</string>
     <string name="media_movie">Film</string>
     <string name="notifications_channel_episode_releases_description">Benachrichtigungen, wenn eine neue Episode einer gespeicherten Serie veröffentlicht wird.</string>
-    <string name="notifications_test_preview_body">Vorschau einer Episoden-Release-Benachrichtigung.</string>
-    <string name="notifications_test_send_failed">Test-Benachrichtigung konnte nicht gesendet werden.</string>
-    <string name="notifications_test_sent_for">Test-Benachrichtigung für %1$s gesendet.</string>
     <string name="player_unable_to_play_stream">Dieser Stream kann nicht abgespielt werden.</string>
+    <string name="player_error_stream_expired">The stream link has expired. Try a different source.</string>
+    <string name="player_error_stream_removed">The stream link has expired or been removed. Try a different source.</string>
+    <string name="player_error_stream_rate_limited">Too many requests to the stream source. Wait a moment and try again.</string>
+    <string name="player_error_stream_unavailable">The stream server is currently unavailable. Try a different source.</string>
+    <string name="player_error_stream_blocked">The stream source is blocked or restricted. Try a different source.</string>
+    <string name="player_error_source_invalid_content">Source error: The stream source returned invalid or unplayable content. The link may have expired or the server returned an error page instead of video.\n\nTry a different source. [%1$s]</string>
+    <string name="player_error_unsupported_format">This stream uses a format your device may not support. Try a different source. [%1$s]</string>
     <string name="profile_pin_changed_requires_refresh">Diese Profil-PIN wurde geändert. Verbinde dich einmal, um die Sperre auf diesem Gerät zu aktualisieren.</string>
     <string name="profile_pin_clear_failed">PIN-Sperre konnte nicht entfernt werden. Versuche es erneut.</string>
     <string name="profile_pin_clear_requires_internet">Verbinde dich mit dem Internet, um die PIN-Sperre zu entfernen.</string>
@@ -1185,6 +1180,11 @@
     <string name="library_load_failed">Bibliothek konnte nicht geladen werden</string>
     <string name="library_other">Andere</string>
     <string name="library_title">Bibliothek</string>
+    <string name="library_status_watching">Wird angesehen</string>
+    <string name="library_status_plan_to_watch">Geplant</string>
+    <string name="library_status_on_hold">Pausiert</string>
+    <string name="library_status_completed">Abgeschlossen</string>
+    <string name="library_status_dropped">Abgebrochen</string>
     <string name="library_trakt_empty_message">Verbinde Trakt und speichere Titel in deiner Watchlist oder in persönlichen Listen.</string>
     <string name="library_trakt_empty_title">Deine Trakt-Bibliothek ist leer</string>
     <string name="library_trakt_load_failed">Trakt-Bibliothek konnte nicht geladen werden</string>
@@ -1264,4 +1264,6 @@
     <string name="stream_info_subtitle_source_addon">Addon</string>
     <string name="stream_info_subtitle_source_embedded">Eingebettet</string>
     <string name="stream_info_player_engine">Player Engine</string>
+    <string name="player_android_libmpv_output_gpu_next_desc">Moderner libmpv-Renderer mit hochwertigerer Verarbeitung.</string>
+    <string name="player_android_libmpv_output_gpu_desc">Kompatibilitäts-Renderer für Geräte mit Problemen bei GPU next.</string>
 </resources>

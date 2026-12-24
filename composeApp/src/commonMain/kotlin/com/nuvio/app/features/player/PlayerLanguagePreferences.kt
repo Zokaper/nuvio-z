@@ -252,7 +252,7 @@ private val LanguageLabelResByNormalizedCode: Map<String, StringResource> by laz
     }
 }
 
-private fun languageLabelResForCode(code: String?): StringResource? {
+internal fun languageLabelResForCode(code: String?): StringResource? {
     val normalized = normalizeLanguageCode(code) ?: return null
     return LanguageLabelResByNormalizedCode[normalized]
 }

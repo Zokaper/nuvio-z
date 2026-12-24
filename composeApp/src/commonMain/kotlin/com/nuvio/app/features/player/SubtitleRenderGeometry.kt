@@ -42,7 +42,7 @@ internal const val MPV_DEFAULT_SUB_MARGIN_Y: Float = 22f
 
 internal const val ANDROID_MPV_SUBTITLE_FONT_SIZE_SCALE: Double = 55.0 / 18.0
 internal const val ANDROID_MPV_SUBTITLE_FONT_SIZE_MIN: Int = 36
-internal const val ANDROID_MPV_SUBTITLE_FONT_SIZE_MAX: Int = 122
+internal const val ANDROID_MPV_SUBTITLE_FONT_SIZE_MAX: Int = 183
 internal const val ANDROID_MPV_SUBTITLE_OUTLINE_SIZE_SCALE: Double = 1.5
 
 /** ExoPlayer's `SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION`. */

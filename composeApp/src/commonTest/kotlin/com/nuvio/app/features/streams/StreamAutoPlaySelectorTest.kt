@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
+import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_NAME
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -188,6 +190,27 @@ class StreamAutoPlaySelectorTest {
         )
 
         assertNull(selected)
+    }
+
+    @Test
+    fun `first stream mode auto selects nuvio app link`() {
+        val link = stream(
+            addonName = "Link Addon",
+            externalUrl = "nuvio://tmdb/movie/603",
+            name = "Open details",
+        )
+
+        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(link),
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("Link Addon"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+        )
+
+        assertEquals(link, selected)
     }
 
     @Test

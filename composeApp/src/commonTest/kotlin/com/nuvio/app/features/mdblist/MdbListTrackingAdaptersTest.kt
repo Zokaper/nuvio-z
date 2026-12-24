@@ -20,8 +20,9 @@ class MdbListTrackingAdaptersTest {
         h.seed(h.snapshot().copy(watched = listOf(mdbListTestEpisode())))
         h.repository.ensureLoaded()
         val scrobble = MdbListScrobbleService(h.http.api, h.repository)
-        val progress = MdbListTrackingProgressProvider(h.repository, scrobble, h.http.store, h.activeProfile, {})
-        val watched = MdbListWatchedSyncAdapter(h.repository, MdbListHistoryService(h.http.api, h.repository), h.http.store, h.activeProfile)
+        val mappings = mdbListTestEpisodeMappings(backgroundScope)
+        val progress = MdbListTrackingProgressProvider(h.repository, scrobble, mappings, h.http.store, h.activeProfile, {})
+        val watched = MdbListWatchedSyncAdapter(h.repository, MdbListHistoryService(h.http.api, h.repository), mappings, h.http.store, h.activeProfile)
         assertTrue(progress.snapshot().entries.single().isCompleted)
         assertTrue(progress.ownsCompletedHistoryProjection)
         assertEquals(setOf("tt1", "imdb:tt1", "tmdb:1"), progress.showIdSiblings()["tt1"])
@@ -36,7 +37,7 @@ class MdbListTrackingAdaptersTest {
     fun sharedScrobblerUsesSeekPolicyAndRejectsWrongProfileBeforeWriting() = runTest {
         val h = MdbListSyncTestHarness(backgroundScope)
         val writer = MdbListTrackingWrites(h.repository, MdbListHistoryService(h.http.api, h.repository),
-            MdbListScrobbleService(h.http.api, h.repository))
+            MdbListScrobbleService(h.http.api, h.repository), mdbListTestEpisodeMappings(backgroundScope))
         assertEquals(TrackingSeekScrobblePolicy.STOP_AND_RESTART, writer.seekScrobblePolicy)
         val event = TrackingScrobbleEvent(TrackingMediaReference(TrackingMediaKind.MOVIE, ids = TrackingExternalIds(tmdb = 1)), 50.45989227294922)
         expectMdbListFailure<CancellationException> { writer.scrobble(2, TrackingScrobbleAction.PAUSE, event) }
@@ -45,6 +46,37 @@ class MdbListTrackingAdaptersTest {
         writer.scrobble(1, TrackingScrobbleAction.PAUSE, event)
         assertEquals("50.45", mdbListResponseElement(h.http.engine.requests.single().body).objectValue().text("progress"))
         assertEquals(50.45f, h.repository.currentProjection().progress.single().progressPercent)
+    }
+
+    @Test
+    fun scrobblerSendsTheUserThresholdOrAnEarlierCreditsMarker() = runTest {
+        val h = MdbListSyncTestHarness(backgroundScope)
+        val writer = MdbListTrackingWrites(h.repository, MdbListHistoryService(h.http.api, h.repository),
+            MdbListScrobbleService(h.http.api, h.repository), mdbListTestEpisodeMappings(backgroundScope),
+            completionThreshold = { 95 })
+        val event = TrackingScrobbleEvent(TrackingMediaReference(TrackingMediaKind.MOVIE, ids = TrackingExternalIds(tmdb = 1)), 92.0)
+        h.http.reply(body = """{"action":"pause","progress":92,"paused_at":"$MDBLIST_TEST_TIME"}""")
+        writer.scrobble(1, TrackingScrobbleAction.STOP, event)
+        assertEquals(mapOf("min_progress" to "95"), h.http.engine.requests.last().query)
+        h.http.reply(body = """{"action":"scrobble","progress":92,"watched_at":"$MDBLIST_TEST_TIME"}""")
+        writer.scrobble(1, TrackingScrobbleAction.STOP, event.copy(contentEndPercent = 91.6))
+        assertEquals(mapOf("min_progress" to "91"), h.http.engine.requests.last().query)
+    }
+
+    @Test
+    fun sessionlessPlaybackReachesMdbListOnlyWhenItResumedBelowTheThreshold() = runTest {
+        val h = MdbListSyncTestHarness(backgroundScope)
+        val writer = MdbListTrackingWrites(h.repository, MdbListHistoryService(h.http.api, h.repository),
+            MdbListScrobbleService(h.http.api, h.repository), mdbListTestEpisodeMappings(backgroundScope),
+            completionThreshold = { 80 })
+        val tail = TrackingScrobbleEvent(TrackingMediaReference(TrackingMediaKind.MOVIE, ids = TrackingExternalIds(tmdb = 1)), 100.0)
+            .copy(sessionless = true, startProgressPercent = 85.0)
+        writer.scrobble(1, TrackingScrobbleAction.STOP, tail)
+        writer.scrobble(1, TrackingScrobbleAction.STOP, tail.copy(startProgressPercent = null))
+        assertTrue(h.http.engine.requests.isEmpty())
+        h.http.reply(body = """{"action":"scrobble","progress":100,"watched_at":"$MDBLIST_TEST_TIME"}""")
+        writer.scrobble(1, TrackingScrobbleAction.STOP, tail.copy(startProgressPercent = 86.0, contentEndPercent = 94.0))
+        assertEquals(mapOf("min_progress" to "94"), h.http.engine.requests.single().query)
     }
 
     @Test
