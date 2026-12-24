@@ -257,6 +257,10 @@
     {
       "build": 127,
       "text": "The first build with everything new from upstream. You can browse upcoming episodes in a calendar, rate with stars, connect Plex and Silo servers, skip by chapter, and save subtitle styles with your own fonts. Subtitles that are out of step are now corrected automatically. Trakt sync was rebuilt, so check your history and Continue Watching. Android can delay or boost the audio and has a night mode. On iPhone, self-renewal should work again after an app ID lapses, and an error now names what is really wrong."
+    },
+    {
+      "build": 128,
+      "text": "When Nuvio Z moves to a steadier source, the notice now stays up once the video is playing, so you have time to undo it. Downloaded episodes on a show's page now play when you tap them."
     }
   ]
 }
