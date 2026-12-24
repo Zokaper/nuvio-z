@@ -92,4 +92,14 @@ class PlayerRecoveryIdentityTest {
         assertFalse(launchChainCoversEpisode(false, "show:1:3", "show:1:3"))
         assertTrue(launchChainCoversEpisode(true, null, null))
     }
+
+    @Test
+    fun `a chain counts what it tried only once its last backup is playing`() {
+        val full = EpisodeSourceChain("e2", listOf(link("b"), link("c")))
+        assertEquals(0, full.triedWhenSpent("e2"))
+        assertEquals(0, full.advanced().triedWhenSpent("e2"))
+        val spent = full.advanced().advanced()
+        assertEquals(3, spent.triedWhenSpent("e2"))
+        assertEquals(0, spent.triedWhenSpent("e3"))
+    }
 }

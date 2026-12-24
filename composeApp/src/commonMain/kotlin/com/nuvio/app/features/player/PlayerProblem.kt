@@ -33,13 +33,17 @@ private fun PlayerScreenRuntime.playbackProblem(cannotDecodeMessage: String): Pl
     // A party agrees on its source together, so nothing here may move one member off it alone.
     val inParty = WatchPartyRepository.uiState.value.party?.matchesPlayback(parentMetaId, playbackSession.videoId) == true
     val canSearch = activeVideoId != null && activeTorrentInfoHash == null && !inParty
+    // A next episode's own backups. The stream route shows its own screen for the chain it launched with.
+    val triedCount = episodeSourceChain?.triedWhenSpent(activeVideoId) ?: 0
     return PlaybackProblem(
         kind = when {
             LocalPlaybackPolicy.isLocalSource(activeSourceUrl) -> PlaybackProblemKind.DamagedDownload
             cannotDecode -> PlaybackProblemKind.CannotDecode
             firstFrameReached -> PlaybackProblemKind.StoppedWorking
+            triedCount > 0 -> PlaybackProblemKind.NoneWouldPlay
             else -> PlaybackProblemKind.DidNotStart
         },
+        triedCount = triedCount,
         minutesIn = playbackProblemMinutes(placeToKeepMs()),
         hasNextSource = canSearch && !replacementSearchFailed,
         canChooseSource = activeVideoId != null,
@@ -69,6 +73,7 @@ internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemActi
             errorMessage = null
             problemIsTentative = false
             shouldPlay = true
+            startupRetries++
             playerController?.reopen(positionMs = place, playWhenReady = true)
         }
         PlaybackProblemAction.OpenDownloads -> {

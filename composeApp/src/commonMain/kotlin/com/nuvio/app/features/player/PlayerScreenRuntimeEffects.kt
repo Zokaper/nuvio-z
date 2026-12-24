@@ -433,6 +433,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // `nextEpisodeFallbacks`. Keying on it gives every source in the chain its own
         // deadline instead of sharing the first one's.
         nextEpisodeFallbacks,
+        startupRetries,
         PlaybackDebugSettings.hudEnabled,
     ) {
         val hasChain = launchSourceChainActive ||

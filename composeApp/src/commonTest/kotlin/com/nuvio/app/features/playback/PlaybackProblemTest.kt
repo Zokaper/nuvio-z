@@ -17,6 +17,7 @@ class PlaybackProblemTest {
     @Test
     fun theLikeliestFixComesFirst() {
         assertEquals(listOf(ChooseSource, TryAgain, GoBack), actions(PlaybackProblemKind.NoneWouldPlay))
+        assertEquals(listOf(NextSource, ChooseSource, GoBack), actions(PlaybackProblemKind.NoneWouldPlay, next = true))
         assertEquals(listOf(NextSource, ChooseSource, GoBack), actions(PlaybackProblemKind.StoppedWorking, next = true))
         assertEquals(listOf(ChooseSource, TryAgain, GoBack), actions(PlaybackProblemKind.DidNotStart))
         assertEquals(listOf(StreamInstead, OpenDownloads, GoBack), actions(PlaybackProblemKind.DamagedDownload))

@@ -976,8 +976,10 @@ internal fun PlayerScreenRuntime.tryNextEpisodeFallback(): Boolean {
     if (firstFrameReached && lastPlayedPositionMs >= FailoverResume.MEANINGFUL_PROGRESS_MS) {
         fallbackResume = episode.id to lastPlayedPositionMs - FailoverResume.REWIND_MS
     }
+    // So "Use the next source" does not go back to one of these.
+    activeStream?.let { failedSourceKeys += replacementKey(it) }
     // Kept once spent, so the last backup is still watched rather than left to spin.
-    episodeSourceChain = EpisodeSourceChain(episode.id, nextEpisodeFallbacks.drop(1))
+    episodeSourceChain = episodeSourceChain?.advanced()
     // Named, because a silent swap mid-binge is indistinguishable from a stutter - the same
     // reasoning as `announceSourceFailure` on the stream route.
     // Only ever the source that died - naming `next` here told the user the source about to

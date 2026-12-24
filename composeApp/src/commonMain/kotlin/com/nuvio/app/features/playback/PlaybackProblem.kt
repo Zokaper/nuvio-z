@@ -37,7 +37,7 @@ data class PlaybackProblem(
 fun playbackProblemActions(problem: PlaybackProblem): List<PlaybackProblemAction> {
     val choose = PlaybackProblemAction.ChooseSource.takeIf { problem.canChooseSource }
     val fixes = when (problem.kind) {
-        PlaybackProblemKind.NoneWouldPlay -> listOfNotNull(choose, PlaybackProblemAction.TryAgain)
+        PlaybackProblemKind.NoneWouldPlay,
         PlaybackProblemKind.StoppedWorking,
         PlaybackProblemKind.DidNotStart,
         -> if (problem.hasNextSource) {

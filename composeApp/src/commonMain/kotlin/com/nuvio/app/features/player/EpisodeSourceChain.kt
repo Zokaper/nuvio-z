@@ -8,9 +8,21 @@ import com.nuvio.app.features.streams.StreamItem
  * The next episode is resolved while the current one is still playing, so a bare list let the
  * current episode "recover" onto a source belonging to the next one.
  */
-internal data class EpisodeSourceChain(val videoId: String, val candidates: List<StreamItem>) {
+internal data class EpisodeSourceChain(
+    val videoId: String,
+    val candidates: List<StreamItem>,
+    /** Sources of this chain already given up on, not counting the one playing now. */
+    val failedCount: Int = 0,
+) {
     fun candidatesFor(activeVideoId: String?): List<StreamItem> =
         if (videoId == activeVideoId) candidates else emptyList()
+
+    /** The chain after the playing source died and the first backup took over. */
+    fun advanced(): EpisodeSourceChain = copy(candidates = candidates.drop(1), failedCount = failedCount + 1)
+
+    /** How many sources were tried once the last backup has failed too, or 0 while that is not so. */
+    fun triedWhenSpent(activeVideoId: String?): Int =
+        if (videoId == activeVideoId && candidates.isEmpty() && failedCount > 0) failedCount + 1 else 0
 }
 
 /** A chain is only worth arming when it has something to fall back to. */

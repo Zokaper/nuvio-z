@@ -245,6 +245,9 @@ internal class PlayerScreenRuntime(
 
     /** Z: the error screen's own state. See `PlayerProblem.kt`. */
     var problemIsTentative = false
+
+    /** Bumped by "Try again", so a source that is still dead is given up on again instead of loading for good. */
+    var startupRetries by mutableStateOf(0)
     var replacementSearchFailed by mutableStateOf(false)
     var replacementJob by mutableStateOf<kotlinx.coroutines.Job?>(null)
     val failedSourceKeys = mutableSetOf<String>()
