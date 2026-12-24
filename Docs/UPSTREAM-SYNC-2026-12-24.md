@@ -55,7 +55,16 @@ returns to its results on Back, middle-click scrolling, window repair when a scr
 
 ## Verification
 
-In progress. The desktop classes that failed on the first full run pass now; the full runs in CI (desktop tests, Android tests, iPhone
-compile) are not finished. Results go here.
+All CI passes:
+
+- Desktop `b769c5fb`: tests and Windows MSI (run 51597967019).
+- Mobile `dcdb66289`: Android tests and debug APK (51616444595), iPhone device framework and unsigned app (51616444587, third attempt; the
+  first two never got a Mac).
+
+The iPhone app needed two fixes after the merge: explicit C strings in `AudioSyncNativeBridge.swift`, and the iPhone Duo guards above. The
+simulator framework is only linked on a manual `iOS build` run, so that is still open before a stable release.
+
+`TraktHistoryServiceTest`, "removing a movie by tmdb id leaves a show with the same tmdb id alone", failed once (51608892604) and passed on the
+commits before and after with no Trakt change between them. Cause not found; watch it.
 
 Not done: no phone, iPhone or installed desktop app has run this yet. The Trakt rebuild needs a real account and a second profile.
