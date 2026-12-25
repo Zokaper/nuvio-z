@@ -643,3 +643,14 @@ its factory wrapped in `RedirectMemoryDataSourceFactory` (`RedirectMemoryDataSou
 - `PlayerScreenRuntimeState.kt`, `PlayerEngine.kt`: fields. `ProfileRepository.kt`, `LocalAccountDataCleaner.kt`,
   `MainActivity.kt`, `PlaybackSettingsPage.kt`: one line or one row each for the setting.
 - Desktop: `player-ui/controls.{html,css,js}` draw the buttons and let a panel open over the error.
+
+**Link renewal, seek ends and the close crash (2026-12-25, both apps unless named).** The work is in Z files: `PlaybackLinkAges.kt`,
+`PlaybackUrlCredentials.kt`, `PlayerCredentialRefresh.kt`, `PlayerReplacementSource.kt` and `PrematureEndOfStreamGuard.kt` (`PlayerSeekLog`).
+Seams in upstream files:
+- `StreamsRepository.kt`, `PlayerStreamsRepository.kt`: note when a link was handed out.
+- `PlayerScreenRuntimeEffects.kt`: a same-address answer is reopened, and the error waits up to 4 s when another source is taking over.
+- `PlayerScreenRuntimeState.kt`, `PlayerScreenRuntimeUi.kt`: the renewal budget and its refund.
+- `PlayerEngine.kt`: `PlayerEngineController.seekLog`. `PlayerEngine.android.kt` (libmpv) and `PlayerEngine.ios.kt` log every seek; on
+  iPhone the lock-screen seek goes through the controller.
+- Desktop: `NativePlayerController.kt` (seek log; `reopen` keeps the open options), `native/windows/player_bridge.cpp` (`sendUiTask` posts
+  instead of sending; nothing runs after cleanup), `player-ui/controls.js` (`isLostEnd`), `Main.kt` (class warm-up hook).
