@@ -196,6 +196,60 @@ class PrematureEndOfStreamGuardTest {
         assertEquals(Decision.Suppress, guard.evaluate(source, ended(durationMs), nowMs = 1_000L, seeks = seeks))
     }
 
+    private fun loading(positionMs: Long) = PlayerPlaybackSnapshot(
+        isLoading = true,
+        isPlaying = false,
+        durationMs = durationMs,
+        positionMs = positionMs,
+    )
+
+    @Test
+    fun aGlimpseOfTheEndDuringAnOutageIsNotWhereTheViewerIs() {
+        // 2026-12-26, internet gone for 40 s: the end was held back, then mpv let go of it for one report, still at the
+        // very end. That passed for the viewer's place, and the end after it marked the episode watched.
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(604_000L), nowMs = 0L, seeks = seeks)
+        seeks.note(900_000L)
+        for (now in 250L..20_000L step 250L) guard.evaluate(source, loading(900_000L), nowMs = now, seeks = seeks)
+        assertIs<Decision.Fail>(guard.evaluate(source, ended(durationMs), nowMs = 20_250L, seeks = seeks))
+        for (now in 20_500L..24_000L step 250L) {
+            assertEquals(Decision.Suppress, guard.evaluate(source, ended(durationMs), nowMs = now, seeks = seeks))
+        }
+
+        assertEquals(Decision.Suppress, guard.evaluate(source, playing(durationMs), nowMs = 24_250L, seeks = seeks))
+        assertEquals(900_000L, guard.placeMs)
+        assertEquals(Decision.Suppress, guard.evaluate(source, loading(durationMs), nowMs = 24_500L, seeks = seeks))
+        assertEquals(Decision.Suppress, guard.evaluate(source, ended(durationMs), nowMs = 24_750L, seeks = seeks))
+        assertEquals(900_000L, guard.placeMs)
+    }
+
+    @Test
+    fun aSkipThatWaitsOutALongOutageIsStillNotTheEnd() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(604_000L), nowMs = 0L, seeks = seeks)
+        seeks.note(900_000L)
+        for (now in 250L..600_000L step 250L) guard.evaluate(source, loading(900_000L), nowMs = now, seeks = seeks)
+        val fail = assertIs<Decision.Fail>(guard.evaluate(source, ended(durationMs), nowMs = 600_250L, seeks = seeks))
+        assertEquals(900_000L, fail.positionMs)
+    }
+
+    @Test
+    fun watchingTheLastSecondsIsLeftAlone() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(600_000L), nowMs = 0L, seeks = seeks)
+        seeks.note(durationMs - 5_000L)
+        assertEquals(Decision.Pass, guard.evaluate(source, playing(durationMs - 5_000L), nowMs = 500L, seeks = seeks))
+        assertEquals(Decision.Pass, guard.evaluate(source, playing(durationMs - 500L), nowMs = 5_000L, seeks = seeks))
+        assertEquals(Decision.Pass, guard.evaluate(source, ended(durationMs), nowMs = 5_500L, seeks = seeks))
+        // Back from the background, right at the end.
+        val away = PrematureEndOfStreamGuard()
+        away.evaluate(source, playing(600_000L), nowMs = 0L, seeks = PlayerSeekLog())
+        assertEquals(Decision.Pass, away.evaluate(source, playing(durationMs - 1_000L), nowMs = 2_500_000L, seeks = PlayerSeekLog()))
+    }
+
     @Test
     fun anEndFarAheadOfWherePlaybackWasIsNotTheEnd() {
         val guard = PrematureEndOfStreamGuard()

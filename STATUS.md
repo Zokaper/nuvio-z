@@ -14,6 +14,13 @@ today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuvi
   opens the error screen did not wake, and the return effect took it for the user leaving. That effect now answers the player's request first
   (`answerManualSourceRequest` in `StreamDestination.kt`). Shared file, same change on desktop `5fec44540`.
   **Works on the iPhone, 2026-12-26:** `nothing-works` 4 of 4, and `dead-link-skip` and `source-goes-silent` once each. Android passed on 2026-12-25.
+- **Found 2026-12-26 on Windows, fixed in both apps: a skip while the internet is gone finished the episode.** It said "You're offline", then
+  jumped to the end about 20 s later, marked the episode watched and never came back. `PrematureEndOfStreamGuard` had two holes: mpv lets go of a false end for one
+  report, still at the duration, and that passed for the viewer's place; and a skip pending for more than 30 s was no longer judged. Desktop
+  `ca9262268`. Windows: `internet-drops` 3 of 3, nothing marked watched. **Not yet run on Android or iPhone with this fix.**
+- **What the lab said about lost or slow lines on Windows before 2026-12-26 proves little.** Its sources had a local address, which the app
+  takes for a server in the house, and the account server and our backend went round the fake line. Sources are now `lab.127.0.0.1.nip.io`
+  (`HOST` in `lab/lib/sources.mjs`) and each person has their own door to the servers. The Watch Together checks now need both videos to be playing.
 - `internet-drops` is left out on iPhone: the lab can only stop its own servers there, not the phone's internet. Offline on iPhone is untested.
 
 ## Upstream sync (2026-12-24, unreleased)
