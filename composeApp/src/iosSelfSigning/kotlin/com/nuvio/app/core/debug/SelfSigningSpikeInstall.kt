@@ -27,6 +27,9 @@ import com.nuvio.app.selfsigning.native.nzs_string_free
 import com.nuvio.app.selfsigning.native.nzs_update_progress
 import com.nuvio.app.selfsigning.native.nzs_version
 import com.nuvio.app.selfsigning.native.nzs_vpn_reachable
+import com.nuvio.app.selfsigning.native.nzs_wireguard_config
+import com.nuvio.app.selfsigning.native.nzs_wireguard_set_up
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -61,10 +64,21 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSString
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.create
+import platform.Foundation.writeToFile
+import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIDevice
+import platform.UIKit.UISceneActivationStateForegroundActive
+import platform.UIKit.UIWindowScene
+import platform.UIKit.popoverPresentationController
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -113,7 +127,7 @@ internal actual fun selfSigningPlatform(): SelfSigningPlatform? = if (!selfSigni
  * What it remembers lives in NSUserDefaults under `nzs.` (results and times only; the password is in
  * [SelfSigningKeychain]). Swift writes `nzs.bgtask.*` and `nzs.intent.*` itself.
  */
-@OptIn(ExperimentalForeignApi::class, ExperimentalTime::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class, ExperimentalTime::class)
 internal class IosSelfSigning private constructor() : SelfSigningPlatform {
     companion object {
         val shared by lazy { IosSelfSigning() }
@@ -159,6 +173,26 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
             val root = obj(result)
             if (root != null && root.str("ok") == "true") mainExpiry(root["profiles"])?.let { defaults.setObject(it, "nzs.installedExpiry") }
         }
+    }
+
+    override fun wireGuardSetUp(): Boolean = nzs_wireguard_set_up()
+
+    /** The file holds a private key, so it is only on disk while the share sheet is open. */
+    override fun shareWireGuardFile(): String? {
+        val made = obj(take(nzs_wireguard_config()))
+        val config = made?.str("config") ?: return made?.str("error") ?: "no result"
+        val window = UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>()
+            .firstOrNull { it.activationState == UISceneActivationStateForegroundActive }?.keyWindow
+        var presenter = window?.rootViewController ?: return "no window to show the share sheet in"
+        while (true) presenter = presenter.presentedViewController ?: break
+        val path = NSTemporaryDirectory().trimEnd('/') + "/${made.str("name") ?: "NuvioZ"}.conf"
+        if (!NSString.create(string = config).writeToFile(path, true, NSUTF8StringEncoding, null)) return "couldn't write the file"
+        val sheet = UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(path)), applicationActivities = null)
+        sheet.completionWithItemsHandler = { _, _, _, _ -> NSFileManager.defaultManager.removeItemAtPath(path, null) }
+        // An iPad needs something for the sheet to point at.
+        sheet.popoverPresentationController?.sourceView = presenter.view
+        presenter.presentViewController(sheet, true, null)
+        return null
     }
 
     override suspend fun vpnReachable(): Boolean = withContext(Dispatchers.Default) { nzs_vpn_reachable(null) }
@@ -397,7 +431,7 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         lines += "This copy's own signature (embedded profile): expires ${day(status?.str("expires"))}; bundle ids ${status?.get("bundleIds")?.let { (it as? JsonArray)?.size } ?: 0}"
 
         val vpn = vpnReachable()
-        lines += "LocalDevVPN reachable: ${if (vpn) "yes" else "no"}"
+        lines += "VPN reachable: ${if (vpn) "yes" else "no"} (${if (wireGuardSetUp()) "WireGuard file made here" else "LocalDevVPN"})"
         if (vpn) {
             val probe = obj(probe())
             val routes = probe?.get("probe")?.jsonObject?.get("routes") as? JsonArray
@@ -416,7 +450,7 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
                 }
             } else "Installed profiles: ${installed?.str("error") ?: "no result"}"
         } else {
-            lines += "Routes and installed profiles: skipped (LocalDevVPN not reachable)"
+            lines += "Routes and installed profiles: skipped (VPN not reachable)"
             lines += "Last known installed profile: ${day(defaults.stringForKey("nzs.installedExpiry"))}"
         }
         daysLeft()?.let { lines += "Days left: ${(it * 10).toInt() / 10.0}" }

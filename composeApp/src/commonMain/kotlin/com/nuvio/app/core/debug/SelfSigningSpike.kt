@@ -33,6 +33,12 @@ internal interface SelfSigningPlatform {
     /** The newest profile the phone has installed for each of this app's bundle ids, over LocalDevVPN. */
     suspend fun installedProfiles(): String
 
+    /** Whether this iPhone was ever given a file for the WireGuard app, the way in without LocalDevVPN. */
+    fun wireGuardSetUp(): Boolean
+
+    /** Makes that file and opens the share sheet, where WireGuard takes it. Call on the main thread. Null, or what went wrong. */
+    fun shareWireGuardFile(): String?
+
     /** Whether LocalDevVPN's address answers right now (a quick connect, no Apple). */
     suspend fun vpnReachable(): Boolean
 

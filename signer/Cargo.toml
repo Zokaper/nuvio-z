@@ -13,7 +13,7 @@ publish = false
 path = "lib.rs"
 
 [dependencies]
-nuvioz-signer = { git = "https://github.com/Zokaper/nuviozinstaller", rev = "26c98c561e1de74fe29223c0f55d75fab460a46a" }
+nuvioz-signer = { git = "https://github.com/Zokaper/nuviozinstaller", rev = "c8909c9d213bd0bee0b6a88af6b2442ebcf99f35" }
 
 # The installer's own release profile, so the library is built exactly as there.
 [profile.release]

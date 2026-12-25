@@ -355,6 +355,7 @@ private fun SigningDeveloperTools(platform: SelfSigningPlatform, isTablet: Boole
     var updateUrl by remember { mutableStateOf("") }
     var updateSha by remember { mutableStateOf("") }
     val updateIpa = remember { platform.updateTestIpa() }
+    var wireGuard by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(running) {
         while (running) {
             progress = platform.updateProgress()?.let(::parseSigningJson)?.let { p ->
@@ -401,8 +402,17 @@ private fun SigningDeveloperTools(platform: SelfSigningPlatform, isTablet: Boole
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
+                title = "Use WireGuard instead of LocalDevVPN",
+                description = wireGuard ?: if (platform.wireGuardSetUp()) "File made on this iPhone. In WireGuard turn NuvioZ on, then Reach this iPhone. Tap to share the file again."
+                else "For an iPhone that can't get LocalDevVPN. Install WireGuard, tap here, choose WireGuard, then turn NuvioZ on there.",
+                icon = Icons.Rounded.Link,
+                isTablet = isTablet,
+                onClick = { wireGuard = platform.shareWireGuardFile()?.let { "Didn't work: $it" } },
+            )
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsNavigationRow(
                 title = "Reach this iPhone",
-                description = probe ?: "Connects through LocalDevVPN by both routes and lists the apps.",
+                description = probe ?: "Connects through LocalDevVPN or WireGuard by both routes and lists the apps.",
                 icon = Icons.Rounded.Router,
                 isTablet = isTablet,
                 onClick = { probe = "Connecting…"; scope.launch { probe = describeProbe(platform.probe()) } },
