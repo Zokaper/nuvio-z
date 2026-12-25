@@ -13,7 +13,7 @@ export default [
     await clean([ANA]); const c = await x.client(); await enter(c, ANA); await mode(c, await knob('playback')); await openShow(c, await knob('show')); await set({ 'a.mode': 'refuse', 'b.mode': 'refuse', 'c.mode': 'refuse', 'd.mode': 'refuse' }); await c.click(/^(Play|Resume)/);
     const said = () => c.texts().then(t => t.find(s => /won.t play|will not play|none of|couldn.t play|didn.t play|Try again/i.test(s))); const m = await until('a message that nothing will play', async () => (await said()) || (await c.player())?.problem, { t: 90000 }); x.step(`told: ${m}`);
     await set({ 'a.mode': 'ok', 'b.mode': 'ok', 'c.mode': 'ok', 'd.mode': 'ok' }); if (await c.player()) await c.page(`[...document.querySelectorAll('button')].find(b=>/try again/i.test(b.textContent)&&b.offsetParent).click();1`); else await c.click(/^Try again/i); const p = await c.playing({ t: 60000 }); x.check(p.pos >= 0, 'Try again plays'); } },
-  { area: 'playback', name: 'internet-drops', about: 'No internet for 40 seconds; it waits and carries on at the same place.', async run(x) {
+  { area: 'playback', name: 'internet-drops', without: ['iphone'], /* the lab cannot take an iPhone's own internet away, only its servers */ about: 'No internet for 40 seconds; it waits and carries on at the same place.', async run(x) {
     const c = await start(x); await c.net(false); await c.send('scrubFinish', 900000); await sleep(await knob('outage.seconds') * 1000); await c.net(true);
     const p = await c.at(900); x.check(true, `carried on at ${p.pos.toFixed(1)}s`); } },
   { area: 'playback', name: 'come-back-later', about: 'Watch, close the app, open it again: same episode, same place, and saved to the account.', async run(x) {

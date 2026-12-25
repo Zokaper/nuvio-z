@@ -32,7 +32,7 @@ export class IPhone extends Client {
     this.started = Date.now(); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(1500); return this;
   }
   attach() { [wda, session, this.app] = JSON.parse(fs.readFileSync(`${HOME}/iphone.session.json`, 'utf8')); return this; }
-  get log() { return ''; }
+  get log() { try { return bridge('log', this.app); } catch { return ''; } }
   async alive() { return (await this.s('POST', '/wda/apps/state', { bundleId: this.app })).value >= 2; }
   async tree() {
     const out = [], walk = n => { const r = n.rect || {}, role = (n.type || '').replace('XCUIElementType', ''); out.push({ w: 0, name: n.label || (role === 'StaticText' ? n.value : '') || '', desc: n.name || n.rawIdentifier || '', value: n.value, x: r.x, y: r.y, cw: r.width, ch: r.height, role: /Text(Field|View)/.test(role) ? 'text' : role === 'Button' ? 'push button' : role, st: (n.isVisible === '1' || n.isVisible === true ? 'showing' : '') + (/Text(Field|View)/.test(role) ? ',editable' : '') }); for (const c of n.children || []) walk(c); };
