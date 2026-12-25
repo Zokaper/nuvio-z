@@ -8,6 +8,12 @@ today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuvi
 - The iPhone takes part in `node lab.mjs test <feature>` by itself. It runs a published Debug build (129 now), not the code in the folder.
 - Its lab app and helper stop on 2027-01-01 (free Apple ID) and are installed again without the owner.
 - A phone-only failure used to be excused as "the old build has it too"; it counts now.
+- `lab_iphone.exe log <lab app id>` fetches the lab app's own log (`KotlinLogProbe`), and iPhone runs use it.
+- **Found on its first day: on iPhone, "None of these sources would play" never appeared** (Debug 129, `nothing-works`; Android passes).
+  When every source failed at once, the viewer was put back on the show's page with no word. `currentRoute` lags on iOS, so the effect that
+  opens the error screen did not wake, and the return effect took it for the user leaving. That effect now answers the player's request first
+  (`answerManualSourceRequest` in `StreamDestination.kt`). Shared file; desktop needs it by merge. **Compiles; not yet seen working on an iPhone.**
+- `internet-drops` is left out on iPhone: the lab can only stop its own servers there, not the phone's internet. Offline on iPhone is untested.
 
 ## Upstream sync (2026-12-24, unreleased)
 

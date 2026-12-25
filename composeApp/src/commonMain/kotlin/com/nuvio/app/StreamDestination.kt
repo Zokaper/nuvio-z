@@ -1114,18 +1114,21 @@ internal fun StreamDestination(
     //
     // The chain goes with it. A list the user is reading must not have a candidate starting
     // underneath it, which is the same rule `abandonAutoPlay` exists for.
-    LaunchedEffect(navController.currentRoute) {
-        if (navController.currentRoute != route) return@LaunchedEffect
+    fun answerManualSourceRequest(): Boolean {
         // Read before it is consumed. "Choose source manually" and an exhausted chain share this
         // exit and differ only in the path they leave in the log.
         val manualSourcePath = StreamsRepository.pendingManualSourceRequestPath
-        if (!StreamsRepository.consumeManualSourceRequest()) return@LaunchedEffect
+        if (!StreamsRepository.consumeManualSourceRequest()) return false
         playbackHandedOff = false
         lastHandedOffFacts = null
         StreamsRepository.abandonAutoPlay()
         // Blank, because the user pressed the button - or the player already toasted why the chain
         // ended: either way the reason has been said.
         giveUpToSourceList(reason = "", path = manualSourcePath)
+        return true
+    }
+    LaunchedEffect(navController.currentRoute) {
+        if (navController.currentRoute == route) answerManualSourceRequest()
     }
 
     // Z: every automatic source failed. The list is behind this screen, one button away.
@@ -1194,6 +1197,11 @@ internal fun StreamDestination(
         // popped the player and the route did nothing with it.
         //
         // A retry still requires a stream to relaunch, so the check moves into that branch alone.
+        //
+        // The player's other request comes first. On iOS `currentRoute` can still say this route while a
+        // player that fails at once comes and goes, so the effect above never wakes; this one does, when the
+        // player is disposed. It used to call that "the user left" and close the error screen unseen.
+        if (answerManualSourceRequest()) return@LaunchedEffect
         if (!StreamsRepository.consumeFailoverRetry()) {
             // The user came back on their own. Retire the chain first, so
             // nothing relaunches behind them.
