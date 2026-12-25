@@ -42,7 +42,11 @@ function connection(n) { // one "internet connection" per client
   srv.on('upgrade', (q, c, h) => { const u = new URL(q.url, 'http://x'); tunnel(q, c, h, +(u.port || 80), u.hostname, s => s.write(`GET ${u.pathname + u.search} HTTP/1.1\r\n` + Object.entries(q.headers).map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n\r\n')); });
   srv.requestTimeout = 0; srv.listen(18700 + n, '127.0.0.1');
 }
-for (const n of Object.keys(nets)) connection(+n);
+for (const n of Object.keys(nets)) {
+  connection(+n); // and for a phone, which reaches the three servers through the cable: the same line, one door each
+  for (const [i, port] of [18200, 18400, 18401].entries()) net.createServer(c => { const S = nets[n]; S.open.add(c); c.on('close', () => S.open.delete(c)); c.on('error', () => c.destroy()); if (S.cut || Math.random() * 100 < S.loss) return c.destroy();
+    const s = net.connect(port, '127.0.0.1'); s.on('error', () => c.destroy()); c.pipe(line(S)).pipe(s); s.pipe(line(S)).pipe(c); c.on('close', () => s.destroy()); s.on('close', () => setTimeout(() => c.destroy(), S.ping + S.jitter)); }).listen(18800 + n * 10 + i, '127.0.0.1');
+}
 
 const main = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x'), o = Object.fromEntries(u.searchParams), send = x => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };

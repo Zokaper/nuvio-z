@@ -18,16 +18,16 @@ export default [
     const p = await c.at(900); x.check(true, `carried on at ${p.pos.toFixed(1)}s`); } },
   { area: 'playback', name: 'come-back-later', about: 'Watch, close the app, open it again: same episode, same place, and saved to the account.', async run(x) {
     const c = await start(x); await c.back(); await sleep(3000); const saved = (await person(ANA)).progress; x.check(saved.some(r => near(r.position / 1000, 605, 20)), `the account has the place (${saved.map(r => Math.round(r.position / 1000)).join()})`);
-    c.stop(); await sleep(2500); x.step('app closed and opened again'); await c.start({ fresh: false }); await c.click(t => t.find(n => /The Mentalist/.test(n.name || '') && n.cw > 150 && n.role !== 'label'), { t: 60000, label: 'The Mentalist in Continue Watching' });
+    c.stop(); await sleep(2500); x.step('app closed and opened again'); await c.start({ fresh: false }); await c.see(/^Popular/, { t: 60000 }); await sleep(2500); await c.click(t => t.find(n => /The Mentalist/.test(n.name || '') && n.cw > 150 && n.role !== 'label'), { t: 60000, label: 'The Mentalist in Continue Watching' });
     const p = await c.playing({ t: 60000 }); x.check(near(p.pos, 605, 20), `resumed at ${p.pos.toFixed(1)}s`); } },
   { area: 'playback', name: 'next-episode', about: 'The end of an episode leads to the next one, and only the finished one is marked watched.', async run(x) {
     const c = await start(x); await c.send('scrubFinish', 2560000); x.step('20 seconds before the end'); const p = await until('episode 2', async () => { const p = await c.player(); if (p?.pos > 2570) await c.send('playNextEpisode'); return p && /E2\b/.test(p.episode) && p.playing && p.pos > 0 && p; }, { t: 90000, every: 2000 });
     await sleep(6000); const w = (await person(ANA)).watched; x.check(w.some(r => r.episode === 1) && !w.some(r => r.episode === 2), `watched: ${w.map(r => `S${r.season}E${r.episode}`).join() || 'nothing'}`); } },
-  { area: 'playback', name: 'external-player', about: 'Open in external player really opens VLC.', async run(x) {
+  { area: 'playback', windows: true, name: 'external-player', about: 'Open in external player really opens VLC.', async run(x) {
     const c = await start(x); const pids = () => [...execFileSync('tasklist', ['/FI', 'IMAGENAME eq vlc.exe', '/NH']).toString().matchAll(/vlc\.exe\s+(\d+)/g)].map(m => m[1]), before = pids();
     await c.page(`document.querySelector('[title="Open in external player"],[aria-label="Open in external player"]').click();1`); x.step('pressed the button');
     const v = await until('VLC to open', () => pids().length > before.length, { t: 20000 }); x.check(v, 'VLC opened'); try { execFileSync('taskkill', ['/PID', pids().filter(p => !before.includes(p))[0], '/F'], { stdio: 'pipe' }); } catch {} } },
-  { area: 'playback', name: 'external-player-dead-link', without: ['best-source-dead'], about: 'The link is dead when it goes to VLC: the viewer must be told, not left with nothing.', async run(x) {
+  { area: 'playback', windows: true, name: 'external-player-dead-link', without: ['best-source-dead'], about: 'The link is dead when it goes to VLC: the viewer must be told, not left with nothing.', async run(x) {
     const c = await start(x); await act('expire'); await c.page(`document.querySelector('[title="Open in external player"],[aria-label="Open in external player"]').click();1`); x.step('pressed the button with a dead link');
     await c.see(/open external player/i, { t: 25000, every: 200 }); x.check(true, 'told that it did not open'); } },
 ];

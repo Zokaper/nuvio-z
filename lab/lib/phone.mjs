@@ -1,0 +1,58 @@
+// One person on an Android phone or emulator. Same words as Client, so a scenario does not know the difference.
+import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import { Client, HOME, sleep, until, set } from './client.mjs';
+export const ADB = `${process.env.LOCALAPPDATA}/Android/Sdk/platform-tools/adb.exe`.replaceAll('\\', '/'), APP = 'com.nuvio.app.z.lab', APK = `${HOME}/phone/nuvio-lab.apk`;
+const EMULATOR = `${process.env.LOCALAPPDATA}/Android/Sdk/emulator/emulator.exe`;
+/** Phones the lab may use, by model. Never somebody's daily phone just because it is connected. */
+const ALLOWED = (process.env.LAB_PHONES || 'SM_G986B').split(',');
+export function devices() { return execFileSync(ADB, ['devices', '-l']).toString().split('\n').filter(l => /\sdevice\s/.test(l)).map(l => ({ id: l.split(/\s/)[0], model: l.match(/model:(\S+)/)?.[1] || '' })).map(d => ({ ...d, emulator: d.id.startsWith('emulator-') })).filter(d => d.emulator || ALLOWED.includes(d.model)); }
+/** The real phone when it is there and unlocked, otherwise an emulator, started if need be. `which`: auto, phone or emulator. */
+export async function device(which = 'auto', taken = []) {
+  const free = () => devices().filter(d => !taken.includes(d.id)), locked = d => /mDreamingLockscreen=true|isKeyguardShowing=true/.test(execFileSync(ADB, ['-s', d.id, 'shell', 'dumpsys window']).toString());
+  const real = which !== 'emulator' && free().find(d => !d.emulator); if (real && !locked(real)) return real; if (which === 'phone') throw new Error(real ? 'the phone is locked' : 'the phone is not connected');
+  if (!free().some(d => d.emulator)) { console.log('starting an emulator'); spawn(EMULATOR, ['-avd', process.env.LAB_AVD || 'S25plus', '-no-snapshot-save', '-no-audio', '-memory', '3072', '-read-only'], { detached: true, stdio: 'ignore' }).unref(); }
+  return until('the emulator', () => { const d = free().find(d => d.emulator); return d && execFileSync(ADB, ['-s', d.id, 'shell', 'getprop sys.boot_completed']).toString().trim() === '1' && d; }, { t: 180000, every: 3000 });
+}
+const unxml = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+export class Phone extends Client {
+  constructor(n, name, dev) { super(n, name); this.dev = dev; this.phone = true; }
+  adb(...a) { return execFileSync(ADB, ['-s', this.dev.id, ...a], { maxBuffer: 1e8, stdio: 'pipe' }); }
+  sh(c) { return this.adb('shell', c).toString(); }
+  async start({ fresh = true } = {}) {
+    if (!fs.existsSync(APK)) throw new Error('no phone build. Run: node lab.mjs build phone');
+    fs.mkdirSync(this.dir, { recursive: true }); const stamp = String(fs.statSync(APK).mtimeMs), mark = `${HOME}/phone/on-${this.dev.id.replace(/\W/g, '_')}`;
+    if (!this.sh('pm list packages --user 0').includes(APP) || !fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== stamp) { this.note(`installing on ${this.dev.model || this.dev.id}`); this.adb('install', '-r', '-d', '-g', APK); fs.writeFileSync(mark, stamp); }
+    this.sh(`am force-stop ${APP}`); if (fresh) this.sh(`pm clear --user 0 ${APP}`); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+    // The lab's servers, as seen from the phone, through this person's own line.
+    for (const [i, p] of [18200, 18400, 18401].entries()) this.adb('reverse', `tcp:${p}`, `tcp:${18800 + this.n * 10 + i}`);
+    this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
+    await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(); return this;
+  }
+  attach() { return this; }
+  get log() { return this.adb('logcat', '-d', '-v', 'time', '--uid', this.sh(`pm list packages -U --user 0 ${APP}`).match(/uid:(\d+)/)[1]).toString(); }
+  async alive() { return !!this.sh(`pidof ${APP} || true`).trim(); }
+  async tree() {
+    const x = this.sh('uiautomator dump /sdcard/lab.xml >/dev/null 2>&1; cat /sdcard/lab.xml; rm -f /sdcard/lab.xml');
+    return [...x.matchAll(/<node ([^>]*?)\/?>/g)].map(m => { const a = k => unxml(m[1].match(new RegExp(` ?${k}="([^"]*)"`))?.[1] || ''), b = a('bounds').match(/\d+/g)?.map(Number) || [0, 0, 0, 0], cls = a('class').split('.').pop();
+      return { w: 0, name: a('text'), desc: a('content-desc'), x: b[0], y: b[1], cw: b[2] - b[0], ch: b[3] - b[1], role: cls === 'EditText' ? 'text' : cls === 'Button' ? 'push button' : cls, st: 'showing' + (cls === 'EditText' ? ',editable' : '') + (a('clickable') === 'true' ? ',clickable' : '') }; });
+  }
+  async find(what, { nth = 0 } = {}) { return super.find(what, { nth }); }
+  async click(what, o = {}) {
+    const pick = typeof what === 'function' ? async () => what(await this.tree()) : () => this.find(what, o), label = o.label || what, [W, H] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
+    let n, tries = 0; await until(`"${label}" on ${this.name}'s phone`, async () => { n = await pick(); if (!n && o.scroll !== false && ++tries > 2 && tries < 14) this.sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.4} 250`); return n; }, { every: 500, ...o });
+    this.sh(`input tap ${Math.round(n.x + n.cw / 2)} ${Math.round(n.y + n.ch / 2)}`); this.note(`tapped "${label}"`); await sleep(o.after ?? 800); return n;
+  }
+  async type(text, into, o = {}) { if (into) await this.click(into, { after: 500, ...o }); this.sh('input keycombination 113 29'); this.sh(`input text '${text.replaceAll(' ', '%s')}'`); await sleep(400); }
+  async key(k) { this.sh(`input keyevent ${{ ENTER: 66, ESCAPE: 4, SPACE: 62 }[k] || k}`); await sleep(400); }
+  /** The player, from what the app tells Android about it. */
+  async player() {
+    const t = this.sh('dumpsys media_session; cat /proc/uptime'), up = +t.trim().split('\n').pop().split(' ')[0] * 1000, i = t.indexOf(`package=${APP}`); if (i < 0) return null;
+    const b = t.slice(i, i + 3000), s = b.match(/state=(?:\w+\()?(\d)\)?.*?position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/) || b.match(/state=\w+\((\d)\), position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/); if (!s) return null;
+    const playing = s[1] === '3'; return { playing, loading: s[1] === '6', overlay: false, pos: (+s[2] + (playing ? Math.max(0, up - +s[4]) * +s[3] : 0)) / 1000, title: b.match(/description=(.*)/)?.[1] || '', episode: b.match(/description=(.*)/)?.[1] || '', pill: '', problem: '', muted: true };
+  }
+  async page() { throw new Error('only Windows has a player page'); }
+  async send(cmd) { this.note(`player: ${cmd}`); if (cmd === 'toggle') this.sh('input keyevent 85'); else if (cmd === 'back') await this.back(); else throw new Error(`the phone cannot "${cmd}" yet`); }
+  async back() { this.sh('input keyevent 4'); await sleep(600); if (await this.player()) this.sh('input keyevent 4'); await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
+  async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }
+  async shot(file) { fs.writeFileSync(file, this.adb('exec-out', 'screencap', '-p')); }
+  stop() { clearInterval(this.timer); try { this.sh(`cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false; am force-stop ${APP}`); for (const p of [18200, 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
+}

@@ -12,6 +12,7 @@ for (const [n, who] of NAMES.entries()) {
   add(`${who}.jitter`, 0, 'how much that varies, in ms', net('jitter'));
   add(`${who}.speed`, 0, 'their line in megabits per second (0 = no limit)', net('speed'));
   add(`${who}.loss`, 0, 'percent of new connections that fail', net('loss'));
+  add(`${who}.on`, 'windows', `what ${who} uses (android = the real phone if it is there and unlocked, else an emulator)`, null, ['windows', 'android', 'phone', 'emulator']);
   add(`${who}.internet`, 'on', 'off cuts everything at once', v => { S.cut = v === 'off'; if (S.cut) for (const s of S.open) s.destroy(); }, ['on', 'off']);
 }
 for (const k of ['a', 'b', 'c', 'd']) {
@@ -41,6 +42,7 @@ add('outage.seconds', 40, 'how long the internet or the server stays away');
 add('window', '1180x760', 'size of a client\'s window');
 
 export const presets = {
+  phone: { 'ana.on': 'android' }, mixed: { 'ben.on': 'android' },
   'far-friend': { 'ben.ping': 350, 'ben.jitter': 80 }, 'hotel-wifi': { 'ana.ping': 120, 'ana.jitter': 150, 'ana.speed': 6, 'ana.loss': 5 }, 'train': { 'ana.ping': 200, 'ana.jitter': 400, 'ana.speed': 3, 'ana.loss': 20 },
   'slow-server': { 'backend.delay': 1500 }, 'tired-addon': { 'addon.delay': 9000 }, 'short-tokens': { 'account.token': 90 }, 'best-source-dead': { 'a.mode': 'refuse' }, 'best-source-slow': { 'a.speed': 1 },
 };

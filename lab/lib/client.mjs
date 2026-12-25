@@ -54,7 +54,9 @@ export class Client {
     const win = (await this.agent('/windows'))[n.w];
     for (let i = 0; i < 25 && n.y + n.ch / 2 > win.y + win.ch - 30; i++) { await this.agent(`/wheel?w=${n.w}&x=${win.x + Math.round(win.cw * 0.6)}&y=${win.y + Math.round(win.ch * 0.6)}&n=2`); await sleep(350); n = (await pick()) || n; }
     // Point first and look again: the side bar unfolds under the pointer, and pages slide in.
-    await this.agent('/hover?' + mid()); await sleep(350); n = (await pick()) || n; await this.agent(`/click?b=${o.button || 1}&` + mid()); this.note(`clicked "${label}"`); if (n.x < 90) await this.agent(`/hover?w=${n.w}&x=${win.x + win.cw - 60}&y=${win.y + win.ch - 60}`); await sleep(o.after ?? 600); return n;
+    await this.agent('/hover?' + mid()); await sleep(350);
+    for (let i = 0; i < 20; i++) { const was = `${n.x},${n.y}`; n = (await pick()) || n; if (`${n.x},${n.y}` === was) break; await this.agent('/hover?' + mid()); await sleep(300); } // rows move while a page fills
+    await this.agent(`/click?b=${o.button || 1}&` + mid()); this.note(`clicked "${label}"`); if (n.x < 90) await this.agent(`/hover?w=${n.w}&x=${win.x + win.cw - 60}&y=${win.y + win.ch - 60}`); await sleep(o.after ?? 600); return n;
   }
   async type(text, into, o = {}) { if (into) { await this.click(into, { after: 300, ...o }); await this.agent('/key?k=A&m=128'); } await this.agent(`/type?text=${encodeURIComponent(text)}`, 60000); await sleep(300); }
   async key(k) { await this.agent(`/key?k=${k}`); await sleep(400); }

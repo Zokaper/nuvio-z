@@ -22,7 +22,11 @@ That sentence is the whole request. What the agent does:
 
 A failure is run three times with the same seed, so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts.
 
-It tests **Windows only**. Shared code is covered for the other platforms too, their own screens and players are not. Say that with the verdict.
+The verdict says which platforms were tried. Repeat that when you report it: what was not tried is not tested.
+
+## Phones
+
+`node lab.mjs build phone` makes the Android app from the last commit (in its own worktree, `lab-mobile`), pointed at the lab and named `com.nuvio.app.z.lab`, so the real app and its account on that phone stay as they are. `--set ben.on=android` puts Ben on the S20+ when it is connected and unlocked, or else on an emulator that starts by itself. Other connected phones are never touched (`LAB_PHONES` lists the allowed models). **Never let the S20+ screen go off: only the maintainer can unlock it.** iPhone: `IPHONE.md`.
 
 ## Knobs
 
@@ -70,4 +74,4 @@ Files live in `%LOCALAPPDATA%\nuvio-lab`: `build`, `base`, `media`, `clients`, a
 
 ## Not covered yet
 
-Phones, TV and Mac. Trakt and other tracking. Downloads. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.
+iPhone, TV and Mac. Trakt and other tracking. Downloads. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.

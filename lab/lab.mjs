@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
-import { Client, HOME, pin, set, get, all as knobList } from './lib/client.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, built, stale } from './lib/setup.mjs';
+import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale } from './lib/setup.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
 const { LAB_ALLOW_STALE } = process.env;
@@ -21,7 +21,7 @@ function alarms(c, log) {
 const parse = t => Object.fromEntries((t || '').split(/,(?=[a-z.-]+(?:=|,|$))/).filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, 1] : [p.slice(0, i), p.slice(i + 1)]; }));
 async function once(s, dir, seed, turned = '', build = 'build') {
   fs.mkdirSync(dir, { recursive: true }); const clients = [], steps = [], t0 = Date.now(); let error = null;
-  const ctx = { seed, client: async (o = {}) => { const c = new Client(clients.length, names[clients.length]); clients.push(c); await c.start({ build, ...o }); return c; },
+  const ctx = { seed, client: async (o = {}) => { const n = clients.length, on = await knob(`${names[n]}.on`), c = on === 'windows' ? new Client(n, names[n]) : new Phone(n, names[n], null); clients.push(c); if (c.phone) c.dev = await device(on === 'android' ? 'auto' : on, clients.map(x => x.dev?.id)); await c.start({ build, ...o }); return c; },
     step: m => { steps.push([Date.now(), m]); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s ${m}`); }, check: (ok, m) => { steps.push([Date.now(), (ok ? 'ok: ' : 'WRONG: ') + m]); console.log(`       ${ok ? 'ok' : 'WRONG'}: ${m}`); if (!ok) throw new Error(m); } };
   try { await s.run(ctx); } catch (e) { error = e.message; console.log(`  FAILED: ${e.message}`); }
   const result = { name: s.name, about: s.about, seed, turned, ok: !error, error, seconds: Math.round((Date.now() - t0) / 1000), alarms: [], dir };
@@ -45,9 +45,9 @@ async function test() {
   const full = !rest.includes('--quick'), only = flag('in'), seed = +flag('seed', Date.now() % 100000), list = await all(), want = rest.filter(r => !r.startsWith('--')), hit = s => want.some(w => w === 'all' || s.area === w || s.name.startsWith(w));
   const mine = list.filter(hit); if (!mine.length) { console.log(`Nothing tests "${want.join(' ')}" yet. Write scenarios/<feature>.mjs first (README.md shows how), then run this again.`); return 2; }
   await up(); const old = stale(); if (old && !LAB_ALLOW_STALE) { console.log(`NOT TESTED: ${old}`); return 2; }
-  const names = only ? only.split(',') : full ? Object.keys(conditions) : quick, plan = [];
+  const names = only ? only.split(',') : full ? Object.keys(conditions) : quick, plan = [], phones = fs.existsSync(APK); if (!phones) console.log('no phone build, so Android is left out (node lab.mjs build phone)');
   for (const n of names) { const c = conditions[n]; if (!c) throw new Error(`no condition "${n}": ${Object.keys(conditions).join(', ')}`);
-    for (const s of mine) if (!(c.solo === false && !(s.people > 1)) && !(c.social === false && s.area === 'social') && !s.without?.includes(n)) for (let i = 0; i < (full ? c.times || 1 : 1); i++) plan.push([s, n, c, seed + i]); }
+    for (const s of mine) if (!(c.android && (s.windows || !phones)) && !(c.solo === false && !(s.people > 1)) && !(c.social === false && s.area === 'social') && !s.without?.includes(n)) for (let i = 0; i < (full ? c.times || 1 : 1); i++) plan.push([s, n, c, seed + i]); }
   if (full && !only) for (const s of list.filter(s => !hit(s) && !s.manual)) plan.push([s, 'normal', conditions.normal, seed, true]);
   const dir = `${HOME}/runs/${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}-${want.join('-')}`, rs = [], bad = r => !r.ok || r.alarms.length, t0 = Date.now(), base = fs.existsSync(`${HOME}/base/Nuvio Z Debug`);
   console.log(`${plan.length} runs of ${built()}`);
@@ -62,11 +62,11 @@ async function test() {
   }
   await pin({});
   const fresh = findings.filter(f => !f.before), verdict = !findings.length ? 'GOOD: nothing failed' : !fresh.length ? 'GOOD, but it has bugs the old build has too' : 'NOT GOOD';
-  const text = [verdict, `${rs.length} runs in ${Math.round((Date.now() - t0) / 60000)} min, ${built()}`, ...findings.map(f => `- ${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}. ${f.why}`), 'Tried on Windows only. Phones, TV and Mac were not tested.'];
+  const text = [verdict, `${rs.length} runs in ${Math.round((Date.now() - t0) / 60000)} min, ${built()}`, ...findings.map(f => `- ${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}. ${f.why}`), `Tried on ${['Windows', ...(rs.some(r => conditions[r.condition]?.android) ? ['Android'] : [])].join(' and ')}. ${rs.some(r => conditions[r.condition]?.android) ? 'iPhone' : 'Phones'}, TV and Mac were not tested.`];
   report(dir, rs, `<h2>${esc(verdict)}</h2>${text.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}`); fs.writeFileSync(`${dir}/verdict.txt`, text.join('\n')); console.log('\n' + text.join('\n') + `\n\n${path.resolve(dir, 'report.html')}`); return fresh.length ? 1 : 0;
 }
 if (cmd === 'up') { await up(); await leave(0);
-} else if (cmd === 'build') { build(rest[0]); await leave(0);
+} else if (cmd === 'build') { rest[0] === 'phone' ? buildPhone() : build(rest[0]); await leave(0);
 } else if (cmd === 'test') { await leave(await test());
 } else if (cmd === 'run') {
   const times = +flag('times', 1), seed0 = +flag('seed', Date.now() % 100000), setTo = flag('set', ''), sweep = flag('sweep'), list = await all(), pick = rest.length && rest[0] !== 'all' ? list.filter(s => rest.some(r => s.name.startsWith(r))) : list.filter(s => !s.manual);

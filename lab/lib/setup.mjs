@@ -1,13 +1,14 @@
 // Gets the lab ready: private backend, our session function, the fake servers, the agent and the app build.
-import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { HOME, get, sleep, until } from './client.mjs';
+import { spawn, execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { HOME, get, sleep, until } from './client.mjs';
 const here = path.resolve(import.meta.dirname, '..'), trees = path.resolve(here, '../..'), root = process.env.LAB_ROOT || (path.basename(trees) === '.claude-worktrees' ? path.dirname(trees) : trees);
 export const BACKEND = process.env.LAB_BACKEND || path.join(root, 'nuvio-z-backend'), DESKTOP = process.env.LAB_DESKTOP || [path.join(trees, 'sync-desktop'), path.join(root, 'nuviozdesktop')].find(fs.existsSync);
 const run = (f, a, o = {}) => execFileSync(f, a, { stdio: 'pipe', maxBuffer: 1e8, ...o }).toString(), git = (...a) => run('git', ['-C', DESKTOP, ...a]).trim();
 const ok = async f => { try { return !!(await f()); } catch { return false; } }, back = (f, a, log, o = {}) => { const fd = fs.openSync(`${HOME}/${log}`, 'w'); spawn(f, a, { detached: true, windowsHide: true, stdio: ['ignore', fd, fd], ...o }).unref(); };
 const jdk = () => process.env.LAB_JDK || fs.readdirSync(`${process.env.USERPROFILE}/.gradle/jdks`).filter(d => /jetbrains.*25/.test(d)).map(d => `${process.env.USERPROFILE}/.gradle/jdks/${d}`).find(d => fs.existsSync(`${d}/bin/javac.exe`));
 function agent() {
-  const src = `${here}/agent/src/lab`, files = fs.readdirSync(src).map(f => `${src}/${f}`), jar = `${HOME}/agent.jar`; if (fs.existsSync(jar) && files.every(f => fs.statSync(f).mtimeMs < fs.statSync(jar).mtimeMs)) return;
-  console.log('compiling the agent'); fs.rmSync(`${HOME}/classes`, { recursive: true, force: true }); run(`${jdk()}/bin/javac.exe`, ['-d', `${HOME}/classes`, ...files]); run(`${jdk()}/bin/jar.exe`, ['cfm', jar, `${here}/agent/MANIFEST.MF`, '-C', `${HOME}/classes`, '.']);
+  const src = `${here}/agent/src/lab`, files = fs.readdirSync(src).map(f => `${src}/${f}`), jar = `${HOME}/agent.jar`, now = createHash('sha1').update(files.map(f => fs.readFileSync(f, 'utf8').replaceAll('\r', '')).join()).digest('hex'), was = `${HOME}/agent.sha1`;
+  if (fs.existsSync(jar) && fs.existsSync(was) && fs.readFileSync(was, 'utf8') === now) return;
+  console.log('compiling the agent'); fs.rmSync(`${HOME}/classes`, { recursive: true, force: true }); run(`${jdk()}/bin/javac.exe`, ['-d', `${HOME}/classes`, ...files]); run(`${jdk()}/bin/jar.exe`, ['cfm', jar, `${here}/agent/MANIFEST.MF`, '-C', `${HOME}/classes`, '.']); fs.writeFileSync(was, now);
 }
 export async function up() {
   for (const f of ['A.mkv', 'B.mkv', 'CH.mkv', 'CUT.mkv']) if (!fs.existsSync(`${HOME}/media/${f}`)) throw new Error(`missing test film ${HOME}/media/${f}`);
@@ -23,10 +24,19 @@ export async function up() {
   if (!await ok(() => get('http://127.0.0.1:18200/seen'))) { console.log('starting the fake servers'); back(process.execPath, [`${here}/lib/server.mjs`], 'server.log', { env: { ...process.env, LAB_HOME: HOME } }); await until('the fake servers', () => ok(() => get('http://127.0.0.1:18200/seen')), { t: 15000 }); }
   console.log('the lab is up: http://127.0.0.1:18200/');
 }
+/** The phone app from the last commit of MOBILE: same code, but it talks to the lab and installs next to the real one. */
+export function buildPhone() {
+  const main = process.env.LAB_MOBILE || path.resolve(here, '..'), tree = path.join(path.dirname(main), 'lab-mobile'), g = (...a) => run('git', ['-C', main, ...a]).trim(), commit = g('rev-parse', 'HEAD');
+  if (!fs.existsSync(tree)) g('worktree', 'add', '--detach', tree, commit); else { run('git', ['-C', tree, 'checkout', '-q', '--', 'androidApp/build.gradle.kts']); run('git', ['-C', tree, 'checkout', '-q', '--detach', commit]); }
+  fs.writeFileSync(path.join(tree, 'local.properties'), [`sdk.dir=${process.env.LOCALAPPDATA.replaceAll('\\', '/')}/Android/Sdk`, 'NUVIO_SUPABASE_URL=http://127.0.0.1:18400', 'NUVIO_SUPABASE_ANON_KEY=lab', 'NUVIO_Z_BACKEND_URL=http://127.0.0.1:18401', 'NUVIO_Z_SUPABASE_PUBLISHABLE_KEY=lab'].join('\n'));
+  const f = path.join(tree, 'androidApp/build.gradle.kts'), t = fs.readFileSync(f, 'utf8'); if (!t.includes('"com.nuvio.app.z.debug"')) throw new Error('the app id moved in androidApp/build.gradle.kts'); fs.writeFileSync(f, t.replace('applicationId.set("com.nuvio.app.z.debug")', 'applicationId.set("com.nuvio.app.z.lab")'));
+  execFileSync('.\\gradlew.bat', [':androidApp:assembleFullDebug', '--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx5120M', '--console=plain', '-q'], { cwd: tree, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: 'C:/Program Files/Android/Android Studio/jbr', ANDROID_HOME: `${process.env.LOCALAPPDATA}/Android/Sdk` } });
+  const out = path.join(tree, 'androidApp/build/outputs/apk/full/debug'), apk = fs.readdirSync(out).find(f => f.endsWith('.apk')); fs.mkdirSync(`${HOME}/phone`, { recursive: true }); fs.copyFileSync(path.join(out, apk), `${HOME}/phone/nuvio-lab.apk`); fs.writeFileSync(`${HOME}/phone/from.json`, JSON.stringify({ commit: commit.slice(0, 9) })); console.log(`phone build ready: ${commit.slice(0, 9)}`);
+}
 /** Builds the desktop app as it is now in DESKTOP and keeps the build that was there as the old one, to compare with. */
 export function build(keep) {
   const at = { commit: git('rev-parse', '--short', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), changes: changes(), when: new Date().toString().slice(0, 21) }; console.log(`building ${DESKTOP} (${at.commit})`);
-  execFileSync(path.join(DESKTOP, 'gradlew.bat'), [':composeApp:createReleaseDistributable', '--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx6144M', '--console=plain', '-q'], { cwd: DESKTOP, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: jdk() } });
+  execFileSync('.\\gradlew.bat', [':composeApp:createReleaseDistributable', '--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx6144M', '--console=plain', '-q'], { cwd: DESKTOP, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: jdk(), NUVIO_DESKTOP_DEBUG_CHANNEL: 'true' } });
   const made = path.join(DESKTOP, 'composeApp/build/compose/binaries/main-release/app/Nuvio Z Debug'); if (!fs.existsSync(made)) throw new Error('the build made no app');
   if (keep !== '--keep-old' && fs.existsSync(`${HOME}/build`)) { fs.rmSync(`${HOME}/base`, { recursive: true, force: true }); fs.renameSync(`${HOME}/build`, `${HOME}/base`); }
   fs.rmSync(`${HOME}/build`, { recursive: true, force: true }); fs.cpSync(made, `${HOME}/build/Nuvio Z Debug`, { recursive: true }); fs.writeFileSync(`${HOME}/build/from.json`, JSON.stringify(at)); console.log(`ready: ${built()}`);

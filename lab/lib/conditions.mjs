@@ -12,6 +12,8 @@ export const conditions = {
   'slow-server':     { about: 'our server and the account server are slow', knobs: { 'backend.delay': 1200, 'account.delay': 1200 } },
   'server-down':     { about: 'our own server is down', knobs: { 'backend.mode': '500' }, social: false },
   'short-sign-in':   { about: 'the sign-in runs out every 90 seconds', knobs: { 'account.token': 90 } },
+  android:           { about: 'on an Android phone', knobs: { 'ana.on': 'android' }, android: true },
+  'windows-android': { about: 'one on Windows, the friend on an Android phone', knobs: { 'ben.on': 'android' }, solo: false, android: true },
   streamlined:       { about: 'Streamlined instead of Instant', knobs: { playback: 'Streamlined' } },
 };
 /** quick: about a normal pass and the two likeliest troubles. full: everything. */
