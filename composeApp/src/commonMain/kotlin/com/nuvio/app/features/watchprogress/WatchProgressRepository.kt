@@ -276,8 +276,11 @@ object WatchProgressRepository {
     private val metadataEnrichmentLock = SynchronizedObject()
     private val metadataEnrichmentAttempts = mutableMapOf<String, Int>()
     private val persistLock = SynchronizedObject()
+
+    @kotlin.concurrent.Volatile
+    private var isRestoring = false
     private var persistSequence = 0L
-    private var persistedSequence = 0L
+    private val persistedSequences = mutableMapOf<Int, Long>()
     private val pendingPersists = mutableMapOf<Int, PendingWatchProgressPayload>()
     private val payloadPreload = ProfilePreload<StoredWatchProgressPayload>()
     private val providerMetadataOverlay = ProviderProgressMetadataOverlay()
@@ -355,7 +358,7 @@ object WatchProgressRepository {
         }
         previousAccountJob.cancel()
         cancelMetadataResolution(resetProviderHistory = true)
-        hasLoaded = false
+        synchronized(persistLock) { hasLoaded = false }
         hasLoadedNuvioRemoteProgress = false
         currentProfileId = 1
         profileGeneration += 1L
@@ -376,7 +379,17 @@ object WatchProgressRepository {
             .takeIf { it.isNotEmpty() }
             ?.let(WatchProgressCodec::decodePayload)
 
+    /** Nothing may be saved from here on until the new state is complete: a late save would store half of it, or none. */
     private fun loadFromDisk(profileId: Int, preloaded: StoredWatchProgressPayload? = null) {
+        synchronized(persistLock) { isRestoring = true }
+        try {
+            restoreFromDisk(profileId, preloaded)
+        } finally {
+            isRestoring = false
+        }
+    }
+
+    private fun restoreFromDisk(profileId: Int, preloaded: StoredWatchProgressPayload?) {
         cancelMetadataResolution(resetProviderHistory = true)
         currentProfileId = profileId
         profileGeneration += 1L
@@ -1620,18 +1633,19 @@ object WatchProgressRepository {
     }
 
     private fun persist() {
-        val profileId = currentProfileId
-        val snapshot = PendingWatchProgressPayload(
+        // Copied and numbered in one step. Apart, two saves at once could be numbered the wrong way round, and the older copy
+        // won: something just removed came back (2026-12-25).
+        val (profileId, pending) = synchronized(persistLock) {
+            if (!hasLoaded || isRestoring) return
+            persistSequence += 1
+            currentProfileId to PendingWatchProgressPayload(
                 entries = localEntriesSnapshot(),
                 lastSuccessfulPushEpochMs = lastSuccessfulPushEpochMs,
                 deltaCursorEventId = deltaCursorEventId,
                 deltaInitialized = deltaInitialized,
                 dirtyProgressKeys = dirtyProgressKeysSnapshot(),
                 pendingRemovals = pendingRemovals.snapshot(),
-        )
-        val pending = synchronized(persistLock) {
-            persistSequence += 1
-            snapshot.copy(sequence = persistSequence).also { pendingPersists[profileId] = it }
+            ).copy(sequence = persistSequence).also { pendingPersists[currentProfileId] = it }
         }
         // The JSON encode and the SharedPreferences write run off the caller's dispatcher:
         // the player persists progress ticks from the main thread.
@@ -1645,8 +1659,9 @@ object WatchProgressRepository {
                 pendingRemovals = pending.pendingRemovals,
             )
             synchronized(persistLock) {
-                if (pending.sequence <= persistedSequence) return@synchronized
-                persistedSequence = pending.sequence
+                // Per profile: a save for the one just opened must not make the last save of the one just left look old.
+                if (pending.sequence <= (persistedSequences[profileId] ?: 0L)) return@synchronized
+                persistedSequences[profileId] = pending.sequence
                 WatchProgressStorage.savePayload(profileId, payload)
                 if (pendingPersists[profileId]?.sequence == pending.sequence) {
                     pendingPersists.remove(profileId)

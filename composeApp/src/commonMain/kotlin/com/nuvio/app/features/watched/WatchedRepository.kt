@@ -138,6 +138,10 @@ object WatchedRepository {
     private const val watchedDiagnosticSampleLimit = 10
 
     private val accountScopeLock = SynchronizedObject()
+    private val persistLock = SynchronizedObject()
+
+    @kotlin.concurrent.Volatile
+    private var isRestoring = false
     private var accountScopeJob: Job = SupervisorJob()
     private var accountScope = CoroutineScope(accountScopeJob + Dispatchers.Default)
     private val log = Logger.withTag("WatchedRepository")
@@ -209,7 +213,7 @@ object WatchedRepository {
         }
         previousAccountJob.cancel()
         extraKeysObserverJob = null
-        hasLoaded = false
+        synchronized(persistLock) { hasLoaded = false }
         currentProfileId = 1
         profileGeneration += 1L
         activeSource = WatchProgressSource.NUVIO_SYNC
@@ -248,7 +252,17 @@ object WatchedRepository {
         }.getOrDefault(StoredWatchedPayload())
     }
 
+    /** Nothing may be saved from here on until the new state is complete: a late save would store half of it, or none. */
     private fun loadFromDisk(profileId: Int, preloaded: StoredWatchedPayload? = null) {
+        synchronized(persistLock) { isRestoring = true }
+        try {
+            restoreFromDisk(profileId, preloaded)
+        } finally {
+            isRestoring = false
+        }
+    }
+
+    private fun restoreFromDisk(profileId: Int, preloaded: StoredWatchedPayload?) {
         currentProfileId = profileId
         profileGeneration += 1L
         activeSource = WatchProgressSource.NUVIO_SYNC
@@ -1285,7 +1299,12 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
         extraKeysObserverJob = null
     }
 
-    private fun persist() {
+    /** One at a time, or an older copy could be written over a newer one. */
+    private fun persist() = synchronized(persistLock) {
+        if (hasLoaded && !isRestoring) save()
+    }
+
+    private fun save() {
         val storedPayload = itemsStore.read { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
             val providerIds = buildSet {
                 addAll(providerItems.keys)

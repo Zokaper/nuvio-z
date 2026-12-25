@@ -53,8 +53,10 @@ evidence.** A friend's iPhone could not renew and was told the account was wrong
   - **A removal from Continue Watching could come back** if the store was reopened while it was being saved (`loadFromDisk`).
   - Developer row "Use WireGuard instead of LocalDevVPN" (iPhone, debug): hands over a set-up file and renews through a server inside Nuvio Z
     (`Zokaper/nuviozinstaller` `claude/wireguard-renewal`). **Never run on an iPhone.** The real set-up screens still need a design.
-- After 130 (in desktop 148): **"Try again" opened the same dead links**, so it could not help when all of them had died at once, for example
-  after the IP address changed. It asks for fresh ones now (`PlaybackLinkAges.noteExpired`).
+  - **"Try again" opened the same dead links**, so it could not help when all of them had died at once, for example
+    after the IP address changed. It asks for fresh ones now (`PlaybackLinkAges.noteExpired`).
+  - **Watch data is saved one at a time, and never while a profile is loading** (`persist` in both repositories). Two saves at once could end
+    with the older one on disk; the last save of a profile just left could be skipped; a late one could have stored an empty list.
 
 ## Unhappy paths, restarted (2026-12-23, unreleased)
 
