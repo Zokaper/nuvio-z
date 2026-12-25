@@ -12,7 +12,8 @@ today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuvi
 - **Found on its first day: on iPhone, "None of these sources would play" never appeared** (Debug 129, `nothing-works`; Android passes).
   When every source failed at once, the viewer was put back on the show's page with no word. `currentRoute` lags on iOS, so the effect that
   opens the error screen did not wake, and the return effect took it for the user leaving. That effect now answers the player's request first
-  (`answerManualSourceRequest` in `StreamDestination.kt`). Shared file; desktop needs it by merge. **Compiles; not yet seen working on an iPhone.**
+  (`answerManualSourceRequest` in `StreamDestination.kt`). Shared file, same change on desktop `5fec44540`.
+  **Works on the iPhone, 2026-12-26:** `nothing-works` 4 of 4, and `dead-link-skip` and `source-goes-silent` once each. Android passed on 2026-12-25.
 - `internet-drops` is left out on iPhone: the lab can only stop its own servers there, not the phone's internet. Offline on iPhone is untested.
 
 ## Upstream sync (2026-12-24, unreleased)
