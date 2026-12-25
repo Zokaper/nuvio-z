@@ -24,7 +24,9 @@ export class Phone extends Client {
     this.sh(`am force-stop ${APP}`); if (fresh) this.sh(`pm clear --user 0 ${APP}`); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
     // The lab's servers, as seen from the phone, through this person's own line.
     for (const [i, p] of [18200, 18400, 18401].entries()) this.adb('reverse', `tcp:${p}`, `tcp:${18800 + this.n * 10 + i}`);
-    this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
+    // Upright while the lab runs; its owner's own setting comes back in stop(), also after a run that was cut off.
+    const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (!fs.existsSync(kept)) fs.writeFileSync(kept, this.sh('settings get system accelerometer_rotation; settings get system user_rotation').trim().split(/\s+/).join(' '));
+    this.sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0'); this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
     await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(); return this;
   }
   attach() { return this; }
@@ -37,22 +39,30 @@ export class Phone extends Client {
   }
   async find(what, { nth = 0 } = {}) { return super.find(what, { nth }); }
   async click(what, o = {}) {
-    const pick = typeof what === 'function' ? async () => what(await this.tree()) : () => this.find(what, o), label = o.label || what, [W, H] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
+    const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st?.includes('showing'))) : () => this.find(what, o), label = o.label || what, [W, H] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
     let n, tries = 0; await until(`"${label}" on ${this.name}'s phone`, async () => { n = await pick(); if (!n && o.scroll !== false && ++tries > 2 && tries < 14) this.sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.4} 250`); return n; }, { every: 500, ...o });
     this.sh(`input tap ${Math.round(n.x + n.cw / 2)} ${Math.round(n.y + n.ch / 2)}`); this.note(`tapped "${label}"`); await sleep(o.after ?? 800); return n;
   }
-  async type(text, into, o = {}) { if (into) await this.click(into, { after: 500, ...o }); this.sh('input keycombination 113 29'); this.sh(`input text '${text.replaceAll(' ', '%s')}'`); await sleep(400); }
+  async type(text, into, o = {}) { if (into) await this.click(into, { after: 500, ...o }); this.sh('input keycombination 113 29'); this.sh(`input text '${text.replaceAll(' ', '%s')}'`); await sleep(400); if (/mInputShown=true/.test(this.sh('dumpsys input_method'))) { this.sh('input keyevent 4'); await sleep(500); } } // the keyboard covers half the page
   async key(k) { this.sh(`input keyevent ${{ ENTER: 66, ESCAPE: 4, SPACE: 62 }[k] || k}`); await sleep(400); }
   /** The player, from what the app tells Android about it. */
   async player() {
     const t = this.sh('dumpsys media_session; cat /proc/uptime'), up = +t.trim().split('\n').pop().split(' ')[0] * 1000, i = t.indexOf(`package=${APP}`); if (i < 0) return null;
-    const b = t.slice(i, i + 3000), s = b.match(/state=(?:\w+\()?(\d)\)?.*?position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/) || b.match(/state=\w+\((\d)\), position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/); if (!s) return null;
+    const b = t.slice(i, i + 3000), s = b.match(/state=(?:\w+\()?(\d)\)?.*?position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/) || b.match(/state=\w+\((\d)\), position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/); if (!s || '01'.includes(s[1])) return null;
     const playing = s[1] === '3'; return { playing, loading: s[1] === '6', overlay: false, pos: (+s[2] + (playing ? Math.max(0, up - +s[4]) * +s[3] : 0)) / 1000, title: b.match(/description=(.*)/)?.[1] || '', episode: b.match(/description=(.*)/)?.[1] || '', pill: '', problem: '', muted: true };
   }
   async page() { throw new Error('only Windows has a player page'); }
-  async send(cmd) { this.note(`player: ${cmd}`); if (cmd === 'toggle') this.sh('input keyevent 85'); else if (cmd === 'back') await this.back(); else throw new Error(`the phone cannot "${cmd}" yet`); }
+  async send(cmd, v = 0) {
+    this.note(`player: ${cmd} ${v || ''}`); const press = k => this.sh(`cmd media_session dispatch ${k}`);
+    if (cmd === 'toggle') return press('play-pause'); if (cmd === 'back') return this.back();
+    // Android only hands over the screen when it stands still, so: pause, bring up the buttons, press, play on.
+    const was = (await this.player())?.playing; if (was) { press('pause'); await sleep(500); } const want = { scrubFinish: 'Playback position', playNextEpisode: 'Next Episode' }[cmd]; if (!want) throw new Error(`the phone cannot "${cmd}" yet`);
+    const n = await until('the player buttons', async () => { const f = await this.find(want); if (!f) { const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number); this.sh(`input tap ${Math.round(Math.max(a, b) / 2)} ${Math.round(Math.min(a, b) * 0.2)}`); await sleep(500); } return f; }, { t: 20000 });
+    if (cmd === 'scrubFinish') { const total = (await this.texts()).map(t => t.match(/\/ (?:(\d+):)?(\d+):(\d+)$/)).find(Boolean), dur = ((+(total[1] || 0)) * 3600 + total[2] * 60 + +total[3]) * 1000, inset = n.cw * 0.0145; this.sh(`input tap ${Math.round(n.x + inset + (n.cw - 2 * inset) * v / dur)} ${Math.round(n.y + n.ch / 2)}`); await sleep(400); if (was) press('play'); }
+    else this.sh(`input tap ${n.x + n.cw / 2} ${n.y + n.ch / 2}`);
+  }
   async back() { this.sh('input keyevent 4'); await sleep(600); if (await this.player()) this.sh('input keyevent 4'); await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }
   async shot(file) { fs.writeFileSync(file, this.adb('exec-out', 'screencap', '-p')); }
-  stop() { clearInterval(this.timer); try { this.sh(`cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false; am force-stop ${APP}`); for (const p of [18200, 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
+  stop() { clearInterval(this.timer); try { this.sh(`cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false; am force-stop ${APP}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [18200, 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
 }

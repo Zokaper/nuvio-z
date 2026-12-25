@@ -1,4 +1,4 @@
-import { sleep, until, person, set, act, knob } from '../lib/client.mjs'; import { clean, befriend, enter, watching, gap, sql } from '../lib/steps.mjs';
+import { sleep, until, person, set, act, knob } from '../lib/client.mjs'; import { clean, befriend, enter, watching, gap, sql, live } from '../lib/steps.mjs';
 const ANA = 'ana@lab.test', BEN = 'ben@lab.test';
 async function two(x, { friends = true } = {}) { await clean([ANA, BEN]); if (friends) await befriend(ANA, BEN); const a = await x.client(), b = await x.client(); return [a, b]; }
 /** Ana watches with joining open to friends, Ben joins from the Social tab, and both play. */
@@ -7,13 +7,13 @@ async function party(x) {
   apart = await knob('party.apart');
   const [a, b] = await two(x); sql(`update public.social_profiles set default_join_policy='direct' where profile_id='${(await person(ANA)).profile}'`);
   await Promise.all([watching(a, ANA), enter(b, BEN)]); x.step('Ana is playing'); await b.click('Social');
-  await b.click(/^LIVE, A, Ana is/, { t: 20000, after: 1500 }); await b.click(/^(Join now|Join|Ask to join)$/, { t: 10000 }); x.step('Ben joins');
+  await b.see(live(b, 'Ana'), { t: 20000 }); if (!b.phone) await b.click(live(b, 'Ana'), { after: 1500 }); if (b.phone) await b.click(/^(Join|Ask to join)$/, { t: 10000, after: 1500 }); await b.click(/^(Join now|Join|Ask to join)$/, { t: 10000 }); x.step('Ben joins');
   await b.playing({ t: 90000 }); await until('both at the same place', async () => (await gap(a, b)) < apart, { t: 40000 }); x.check(true, 'playing together'); return [a, b];
 }
 export default [
   { area: 'social', people: 2, name: 'friend-sees-me', about: 'Ana presses play; Ben sees it live, and it goes away when she stops.', async run(x) {
-    const [a, b] = await two(x); await Promise.all([watching(a, ANA), enter(b, BEN)]); await b.click('Social'); const t = Date.now(); await b.see(/^LIVE, A, Ana is/, { t: 20000 }); x.check(true, `Ben sees Ana (${((Date.now() - t) / 1000).toFixed(1)}s)`);
-    await a.back(); const u = Date.now(); await until('it to go away', async () => !(await b.has(/^LIVE, A, Ana is/)), { t: 60000 }); x.check(true, `gone ${((Date.now() - u) / 1000).toFixed(1)}s after she stopped`); } },
+    const [a, b] = await two(x); await Promise.all([watching(a, ANA), enter(b, BEN)]); await b.click('Social'); const t = Date.now(); await b.see(live(b, 'Ana'), { t: 20000 }); x.check(true, `Ben sees Ana (${((Date.now() - t) / 1000).toFixed(1)}s)`);
+    await a.back(); const u = Date.now(); await until('it to go away', async () => !(await b.has(live(b, 'Ana'))), { t: 60000 }); x.check(true, `gone ${((Date.now() - u) / 1000).toFixed(1)}s after she stopped`); } },
   { area: 'social', people: 2, name: 'party-in-step', about: 'Watch Together: play, pause and skips reach the friend.', async run(x) {
     const [a, b] = await party(x); await a.send('toggle'); await until('Ben to pause too', async () => !(await b.player()).playing, { t: 10000 }); x.check(true, 'pause arrives');
     await a.send('toggle'); await b.playing({ t: 15000 }); await a.send('scrubFinish', 1500000); await until('Ben to follow the skip', async () => (await b.player()).pos > 1495 && (await gap(a, b)) < apart, { t: 30000 }); x.check(true, 'skip arrives');

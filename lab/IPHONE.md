@@ -7,6 +7,8 @@ Checked 2026-12-25 by reading the code, not by running it:
 - The library our installer already uses (`idevice` 0.1.68, `nuviozinstaller/Cargo.toml`) has `xctest` (starts a test runner on the phone), `wda` and `wda_bridge` (tap, type, swipe, screenshot, the screen as text, through a localhost address), `os_trace_relay` (logs) and `crashreportcopymobile`. They are features we do not switch on today. No Mac is needed to drive the phone.
 - `nuviozinstaller/core` already signs and installs apps on this phone from this PC.
 
+Seen on the maintainer's test iPhone the same day (cable, read only): iPhone 14 Pro, iOS 26.5, trusts this PC, **Developer Mode on**. Two of its three app places are taken (Nuvio Z stable and debug, both 0.5.4), so there is room for the helper **or** a lab build, not both. Either one of the two goes, or a paid Apple account signs. Appium's ready-made `WebDriverAgentRunner-Runner.zip` exists for real devices (v16.15.3). Nothing has been put on the phone.
+
 Steps:
 
 1. **WebDriverAgent**, Appium's helper app that presses the buttons. Take the prebuilt runner from its GitHub releases, or build it in one of our Mac workflows. Sign and install it with our own signer.

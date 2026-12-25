@@ -15,17 +15,19 @@ export async function befriend(...emails) {
 }
 export async function enter(c, email) {
   await c.signIn(email);
-  await until('Home', async () => { const t = await c.texts(); if (t.includes('Skip for now')) { await c.click('Skip for now'); return false; } return t.includes('View Details') && t.includes('Library'); }, { t: 60000, every: 700 });
+  await until('Home', async () => { const t = await c.texts(); if (t.includes('Skip for now')) { await c.click('Skip for now'); return false; } return (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); }, { t: 60000, every: 700 });
 }
 /** Search for a series and open its page. Films with the same name come first in the results, so look under the series heading. */
 export async function openShow(c, title) {
-  await c.click('Search'); await c.type(title, t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' });
+  await c.click('Search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' });
   await sleep(2500);
-  await c.click(t => { const h = t.find(x => /^Popular • Series$/.test(x.name || '')); return h && t.find(x => x.name === title && x.ch > 100 && x.y > h.y); }, { label: `the series ${title}` });
+  const open = () => c.click(t => { const h = t.find(x => /^Popular • Series$/.test(x.name || '')); return h && t.find(x => (x.name === title || x.desc === title) && x.ch > 100 && x.y > h.y); }, { label: `the series ${title}` });
+  // Results keep sliding in; a press that hit nothing is pressed again, as anybody would.
+  await open(); if (!await c.see(/^(Play|Resume)/, { t: 8000 }).catch(() => null)) await open();
   await c.see(/^(Play|Resume)/, { t: 20000 }); await sleep(800);
 }
 /** Instant, Streamlined or Classic, chosen in Settings as a person would. */
-export async function mode(c, name) { await c.click('Settings'); await c.click(/^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await c.click('Home'); }
+export async function mode(c, name) { await c.click('Settings'); await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await c.click('Home'); }
 /** A client signed in, in the given playback mode, playing the first episode of a show. */
 export async function watching(c, email, { how, show } = {}) {
   how ??= await knob('playback'); show ??= await knob('show');
@@ -33,3 +35,5 @@ export async function watching(c, email, { how, show } = {}) {
 }
 /** The place on both screens, read at the same moment. */
 export const gap = async (a, b) => { const [p, q] = await Promise.all([a.player(), b.player()]); return p && q ? Math.abs(p.pos - q.pos) : Infinity; };
+/** The words on a friend's live card: one label on Windows, separate lines on a phone. */
+export const live = (c, name) => c.phone ? `${name} is watching` : new RegExp(`^LIVE, ${name[0]}, ${name} is`);

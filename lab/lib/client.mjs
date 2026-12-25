@@ -49,7 +49,7 @@ export class Client {
   see(what, o = {}) { return until(`"${what}" on ${this.name}'s screen`, () => this.find(what, o), o); }
   /** Click something by its words, or by a function that picks it out of the tree. Scrolls to it when it is below the fold. */
   async click(what, o = {}) {
-    const pick = typeof what === 'function' ? async () => what(await this.tree()) : () => this.find(what, o), label = o.label || what;
+    const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st?.includes('showing'))) : () => this.find(what, o), label = o.label || what;
     let n = await until(`"${label}" on ${this.name}'s screen`, pick, o); const mid = () => `w=${n.w}&x=${Math.round(n.x + n.cw / 2)}&y=${Math.round(n.y + n.ch / 2)}`;
     const win = (await this.agent('/windows'))[n.w];
     for (let i = 0; i < 25 && n.y + n.ch / 2 > win.y + win.ch - 30; i++) { await this.agent(`/wheel?w=${n.w}&x=${win.x + Math.round(win.cw * 0.6)}&y=${win.y + Math.round(win.ch * 0.6)}&n=2`); await sleep(350); n = (await pick()) || n; }
