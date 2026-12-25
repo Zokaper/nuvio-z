@@ -1,0 +1,54 @@
+// Every setting of the lab, in one list. Add a line here and it exists everywhere: `lab set`, `run --set`, `run --sweep`,
+// x.set() in a scenario, and the page at http://127.0.0.1:18200/. A knob either turns something (`turn`) or is just read by scenarios.
+import { SRC, G, dropSource } from './sources.mjs'; import { F } from './accounts.mjs';
+export const NAMES = ['ana', 'ben', 'cyd', 'dia'];
+export const nets = {}, Z = { mode: 'ok', delay: 0, jitter: 0 }, knobs = {}, pinned = {};
+const SOURCE_MODES = ['ok', 'freeze', 'refuse', 'hang', 'hangbody', '403', '404', '500', '503', 'html', 'empty', 'garbage', 'loop'];
+const add = (name, def, about, turn, options) => { knobs[name] = { name, def, value: def, about, turn, options, number: typeof def === 'number' }; };
+
+for (const [n, who] of NAMES.entries()) {
+  const S = nets[n] = { ping: 0, jitter: 0, speed: 0, loss: 0, cut: false, open: new Set() }, net = k => v => { S[k] = v; };
+  add(`${who}.ping`, 0, `${who}'s round trip to everything, in ms`, net('ping'));
+  add(`${who}.jitter`, 0, 'how much that varies, in ms', net('jitter'));
+  add(`${who}.speed`, 0, 'their line in megabits per second (0 = no limit)', net('speed'));
+  add(`${who}.loss`, 0, 'percent of new connections that fail', net('loss'));
+  add(`${who}.internet`, 'on', 'off cuts everything at once', v => { S.cut = v === 'off'; if (S.cut) for (const s of S.open) s.destroy(); }, ['on', 'off']);
+}
+for (const k of ['a', 'b', 'c', 'd']) {
+  const s = SRC[k];
+  add(`${k}.mode`, 'ok', `what source ${k.toUpperCase()} (${s.res}, ${s.gb} GB) does`, v => { s.mode = v; if (v !== 'ok') dropSource(k); }, SOURCE_MODES);
+  add(`${k}.speed`, 0, 'megabits per second (0 = no limit)', v => { s.bps = v * 125000; });
+  add(`${k}.delay`, 0, 'ms before it answers', v => { s.delay = v; });
+}
+add('sources.order', 'abcd', 'which sources the add-on lists, best first (y has chapters, x is another cut)', v => { G.order = [...v]; });
+add('sources.subtitles', 'good,late,early,drift,wrong', 'subtitle files it offers', v => { G.subs = v; });
+add('addon.mode', 'ok', 'the add-on itself', v => { G.addon = v; }, ['ok', 'hang', 'empty', '500']);
+add('addon.delay', 300, 'ms before it answers', v => { G.addonDelay = v; });
+add('backend.mode', 'ok', 'our own server: Social and Watch Together', v => { Z.mode = v; }, ['ok', '500', 'hang']);
+add('backend.delay', 0, 'ms added to each request', v => { Z.delay = v; });
+add('account.mode', 'ok', 'the Nuvio account server', v => { F.mode = v; }, ['ok', '500', 'hang', '401']);
+add('account.delay', 0, 'ms added to each request', v => { F.delay = v; });
+add('account.token', 3600, 'seconds a sign-in stays valid before it must be renewed', v => { F.ttl = v; });
+// Read by scenarios.
+add('playback', 'Instant', 'playback mode the clients use', null, ['Instant', 'Streamlined', 'Classic']);
+add('show', 'The Mentalist', 'series they open');
+add('party.apart', 2, 'seconds two people may be apart in a party');
+add('party.minutes', 0.5, 'how long a party is watched for drifting');
+add('chaos.minutes', 2, 'how long the random faults last');
+add('chaos.pause', 5, 'longest quiet spell between two of them, in seconds');
+add('pause.seconds', 8, 'how long the viewer is away before pressing play again');
+add('outage.seconds', 40, 'how long the internet or the server stays away');
+add('window', '1180x760', 'size of a client\'s window');
+
+export const presets = {
+  'far-friend': { 'ben.ping': 350, 'ben.jitter': 80 }, 'hotel-wifi': { 'ana.ping': 120, 'ana.jitter': 150, 'ana.speed': 6, 'ana.loss': 5 }, 'train': { 'ana.ping': 200, 'ana.jitter': 400, 'ana.speed': 3, 'ana.loss': 20 },
+  'slow-server': { 'backend.delay': 1500 }, 'tired-addon': { 'addon.delay': 9000 }, 'short-tokens': { 'account.token': 90 }, 'best-source-dead': { 'a.mode': 'refuse' }, 'best-source-slow': { 'a.speed': 1 },
+};
+export function set(name, value) {
+  const k = knobs[name]; if (!k) { const near = Object.keys(knobs).filter(x => x.includes(name.split('.').pop())); throw new Error(`no knob "${name}"` + (near.length ? `; did you mean ${near.slice(0, 6).join(', ')}?` : '')); }
+  const v = k.number ? Number(value) : String(value); if (k.number && !Number.isFinite(v)) throw new Error(`${name} needs a number`); if (k.options && !k.options.includes(v)) throw new Error(`${name} is one of ${k.options.join(', ')}`);
+  k.value = v; k.turn?.(v);
+}
+/** Everything back to normal, except what was pinned with --set: that holds for the whole run, whatever the scenarios do. */
+export function reset() { for (const k of Object.values(knobs)) set(k.name, pinned[k.name] ?? k.def); }
+export const list = () => Object.values(knobs).map(({ turn, ...k }) => ({ ...k, pinned: k.name in pinned }));

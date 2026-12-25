@@ -1,0 +1,73 @@
+# The lab
+
+Real copies of the Windows app, used the way a person uses them, against servers we control. For finding bugs, above all the ones that only happen sometimes.
+
+Nothing in the app is changed for it: `agent.jar` is loaded next to a normal build, points it at the lab's servers and presses its buttons. The computer's own mouse and keyboard stay free. No real account, no real source and none of our hosted servers are used.
+
+## "The feature is done, test it, merge if it's good"
+
+That sentence is the whole request. What the agent does:
+
+1. **Write what the feature should do** as scenarios in `scenarios/<feature>.mjs`, if they are not there yet: the normal use, each way it can go wrong, and two people if it touches Social or Watch Together. A scenario is a few lines, see below. A bug that was reported gets a scenario too, and it should fail on the old build.
+2. `node lab.mjs build` builds the desktop code as it is now. The build that was there becomes the old one, to compare with.
+3. `node lab.mjs test <feature>` starts whatever is not running, tries the feature in every condition in `lib/conditions.mjs`, then goes once over everything else. `--quick` is for while you are still working on it, never for the merge.
+4. Read the verdict, and look at the screenshots in the report even when it says GOOD.
+
+| Verdict | What to do |
+| --- | --- |
+| `GOOD: nothing failed` | Merge, if the maintainer asked for that. Say what was tried. |
+| `GOOD, but it has bugs the old build has too` | Merge, and name those bugs. |
+| `NOT GOOD` | Do not merge. Fix it, build, test again. Never make a check looser to get past it: if a check is wrong, say so and say why. |
+| `NOT TESTED` | The build is older than the code. Build first. |
+
+A failure is run three times with the same seed, so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts.
+
+It tests **Windows only**. Shared code is covered for the other platforms too, their own screens and players are not. Say that with the verdict.
+
+## Knobs
+
+Everything the lab can change is one list in `lib/knobs.mjs`: each person's ping, jitter, speed and loss, what each source does, delays on every server, how long a sign-in lasts, and numbers the scenarios use. `node lab.mjs knobs` prints them.
+
+```
+node lab.mjs run party --set ben.ping=400,a.mode=freeze      hold them for a whole run
+node lab.mjs run party-in-step --sweep ben.ping=0,150,400,800      once for each value
+node lab.mjs run chaos --times 20                            twenty different seeds
+node lab.mjs run chaos --seed 7                              that one again
+node lab.mjs set far-friend                                  while it runs, by name of a preset
+```
+
+The same knobs are on a page, http://127.0.0.1:18200/, for turning them while looking. A new knob is one `add(...)` line, and then it exists in all of these.
+
+## By hand
+
+`node lab.mjs open 0 ana@lab.test` and `open 1 ben@lab.test` start two people (any e-mail works, any password but `wrong`). `do 0 texts`, `do 0 click "Library"`, `do 0 player`, `do 0 shot C:/x.png` look and press. `close` ends them.
+
+## A scenario
+
+```js
+export default [{ area: 'social', people: 2, name: 'my-feature', about: 'One sentence about what must be true.', async run(x) {
+  await clean(['ana@lab.test']);                 // blank account, everything working
+  const a = await x.client();                    // a fresh app
+  await watching(a, 'ana@lab.test');             // signed in and playing
+  await a.click('Some button');
+  x.check(await a.has('Some words'), 'says it'); // stops here if it is not so
+} }];
+```
+
+`area` groups them (`test social`), `people: 2` lets the two-person conditions apply, `without: ['...']` leaves out a condition that makes no sense, `manual: true` keeps it out of `all`. Steps are in `lib/steps.mjs`, everything a client can do in `lib/client.mjs`. Whatever the scenario does, a run also fails on: a crash or exception in the log, a spinner over 45 seconds with no words, the app freezing, the app gone.
+
+## Pieces
+
+| | |
+| --- | --- |
+| 18200 | fake add-on and file server, and the knobs (`lib/sources.mjs`, `lib/server.mjs`) |
+| 18400 | fake Nuvio account server (`lib/accounts.mjs`) |
+| 18401 | the way to the **real** Social backend, running privately in Docker from `nuvio-z-backend`'s own migrations |
+| 18700+ | one internet connection per person, where ping, speed, loss and cuts happen |
+| 18500+, 18600+ | the agent inside each app, and its player page |
+
+Files live in `%LOCALAPPDATA%\nuvio-lab`: `build`, `base`, `media`, `clients`, and `runs` with every report. Four short test films with a clock in the picture must be in `media` (`A.mkv`, `B.mkv`, `CH.mkv`, `CUT.mkv`).
+
+## Not covered yet
+
+Phones, TV and Mac. Trakt and other tracking. Downloads. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.
