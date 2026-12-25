@@ -141,8 +141,19 @@ class PlaybackUrlCredentialsTest {
     }
 
     @Test
+    fun aRenewedLinkIsNotOldAndAKnownLinkKeepsItsAge() {
+        val url = "https://debrid.example/made-just-now"
+        PlaybackLinkAges.noteIfUnknown(url, nowMs = 0L)
+        PlaybackLinkAges.noteIfUnknown(url, nowMs = PlaybackLinkAges.OLD_AFTER_MS)
+        assertEquals(false, PlaybackLinkAges.isOld(url, nowMs = PlaybackLinkAges.OLD_AFTER_MS - 1))
+        assertEquals(true, PlaybackLinkAges.isOld(url, nowMs = PlaybackLinkAges.OLD_AFTER_MS))
+    }
+
+    @Test
     fun aLinkHandedOutLongAgoIsRenewedBeforeItEverPlayed() {
         assertEquals(CredentialRefreshDecision.Refresh, decide(plain, isOldLink = true))
+        // Renewed to start, paused within the first minute, picked up hours later: nothing was earned back.
+        assertEquals(CredentialRefreshDecision.Refresh, decide(plain, hasPlayed = true, isOldLink = true, used = 1))
         assertEquals(CredentialRefreshDecision.Decline, decide(plain))
     }
 

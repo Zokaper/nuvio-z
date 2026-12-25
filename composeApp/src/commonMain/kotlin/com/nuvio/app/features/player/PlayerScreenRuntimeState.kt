@@ -466,6 +466,9 @@ internal class PlayerScreenRuntime(
     var credentialRefreshesUsed by mutableStateOf(0)
     val linkRenewalBudget = LinkRenewalBudget()
 
+    /** The length of the file being reopened on a renewed link, so the time bar does not read "ended" until it is reported again. */
+    var reopenedDurationMs by mutableStateOf(0L)
+
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
     var showVideoSettingsModal by mutableStateOf(false)

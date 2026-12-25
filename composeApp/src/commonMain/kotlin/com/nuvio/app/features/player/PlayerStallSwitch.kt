@@ -19,6 +19,7 @@ import com.nuvio.app.features.playback.awaitSwappedFile
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.watchparty.WatchPartyRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.stall_not_now
@@ -122,6 +123,9 @@ internal fun PlayerScreenRuntime.BindStallSwitchEffect() {
             null -> return@LaunchedEffect
             is StallNotice.Offer -> {
                 delay(OFFER_VISIBLE_MS)
+                // Still stopped: whoever stepped away has to find it when they are back, not a spinner with no way on.
+                snapshotFlow { playbackSnapshot.isLoading && shouldPlay && errorMessage == null && !connectionLost }
+                    .first { waiting -> !waiting }
                 stallSnoozedUntilMs = stallNowMs() + SNOOZE_MS
             }
             is StallNotice.Switched -> delay(SWITCHED_VISIBLE_MS)

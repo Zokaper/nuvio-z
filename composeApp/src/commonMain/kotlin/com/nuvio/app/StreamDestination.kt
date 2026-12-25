@@ -1781,12 +1781,13 @@ internal fun StreamDestination(
      * Starts the automatic path on a chosen quality row. Streamlined supplies the
      * user's current answer; Instant supplies a fresh connection-based answer.
      */
-    fun startAutoSelectedPlayback(option: PlaybackQualityOption) {
+    fun startAutoSelectedPlayback(option: PlaybackQualityOption, unattended: Boolean = false) {
         when (
             val result = PlaybackSourceSelector.selectWithLowerRows(
                 option = option,
                 options = playbackQualityOptions,
                 context = playbackSelectionContext,
+                unattended = unattended,
             )
         ) {
             is PlaybackSelectionResult.Play -> {
@@ -2182,7 +2183,7 @@ internal fun StreamDestination(
             giveUpToSourceList(path = "instant_no_option")
             return@LaunchedEffect
         }
-        startAutoSelectedPlayback(option)
+        startAutoSelectedPlayback(option, unattended = true)
     }
 
     // Instant and Streamlined must never leave the user reading the source list

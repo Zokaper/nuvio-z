@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.downloads.LocalPlaybackPolicy
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -26,14 +28,16 @@ import kotlin.time.TimeSource
  * seeks back to the last position re-open the stream, and when those run out the caller fails
  * the source through the normal error path.
  *
- * Ends at or beyond [COMPLETION_FRACTION] of the duration pass through untouched - that is the
- * same threshold that counts an item as watched, so a file whose container over-reports its
- * duration still ends the way it always did.
+ * Ends at or beyond [COMPLETION_FRACTION] of the duration are more likely real, because containers over-report
+ * their duration. They used to pass untouched, and a link that died in the last tenth took the ending with it
+ * (2026-12-25). Such an end is now opened once more at the same place: a fresh copy that stops there too is
+ * really over ([StreamTailCuts]).
  */
 internal class PrematureEndOfStreamGuard(
     private val maxRecoveries: Int = MAX_RECOVERIES,
     private val recoveryTimeoutMs: Long = RECOVERY_TIMEOUT_MS,
     private val progressResetMs: Long = PROGRESS_RESET_MS,
+    private val tailCuts: StreamTailCuts = StreamTailCuts.shared,
 ) {
     sealed interface Decision {
         /** Deliver the snapshot unchanged. */
@@ -99,11 +103,15 @@ internal class PrematureEndOfStreamGuard(
             }
             // Opened again after it was given up on, so another end is a new failure to report.
             if (snapshot.isPlaying) failed = false
+            tailCuts.noteAlive(snapshot)
             return Decision.Pass
         }
 
         val jumped = seeks != null && jumpedToTheEnd(snapshot, nowMs)
-        if (!jumped && !isPremature(snapshot)) return Decision.Pass
+        // Reading a file on this device cannot be cut short, and a player that keeps no seeks reports its own errors.
+        val isCutTail = !jumped && !isPremature(snapshot) && seeks != null && isShortOfTheEnd(snapshot) &&
+            !LocalPlaybackPolicy.isLocalSource(sourceKey) && !tailCuts.isSameEnd(snapshot, sourceKey)
+        if (!jumped && !isPremature(snapshot) && !isCutTail) return Decision.Pass
         val isLost = jumped || !seekHasLanded
         placeMs = if (isLost) intendedMs() ?: snapshot.positionMs else snapshot.positionMs
         if (failed) return Decision.Suppress
@@ -116,7 +124,8 @@ internal class PrematureEndOfStreamGuard(
 
         // The server has just refused the place asked for, so asking the same link again only costs time.
         // Failing at once reaches the fresh link, or the next source, within a second or two.
-        if (jumped || recoveries >= maxRecoveries) {
+        if (jumped || isCutTail || recoveries >= maxRecoveries) {
+            if (isCutTail) tailCuts.note(snapshot, sourceKey)
             failed = true
             recoveryStartedAtMs = null
             return Decision.Fail(
@@ -204,12 +213,48 @@ internal class PrematureEndOfStreamGuard(
                 snapshot.durationMs >= MIN_REAL_DURATION_MS &&
                 snapshot.positionMs < snapshot.durationMs * COMPLETION_FRACTION
 
+        private const val END_SLACK_MS = 10_000L
+
+        private fun isShortOfTheEnd(snapshot: PlayerPlaybackSnapshot): Boolean =
+            snapshot.durationMs >= MIN_REAL_DURATION_MS && snapshot.positionMs < snapshot.durationMs - END_SLACK_MS
+
         /** What everything downstream sees while the guard holds a premature end. */
         fun masked(
             snapshot: PlayerPlaybackSnapshot,
             positionMs: Long = snapshot.positionMs,
         ): PlayerPlaybackSnapshot =
             snapshot.copy(isEnded = false, isPlaying = false, isLoading = true, positionMs = positionMs)
+    }
+}
+
+/** Where a file last stopped close to its end. Kept apart from the guard, which desktop makes anew for every link. */
+internal class StreamTailCuts {
+    private var url: String? = null
+    private var positionMs = 0L
+    private var durationMs = 0L
+    private var reopened = false
+
+    fun note(snapshot: PlayerPlaybackSnapshot, sourceKey: String) {
+        url = sourceKey
+        positionMs = snapshot.positionMs
+        durationMs = snapshot.durationMs
+        reopened = false
+    }
+
+    /** Whether the same file, opened again since, has stopped at the same place. */
+    fun isSameEnd(snapshot: PlayerPlaybackSnapshot, sourceKey: String): Boolean {
+        if (url == null || abs(snapshot.durationMs - durationMs) > SAME_MS || abs(snapshot.positionMs - positionMs) > SAME_MS) return false
+        return reopened || sourceKey != url
+    }
+
+    /** The same address may be opened again, so a new link is not the only sign of a second attempt. */
+    fun noteAlive(snapshot: PlayerPlaybackSnapshot) {
+        if (url != null && snapshot.isPlaying && !snapshot.isLoading && snapshot.durationMs > 0L) reopened = true
+    }
+
+    companion object {
+        val shared = StreamTailCuts()
+        private const val SAME_MS = 5_000L
     }
 }
 

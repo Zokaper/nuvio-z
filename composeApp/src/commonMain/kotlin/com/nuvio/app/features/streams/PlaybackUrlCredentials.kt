@@ -87,6 +87,10 @@ internal enum class CredentialRefreshDecision {
  * for a fresh link to it (2026-12-25). The same goes for a link handed out long ago ([isOldLink]): a
  * backup is often hours old by the time it is needed.
  *
+ * ⚠ **An old link is renewed even when the budget is spent.** A link needs ten minutes to grow old, so this cannot
+ * loop, and the budget is only earned back by playing: an episode paused in its first minute and picked up hours
+ * later had none left (2026-12-25).
+ *
  * [lastAttemptedUrl] is kept for the one case it does answer honestly - the same URL failing
  * twice without a successful mint in between - but it can only ever refuse, never permit.
  */
@@ -103,7 +107,7 @@ internal fun credentialRefreshDecision(
         return CredentialRefreshDecision.Decline
     }
     if (isRefreshInFlight) return CredentialRefreshDecision.AwaitInFlight
-    if (refreshesUsed >= MAX_CREDENTIAL_REFRESHES) return CredentialRefreshDecision.Decline
+    if (!isOldLink && refreshesUsed >= MAX_CREDENTIAL_REFRESHES) return CredentialRefreshDecision.Decline
     if (lastAttemptedUrl == failedUrl) return CredentialRefreshDecision.Decline
     return CredentialRefreshDecision.Refresh
 }

@@ -1153,6 +1153,31 @@ class PlaybackQualityOptionsTest {
     }
 
     @Test
+    fun aRowNobodyChoseGivesWayToTheNextOneThatIsReady() {
+        fun ready(name: String, resolution: VideoResolution, gigabytes: Double, cached: Boolean) =
+            candidate(name, resolution, gigabytes).let { it.copy(facts = it.facts.copy(isDebridReady = cached)) }
+        val context = PlaybackSelectionContext(isEpisode = true, runtimeMinutes = 45)
+        val options = PlaybackQualityOptions.build(
+            listOf(
+                ready("uhd-waiting", VideoResolution.UHD_2160, 6.0, cached = false),
+                ready("fhd-ready", VideoResolution.FULL_HD_1080, 2.0, cached = true),
+                ready("hd-ready", VideoResolution.HD_720, 0.8, cached = true),
+            ),
+            context,
+        )
+        val top = options.first { it.resolution == VideoResolution.UHD_2160 && it.variant != PlaybackQualityOption.Variant.BEST }
+        val play = PlaybackSourceSelector.selectWithLowerRows(top, options, context, unattended = true) as PlaybackSelectionResult.Play
+        assertEquals("fhd-ready", play.stream.name)
+        assertEquals(listOf<String?>("hd-ready"), play.fallbacks.map { it.name })
+        // Whoever tapped the row is asked first.
+        assertEquals(true, PlaybackSourceSelector.selectWithLowerRows(top, options, context) is PlaybackSelectionResult.AskUncached)
+        // Nothing ready anywhere: ask, never start a placeholder.
+        val waiting = PlaybackQualityOptions.build(listOf(ready("only", VideoResolution.HD_720, 0.8, cached = false)), context)
+        val none = PlaybackSourceSelector.selectWithLowerRows(waiting.last(), waiting, context, unattended = true)
+        assertEquals(true, none is PlaybackSelectionResult.AskUncached)
+    }
+
+    @Test
     fun dolbyVisionOnlyFilesAreLeftOutWhereTheyCannotBeShown() {
         fun ranged(name: String, quality: String, vararg range: String) =
             candidate(name, VideoResolution.UHD_2160, 7.0, releaseQuality = quality)

@@ -209,9 +209,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // here so it can only excuse the one change it was set for.
         val isContinuation = isCredentialRefreshHandoff
         isCredentialRefreshHandoff = false
+        PlaybackLinkAges.noteIfUnknown(activeSourceUrl)
         errorMessage = null
         playerController = null
         playerControllerSourceUrl = null
+        reopenedDurationMs = if (isContinuation) playbackSnapshot.durationMs.takeIf { it > 0L } ?: reopenedDurationMs else 0L
         playbackSnapshot = PlayerPlaybackSnapshot()
         playbackSnapshotKey = null
         if (!isContinuation) lastPlayedPositionMs = 0L
@@ -1744,6 +1746,8 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
         if (!refreshedUrl.isNullOrBlank() && refreshedUrl == failedUrl && hadPlayed) {
             // The engine kept using wherever this address led the first time. Opening it again asks anew.
             startupLog.i { "same address again: reopening $activeStreamTitle at ${savedPositionMs}ms" }
+            // It was just handed out anew. Once it is old again it may be asked for again.
+            credentialRefreshAttemptedSourceUrl = null
             playerController?.reopen(positionMs = savedPositionMs, playWhenReady = shouldPlay)
                 ?: failPlaybackFatally(message)
             return@launch

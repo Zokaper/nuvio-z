@@ -261,7 +261,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 estimatedMbps = NetworkQualityRepository.current().estimatedMbps,
                 context = selectionContext,
             ) ?: return null
-            return when (val result = PlaybackSourceSelector.selectWithLowerRows(option, options, selectionContext)) {
+            return when (val result = PlaybackSourceSelector.selectWithLowerRows(option, options, selectionContext, unattended = true)) {
                 is PlaybackSelectionResult.Play -> {
                     // The rest of the ranked row, so a source that dies mid-binge advances
                     // instead of dropping the user into a manual list. Capped at the same

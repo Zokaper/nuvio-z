@@ -72,6 +72,35 @@ class PrematureEndOfStreamGuardTest {
     }
 
     @Test
+    fun aLinkThatDiesNearTheEndIsOpenedOnceMoreAndASecondStopThereIsTheEnd() {
+        val tail = StreamTailCuts()
+        val place = durationMs - 20_000L
+        val first = PrematureEndOfStreamGuard(tailCuts = tail)
+        first.evaluate("https://host/one", playing(place - 500L), nowMs = 0L, seeks = PlayerSeekLog())
+        val fail = assertIs<Decision.Fail>(first.evaluate("https://host/one", ended(place), nowMs = 500L, seeks = PlayerSeekLog()))
+        assertEquals(place, fail.positionMs)
+        assertEquals(Decision.Suppress, first.evaluate("https://host/one", ended(place), nowMs = 750L, seeks = PlayerSeekLog()))
+
+        // A new link and, on desktop, a new guard. It plays on, so the real end is an end.
+        val second = PrematureEndOfStreamGuard(tailCuts = tail)
+        second.evaluate("https://host/two", playing(place), nowMs = 3_000L, seeks = PlayerSeekLog())
+        assertEquals(Decision.Pass, second.evaluate("https://host/two", ended(durationMs - 40L), nowMs = 24_000L, seeks = PlayerSeekLog()))
+        // Or it stops there again, because the file is shorter than it says.
+        assertEquals(Decision.Pass, second.evaluate("https://host/two", ended(place + 60L), nowMs = 24_000L, seeks = PlayerSeekLog()))
+        // The same address opened again counts as well.
+        val same = StreamTailCuts()
+        val again = PrematureEndOfStreamGuard(tailCuts = same)
+        assertIs<Decision.Fail>(again.evaluate("https://host/one", ended(place), nowMs = 0L, seeks = PlayerSeekLog()))
+        again.evaluate("https://host/one", playing(place - 1_000L), nowMs = 3_000L, seeks = PlayerSeekLog())
+        assertEquals(Decision.Pass, again.evaluate("https://host/one", ended(place), nowMs = 4_000L, seeks = PlayerSeekLog()))
+        // A download that ends early simply ends.
+        assertEquals(
+            Decision.Pass,
+            PrematureEndOfStreamGuard(tailCuts = StreamTailCuts()).evaluate("file:///a.mkv", ended(place), nowMs = 0L, seeks = PlayerSeekLog()),
+        )
+    }
+
+    @Test
     fun placeholderLengthClipsAreLeftAlone() {
         val guard = PrematureEndOfStreamGuard()
         assertEquals(Decision.Pass, guard.evaluate(source, ended(5_000L, duration = 60_000L), nowMs = 0L))

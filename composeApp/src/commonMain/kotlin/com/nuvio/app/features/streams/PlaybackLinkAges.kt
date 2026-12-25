@@ -19,6 +19,11 @@ internal object PlaybackLinkAges {
         streams.forEach { stream -> stream.playableDirectUrl?.let { handedOutAtMs[it] = nowMs } }
     }
 
+    /** For a link that came from no list, such as one a debrid service just made. A known link keeps its age. */
+    fun noteIfUnknown(url: String?, nowMs: Long = now()) {
+        if (!url.isNullOrBlank() && handedOutAtMs[url] == null) handedOutAtMs[url] = nowMs
+    }
+
     fun isOld(url: String?, nowMs: Long = now()): Boolean {
         val since = url?.let { handedOutAtMs[it] } ?: return false
         return nowMs - since >= OLD_AFTER_MS

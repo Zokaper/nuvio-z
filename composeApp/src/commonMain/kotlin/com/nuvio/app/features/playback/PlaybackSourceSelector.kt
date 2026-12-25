@@ -221,14 +221,23 @@ object PlaybackSourceSelector {
      * A row can hold a single release - the only 4K of an old show - and a chain of one ends in an error
      * while playable 1080p releases sit unused. Lower rows only: a failure may cost quality, never
      * raise it past what was chosen.
+     *
+     * [unattended]: nobody chose this row, the connection did (Instant, the next episode). A row with nothing cached
+     * then gives way to the first lower one that is ready. It used to ask "Nothing is cached" with cached sources one
+     * row down, and the next episode did not start at all (2026-12-25). Someone who tapped the row is still asked.
      */
     fun selectWithLowerRows(
         option: PlaybackQualityOption,
         options: List<PlaybackQualityOption>,
         context: PlaybackSelectionContext,
+        unattended: Boolean = false,
     ): PlaybackSelectionResult {
         val result = select(option, context)
         val position = options.indexOfFirst { it.id == option.id }
+        if (unattended && result !is PlaybackSelectionResult.Play && position >= 0) {
+            val ready = options.drop(position + 1).firstOrNull { select(it, context) is PlaybackSelectionResult.Play }
+            return ready?.let { selectWithLowerRows(it, options, context) } ?: result
+        }
         // Best available already holds the whole catalogue.
         if (result !is PlaybackSelectionResult.Play || position < 0) return result
         if (option.variant == PlaybackQualityOption.Variant.BEST) return result
