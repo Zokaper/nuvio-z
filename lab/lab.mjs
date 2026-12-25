@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
-import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale } from './lib/setup.mjs';
+import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone } from './lib/iphone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale } from './lib/setup.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
 const { LAB_ALLOW_STALE } = process.env;
@@ -18,10 +18,12 @@ function alarms(c, log) {
   const slow = [...log.matchAll(/ui thread stalled (\d+)ms/g)].map(m => +m[1]).filter(x => x > 2000).slice(2); if (slow.length) out.push(`froze for over 2s, ${slow.length} time(s), worst ${Math.max(...slow)}ms`);
   return [...new Set(out)];
 }
+/** Whoever is meant by `open 1` and `do 1`: on Windows, or on the iPhone when `set ben.on=iphone` says so. */
+const person = async n => await knob(`${names[n]}.on`) === 'iphone' ? new IPhone(n, names[n]) : new Client(n, names[n]);
 const parse = t => Object.fromEntries((t || '').split(/,(?=[a-z.-]+(?:=|,|$))/).filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, 1] : [p.slice(0, i), p.slice(i + 1)]; }));
 async function once(s, dir, seed, turned = '', build = 'build') {
   fs.mkdirSync(dir, { recursive: true }); const clients = [], steps = [], t0 = Date.now(); let error = null;
-  const ctx = { seed, client: async (o = {}) => { const n = clients.length, on = await knob(`${names[n]}.on`), c = on === 'windows' ? new Client(n, names[n]) : new Phone(n, names[n], null); clients.push(c); if (c.phone) c.dev = await device(on === 'android' ? 'auto' : on, clients.map(x => x.dev?.id)); await c.start({ build, ...o }); return c; },
+  const ctx = { seed, client: async (o = {}) => { const n = clients.length, on = await knob(`${names[n]}.on`), c = on === 'windows' ? new Client(n, names[n]) : on === 'iphone' ? new IPhone(n, names[n]) : new Phone(n, names[n], null); clients.push(c); if (c.phone && !c.ios) c.dev = await device(on === 'android' ? 'auto' : on, clients.map(x => x.dev?.id)); await c.start({ build, ...o }); return c; },
     step: m => { steps.push([Date.now(), m]); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s ${m}`); }, check: (ok, m) => { steps.push([Date.now(), (ok ? 'ok: ' : 'WRONG: ') + m]); console.log(`       ${ok ? 'ok' : 'WRONG'}: ${m}`); if (!ok) throw new Error(m); } };
   try { await s.run(ctx); } catch (e) { error = e.message; console.log(`  FAILED: ${e.message}`); }
   const result = { name: s.name, about: s.about, seed, turned, ok: !error, error, seconds: Math.round((Date.now() - t0) / 1000), alarms: [], dir };
@@ -79,8 +81,8 @@ if (cmd === 'up') { await up(); await leave(0);
   console.log('\n' + rs.map(r => `${r.ok && !r.alarms.length ? 'pass' : 'FAIL'}  ${r.name}  ${r.turned}  ${r.seconds}s  ${r.error || ''} ${r.alarms.join('; ')}`).join('\n') + `\n\n${path.resolve(dir, 'report.html')}`); await leave(rs.every(r => r.ok && !r.alarms.length) ? 0 : 1);
 } else if (cmd === 'set') { await set(parse(rest.join(','))); await leave(0);
 } else if (cmd === 'knobs') { for (const k of await knobList()) console.log(`  ${k.name.padEnd(20)} ${String(k.value).padEnd(28)} ${k.about}${k.options ? ` (${k.options.join(', ')})` : ''}`); await leave(0);
-} else if (cmd === 'open') { const c = new Client(+(rest[0] || 0), names[+(rest[0] || 0)]); await c.start({ fresh: rest[1] !== 'keep' }); if (rest[1] && rest[1] !== 'keep') { const { enter } = await import('./lib/steps.mjs'); await enter(c, rest[1]); } await leave(0);
+} else if (cmd === 'open') { const c = await person(+(rest[0] || 0)); await c.start({ fresh: rest[1] !== 'keep' }); if (rest[1] && rest[1] !== 'keep') { const { enter } = await import('./lib/steps.mjs'); await enter(c, rest[1]); } await leave(0);
 } else if (cmd === 'do') { // do <client> <method> [args...] : e.g. do 0 click "Get started"
-  const c = new Client(+rest[0], names[+rest[0]]).attach(), v = await c[rest[1]](...rest.slice(2).map(a => /^\/.*\/$/.test(a) ? new RegExp(a.slice(1, -1)) : a)); if (v !== undefined) console.log(typeof v === 'string' ? v : JSON.stringify(v)); await leave(0);
+  const c = (await person(+rest[0])).attach(), v = await c[rest[1]](...rest.slice(2).map(a => /^\/.*\/$/.test(a) ? new RegExp(a.slice(1, -1)) : a)); if (v !== undefined) console.log(typeof v === 'string' ? v : JSON.stringify(v)); await leave(0);
 } else if (cmd === 'close') { for (const n of names) try { new Client(0, n).attach().stop(); } catch {} await leave(0);
 } else { console.log('up      build   test <feature|area|all> [--quick] [--in normal,far-friend]\nrun [names|all] [--times 20] [--seed 7] [--set ben.ping=300,far-friend] [--sweep ben.ping=0,150,600]\nknobs   set ben.ping=300 a.mode=freeze   open <n> [email]   do <n> <method> ...   close\n'); for (const s of await all().catch(e => (console.log(e.message), []))) console.log(`  ${s.name.padEnd(26)} ${s.about}`); }

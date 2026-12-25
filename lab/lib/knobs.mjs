@@ -12,7 +12,7 @@ for (const [n, who] of NAMES.entries()) {
   add(`${who}.jitter`, 0, 'how much that varies, in ms', net('jitter'));
   add(`${who}.speed`, 0, 'their line in megabits per second (0 = no limit)', net('speed'));
   add(`${who}.loss`, 0, 'percent of new connections that fail', net('loss'));
-  add(`${who}.on`, 'windows', `what ${who} uses (android = the real phone if it is there and unlocked, else an emulator)`, null, ['windows', 'android', 'phone', 'emulator']);
+  add(`${who}.on`, 'windows', `what ${who} uses (android = the real phone if it is there and unlocked, else an emulator; iphone = the one on the cable)`, null, ['windows', 'android', 'phone', 'emulator', 'iphone']);
   add(`${who}.internet`, 'on', 'off cuts everything at once', v => { S.cut = v === 'off'; if (S.cut) for (const s of S.open) s.destroy(); }, ['on', 'off']);
 }
 for (const k of ['a', 'b', 'c', 'd']) {
