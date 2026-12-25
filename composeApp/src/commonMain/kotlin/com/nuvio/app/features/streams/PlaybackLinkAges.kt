@@ -1,19 +1,18 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.concurrent.RecentValues
-import kotlin.time.TimeSource
+import kotlin.time.Clock
 
 /**
  * When each playable link was handed out, so a failure on an old one can be told from a dead source.
  *
- * The clock keeps running through a pause but not, on every platform, through sleep. That errs towards
- * "recent", which only means the link is judged by its address as before.
+ * The clock on the wall, because a phone's other one stops while it sleeps, and a phone left paused overnight
+ * is what this is for.
  */
 internal object PlaybackLinkAges {
     /** Debrid links last hours, some add-ons' only minutes. Asking again is cheap, so this is short. */
     const val OLD_AFTER_MS = 10 * 60_000L
 
-    private val origin = TimeSource.Monotonic.markNow()
     private val handedOutAtMs = RecentValues<String, Long>(generationSize = 2_000)
 
     fun note(streams: List<StreamItem>, nowMs: Long = now()) {
@@ -25,7 +24,7 @@ internal object PlaybackLinkAges {
         return nowMs - since >= OLD_AFTER_MS
     }
 
-    private fun now(): Long = origin.elapsedNow().inWholeMilliseconds
+    private fun now(): Long = Clock.System.now().toEpochMilliseconds()
 }
 
 /**
