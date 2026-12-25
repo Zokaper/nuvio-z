@@ -6,6 +6,13 @@ Write-Host "Nuvio Z lab: sign in with the Apple ID for the test iPhone`n"
 $email = Read-Host 'Apple ID (e-mail)'
 $secret = Read-Host 'Password' -AsSecureString
 $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret))
+# Ctrl+V here can type one hidden character instead of pasting, and another keyboard language types other letters. Stop before Apple counts it.
+if ($plain.Length -lt 8 -or $plain -match '[^\x20-\x7E]' -or $plain -ne $plain.Trim()) {
+    Write-Host "`nNot sent to Apple: got $($plain.Length) characters, and it is too short, has a space at an end, or has characters that are not on an English keyboard."
+    Write-Host 'Paste with a right-click, not Ctrl+V, and check the keyboard language. Then run this again.'
+    $plain = $null; Read-Host 'Press Enter to close'; exit 1
+}
+if ((Read-Host "The password has $($plain.Length) characters. Right? Send it to Apple? (y/n)") -ne 'y') { $plain = $null; exit 1 }
 $info = New-Object Diagnostics.ProcessStartInfo (Join-Path $lab 'lab_iphone.exe'), 'signin'
 $info.UseShellExecute = $false; $info.RedirectStandardInput = $true; $info.RedirectStandardOutput = $true
 $p = [Diagnostics.Process]::Start($info)
