@@ -6,7 +6,7 @@ A real iPhone on a cable to this PC. No Mac is needed for any of it.
 | --- | --- | --- |
 | `lab_iphone.exe` | signs, installs, wipes and starts things on the phone; `syslog` shows what the phone thinks. Source: nuviozinstaller branch `claude/lab-iphone`, `core/examples/lab_iphone.rs`; copy the built exe to `%LOCALAPPDATA%\nuvio-lab` (rename the old one first, it may be running) | works |
 | helper app | Appium's WebDriverAgent, presses the buttons and reads the screen. `wrap` turns their zip into `wda\helper.ipa` | works |
-| lab app | a published iPhone Debug with the two server addresses swapped for this PC's (equally long, so no rebuild): `lab-app` makes `ios\lab.ipa`, id `com.nuvio.app.z.lab` | works, made from debug 129 |
+| lab app | a published iPhone Debug with the two server addresses swapped for this PC's (equally long, so no rebuild): `lab-app` makes `ios\lab.ipa`, id `com.nuvio.app.z.lab` | works, made from the unpublished build of `7e8bc9077` (counts itself as 130) |
 | `lib/iphone.mjs` | the same words as `Client`. The player is read from its buttons, and from the clock in the test film's picture while they are hidden (`lib/clock.mjs`) | works |
 | Wi-Fi doors 84, 8401, 8402 | how the phone reaches the lab. Only what the app needs, only from the home network | answer |
 
@@ -14,9 +14,13 @@ This PC's address is inside `lab.ipa` (`http://3232261170:84` is 192.168.100.50 
 
 ## Every day
 
-Phone on the cable and unlocked. `node lab.mjs test <feature>` includes the iPhone by itself (conditions `iphone` and `windows-iphone`); by hand it is `set ana.on=iphone`, then `open 0 ana@lab.test`. The helper starts when it is needed.
+Phone on the cable and unlocked, with Auto-Lock on Never (Settings, Display & Brightness): it locks itself between runs otherwise, and only a person can unlock it. `node lab.mjs test <feature>` includes the iPhone by itself (conditions `iphone` and `windows-iphone`); by hand it is `set ana.on=iphone`, then `open 0 ana@lab.test`. The helper starts when it is needed.
 
 **Apps signed with a free Apple ID stop after 7 days.** Installed 2026-12-25, so again before 2027-01-01: `install wda\helper.ipa`, `install ios\lab.ipa`.
+
+By hand, `install` wants `LAB_CODE_FILE` set to `%LOCALAPPDATA%\nuvio-lab\apple-code.txt`, where it looks for a code if Apple asks for one. It works while the phone is locked.
+
+Code that is not published yet: `gh workflow run debug-release.yml --ref <branch> -f diagnostic_ios_only=true` builds only the iPhone app and publishes nothing. "Not acquired by Runner" means GitHub had no Mac: run it again.
 
 A newer Debug on the phone: download its ipa as `ios\debug.ipa`, then `lab_iphone.exe lab-app ios\debug.ipa ios\lab.ipa com.nuvio.app.z.lab "Nuvio Z Lab" https://api.nuvio.tv http://3232261170:84 https://api.zokaper.cc http://3232261170:8401`, then `install ios\lab.ipa`.
 
