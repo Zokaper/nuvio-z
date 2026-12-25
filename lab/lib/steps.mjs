@@ -27,7 +27,7 @@ export async function openShow(c, title) {
   await c.see(/^(Play|Resume)/, { t: 20000 }); await sleep(800);
 }
 /** Instant, Streamlined or Classic, chosen in Settings as a person would. */
-export async function mode(c, name) { await c.click('Settings'); await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await c.click('Home'); }
+export async function mode(c, name) { await c.click(c.ios ? 'Profile' : 'Settings'); await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await c.click('Home'); }
 /** A client signed in, in the given playback mode, playing the first episode of a show. */
 export async function watching(c, email, { how, show } = {}) {
   how ??= await knob('playback'); show ??= await knob('show');

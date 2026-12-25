@@ -14,6 +14,8 @@ export const conditions = {
   'short-sign-in':   { about: 'the sign-in runs out every 90 seconds', knobs: { 'account.token': 90 } },
   android:           { about: 'on an Android phone', knobs: { 'ana.on': 'android' }, android: true },
   'windows-android': { about: 'one on Windows, the friend on an Android phone', knobs: { 'ben.on': 'android' }, solo: false, android: true },
+  iphone:            { about: 'on an iPhone', knobs: { 'ana.on': 'iphone' }, iphone: true },
+  'windows-iphone':  { about: 'one on Windows, the friend on an iPhone', knobs: { 'ben.on': 'iphone' }, solo: false, iphone: true },
   streamlined:       { about: 'Streamlined instead of Instant', knobs: { playback: 'Streamlined' } },
 };
 /** quick: about a normal pass and the two likeliest troubles. full: everything. */

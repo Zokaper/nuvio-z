@@ -77,7 +77,7 @@ export class Client {
   }
   async back() { await this.send('back'); await until('the player to close', async () => !(await this.player()), { t: 10000 }); await sleep(800); }
   // Records every change the viewer would notice.
-  watch() {
+  watch(every = 300) {
     let last = '', pos = 0, at = 0;
     this.timer = setInterval(async () => {
       if (this.busy) return; this.busy = true;
@@ -86,7 +86,7 @@ export class Client {
         if (p && !p.muted) this.page(`state.isMuted||send('toggleMute',0);1`).catch(() => {});
         if (p && k === last && Math.abs(p.pos - pos) > Math.max(4, (now - at) / 400)) this.seen.push({ t: now, k: `jump ${pos.toFixed(1)} to ${p.pos.toFixed(1)}`, pos: p.pos });
         if (k !== last) { this.seen.push({ t: now, k, pos: p?.pos ?? null }); last = k; } if (p) { pos = p.pos; at = now; } } finally { this.busy = false; }
-    }, 300);
+    }, every);
   }
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); return set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); }
   async shot(file) {

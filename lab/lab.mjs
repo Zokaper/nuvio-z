@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
-import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone } from './lib/iphone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale } from './lib/setup.mjs';
+import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale } from './lib/setup.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
 const { LAB_ALLOW_STALE } = process.env;
@@ -42,14 +42,21 @@ function report(dir, rs, head = '') {
   fs.writeFileSync(`${dir}/report.html`, `<!doctype html><meta charset=utf8><title>Nuvio Z lab</title><style>body{font:15px/1.5 system-ui;background:#111;color:#ddd;max-width:1100px;margin:30px auto;padding:0 20px}summary{cursor:pointer;padding:10px;background:#1c1c1c;margin-top:6px;border-radius:6px}.bad{border-left:5px solid #e55}.good{border-left:5px solid #4b8}img{max-width:49%;margin:4px 0}td{padding:1px 10px 1px 0;vertical-align:top}.w{color:#f88}small{color:#888}</style><h1>${rs.filter(r => !bad(r)).length} of ${rs.length} passed</h1>${head}` +
     rs.map(r => `<details ${bad(r) ? 'open' : ''}><summary class=${bad(r) ? 'bad' : 'good'}><b>${esc(r.name)}</b> ${esc(r.about)} <small>${r.seconds}s, seed ${r.seed} ${esc(r.turned)}</small></summary>${r.error ? `<p class=w>${esc(r.error)}</p>` : ''}${r.alarms.map(a => `<p class=w>${esc(a)}</p>`).join('')}${r.clients.map(c => `<img src="${path.basename(r.dir)}/${c}.png">`).join('')}<table>${r.lines.map(l => `<tr class=${/WRONG/.test(l[2]) ? 'w' : ''}><td>${l[0]}<td>${l[1]}<td>${esc(l[2])}`).join('')}</table></details>`).join(''));
 }
+/** Which devices really ran. The iPhone runs a published Debug build, not the code in this folder, so its number is named. */
+function tried(rs, iphone) {
+  const on = k => rs.some(r => conditions[r.condition]?.[k]), yes = ['Windows'], no = [];
+  (on('android') ? yes : no).push('Android'); on('iphone') ? yes.push(`iPhone (Debug ${iphone.version})`) : no.push('iPhone'); no.push('TV', 'Mac');
+  const and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]; return `Tried on ${and(yes)}. ${and(no)} were not tested.`;
+}
 /** Is this feature good? Its scenarios in every condition that fits, then one pass over everything else to see that nothing broke. */
 async function test() {
   const full = !rest.includes('--quick'), only = flag('in'), seed = +flag('seed', Date.now() % 100000), list = await all(), want = rest.filter(r => !r.startsWith('--')), hit = s => want.some(w => w === 'all' || s.area === w || s.name.startsWith(w));
   const mine = list.filter(hit); if (!mine.length) { console.log(`Nothing tests "${want.join(' ')}" yet. Write scenarios/<feature>.mjs first (README.md shows how), then run this again.`); return 2; }
   await up(); const old = stale(); if (old && !LAB_ALLOW_STALE) { console.log(`NOT TESTED: ${old}`); return 2; }
   const names = only ? only.split(',') : full ? Object.keys(conditions) : quick, plan = [], phones = fs.existsSync(APK); if (!phones) console.log('no phone build, so Android is left out (node lab.mjs build phone)');
+  const iphone = await ready(); if (!iphone.version) console.log(`the iPhone is left out: ${iphone.why}`);
   for (const n of names) { const c = conditions[n]; if (!c) throw new Error(`no condition "${n}": ${Object.keys(conditions).join(', ')}`);
-    for (const s of mine) if (!(c.android && (s.windows || !phones)) && !(c.solo === false && !(s.people > 1)) && !(c.social === false && s.area === 'social') && !s.without?.includes(n)) for (let i = 0; i < (full ? c.times || 1 : 1); i++) plan.push([s, n, c, seed + i]); }
+    for (const s of mine) if (!(c.android && (s.windows || !phones)) && !(c.iphone && (s.windows || !iphone.version)) && !(c.solo === false && !(s.people > 1)) && !(c.social === false && s.area === 'social') && !s.without?.includes(n)) for (let i = 0; i < (full ? c.times || 1 : 1); i++) plan.push([s, n, c, seed + i]); }
   if (full && !only) for (const s of list.filter(s => !hit(s) && !s.manual)) plan.push([s, 'normal', conditions.normal, seed, true]);
   const dir = `${HOME}/runs/${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}-${want.join('-')}`, rs = [], bad = r => !r.ok || r.alarms.length, t0 = Date.now(), base = fs.existsSync(`${HOME}/base/Nuvio Z Debug`);
   console.log(`${plan.length} runs of ${built()}`);
@@ -59,12 +66,13 @@ async function test() {
     if (findings.some(f => f.name === p[0].name && f.condition === p[1])) continue; // already known to fail here
     const r = await go(p); rs.push(r); report(dir, rs); if (!bad(r)) continue;
     let n = 1; for (let i = 0; i < 2; i++) { const again = await go(p); rs.push(again); n += bad(again) ? 1 : 0; } // same seed: always, or only sometimes?
-    let before = null; if (base) { before = 0; for (let i = 0; i < (n === 3 ? 1 : 3) && !before; i++) { const o = await go(p, 'base'); fs.writeFileSync(`${o.dir}/old.json`, JSON.stringify(o)); before = bad(o) ? 1 : 0; } }
+    let before = null; if (base && !conditions[p[1]]?.android && !conditions[p[1]]?.iphone) { // a phone has one build only, so there is nothing to compare with
+      before = 0; for (let i = 0; i < (n === 3 ? 1 : 3) && !before; i++) { const o = await go(p, 'base'); fs.writeFileSync(`${o.dir}/old.json`, JSON.stringify(o)); before = bad(o) ? 1 : 0; } }
     findings.push({ name: r.name, condition: r.condition, why: [r.error, ...r.alarms].filter(Boolean).join('; '), n, before, other: r.other }); report(dir, rs);
   }
   await pin({});
   const fresh = findings.filter(f => !f.before), verdict = !findings.length ? 'GOOD: nothing failed' : !fresh.length ? 'GOOD, but it has bugs the old build has too' : 'NOT GOOD';
-  const text = [verdict, `${rs.length} runs in ${Math.round((Date.now() - t0) / 60000)} min, ${built()}`, ...findings.map(f => `- ${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}. ${f.why}`), `Tried on ${['Windows', ...(rs.some(r => conditions[r.condition]?.android) ? ['Android'] : [])].join(' and ')}. ${rs.some(r => conditions[r.condition]?.android) ? 'iPhone' : 'Phones'}, TV and Mac were not tested.`];
+  const text = [verdict, `${rs.length} runs in ${Math.round((Date.now() - t0) / 60000)} min, ${built()}`, ...findings.map(f => `- ${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}. ${f.why}`), tried(rs, iphone)];
   report(dir, rs, `<h2>${esc(verdict)}</h2>${text.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}`); fs.writeFileSync(`${dir}/verdict.txt`, text.join('\n')); console.log('\n' + text.join('\n') + `\n\n${path.resolve(dir, 'report.html')}`); return fresh.length ? 1 : 0;
 }
 if (cmd === 'up') { await up(); await leave(0);

@@ -1,6 +1,6 @@
 // One person on a real iPhone, on a cable. Same words as Client. Appium's helper app presses the buttons; `lab_iphone.exe`
 // (nuviozinstaller, core/examples/lab_iphone.rs) signs, installs and starts it. See IPHONE.md.
-import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import { Client, HOME, get, sleep, until, set } from './client.mjs';
+import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import { Client, HOME, get, sleep, until, set } from './client.mjs'; import { clock } from './clock.mjs';
 export const BRIDGE = `${HOME}/lab_iphone.exe`, bridge = (...a) => execFileSync(BRIDGE, a, { env: { ...process.env, LAB_CODE_FILE: `${HOME}/apple-code.txt` }, maxBuffer: 1e8 }).toString();
 export const installed = () => Object.fromEntries(bridge('apps').trim().split('\n').map(l => l.trim().split('\t')).map(([id, v]) => [id.replace(/\.[A-Z0-9]{10}$/, ''), { id, v }]));
 let wda = null, session = null;
@@ -14,6 +14,11 @@ export async function helper() {
   await until('the helper on the iPhone', () => { const t = fs.readFileSync(file, 'utf8'); if (/FAILED/.test(t)) return t; return address(); }, { t: 120000, every: 1000 });
   if (!address()) throw new Error(fs.readFileSync(file, 'utf8').slice(0, 400)); return wda = address();
 }
+/** Can the iPhone be used right now, and which build is on it? */
+export async function ready() {
+  try { const app = installed()['com.nuvio.app.z.lab']; if (!app) return { why: 'the lab app is not on it (IPHONE.md)' }; await helper(); return (await call('GET', '/wda/locked')).value ? { why: 'it is locked' } : { version: app.v }; }
+  catch (e) { return { why: `it is not connected, or its helper does not start (${String(e.message).split('\n')[0].slice(0, 120)})` }; }
+}
 export class IPhone extends Client {
   constructor(n, name) { super(n, name); this.phone = true; this.ios = true; }
   s(method, path, body) { return call(method, `/session/${session}${path}`, body); }
@@ -21,9 +26,10 @@ export class IPhone extends Client {
     fs.mkdirSync(this.dir, { recursive: true }); await get(`http://127.0.0.1:18200/iphone?n=${this.n}`); await helper();
     this.app = installed()['com.nuvio.app.z.lab']?.id; if (!this.app) throw new Error('no lab app on the iPhone. See IPHONE.md');
     if ((await call('GET', '/wda/locked')).value) throw new Error('the iPhone is locked');
+    await call('POST', '/session', { capabilities: { alwaysMatch: {} } }).then(r => { session = r.sessionId; }); await this.s('POST', '/wda/apps/terminate', { bundleId: this.app }); await sleep(600); if (fresh) bridge('wipe', this.app);
     session = (await call('POST', '/session', { capabilities: { alwaysMatch: { bundleId: this.app, shouldWaitForQuiescence: false, forceAppLaunch: true, shouldTerminateApp: true } } })).sessionId;
     fs.writeFileSync(`${HOME}/iphone.session.json`, JSON.stringify([wda, session, this.app])); await this.s('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 60, defaultAlertAction: 'accept' } });
-    this.started = Date.now(); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(); return this;
+    this.started = Date.now(); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(1500); return this;
   }
   attach() { [wda, session, this.app] = JSON.parse(fs.readFileSync(`${HOME}/iphone.session.json`, 'utf8')); return this; }
   get log() { return ''; }
@@ -33,16 +39,43 @@ export class IPhone extends Client {
     walk((await this.s('GET', '/source?format=json')).value); return out;
   }
   async find(what, { nth = 0 } = {}) { return super.find(what, { nth }); }
+  async keyboard() { return (await this.tree()).some(n => n.role === 'Key' && n.st.includes('showing')); }
   async press(x, y) { await this.s('POST', '/wda/tap', { x, y }); }
   async click(what, o = {}) {
     const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st.includes('showing'))) : () => this.find(what, o), label = o.label || what, { width: W, height: H } = (await this.s('GET', '/window/size')).value; let n, tries = 0;
-    await until(`"${label}" on ${this.name}'s iPhone`, async () => { n = await pick(); if (!n && o.scroll !== false && ++tries > 2 && tries < 14) await this.s('POST', '/wda/dragfromtoforduration', { fromX: W / 2, fromY: H * 0.7, toX: W / 2, toY: H * 0.4, duration: 0.05 }); return n; }, { every: 500, ...o });
+    await until(`"${label}" on ${this.name}'s iPhone`, async () => { n = await pick(); if (n || o.scroll === false) return n; if (++tries === 2 && await this.keyboard()) await this.s('POST', '/wda/keys', { value: ['\n'] }); else if (tries > 2 && tries < 14) await this.s('POST', '/wda/dragfromtoforduration', { fromX: W / 2, fromY: H * 0.7, toX: W / 2, toY: H * 0.4, duration: 0.05 }); return n; }, { every: 500, ...o });
     await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.note(`tapped "${label}"`); await sleep(o.after ?? 800); return n;
   }
   async type(text, into, o = {}) { if (into) await this.click(into, { after: 700, ...o }); await this.s('POST', '/wda/keys', { value: [...text] }); await sleep(400); await this.s('POST', '/wda/keyboard/dismiss', {}).catch(() => {}); await sleep(400); }
   async page() { throw new Error('only Windows has a player page'); }
-  async player() { return null; } // filled in below once the player's screen is known
+  async png() { return Buffer.from((await call('GET', '/screenshot')).value, 'base64'); }
+  /** The player: from its buttons when they show (exact), otherwise from the clock in the test film's picture. Paused, the
+   *  buttons stay up, so a picture without buttons that stands still is a player that is loading. */
+  async player() {
+    let png = await this.png(); if (png.readUInt32BE(16) < png.readUInt32BE(20)) { this.last = null; return null; } // only the player lies on its side
+    const base = { overlay: false, pill: '', problem: '', muted: true, title: '' }; let pos = clock(png), t = Date.now();
+    if (pos !== null) {
+      let was = this.last; if (!was || t - was.t > 4000 || t - was.t < 200) { was = { pos, t }; await sleep(300); png = await this.png(); pos = clock(png) ?? pos; t = Date.now(); }
+      const playing = Math.abs(pos - was.pos) > 0.04; if (this.last && Math.abs(pos - this.last.pos) > 60) this.episode = ''; this.last = { pos, t }; return { ...base, playing, loading: !playing, pos, episode: this.episode || '' };
+    }
+    const all = await this.tree(), bar = all.find(n => n.name === 'Playback position'), words = [...new Set(all.map(n => n.name).filter(Boolean))].slice(1), has = w => words.includes(w);
+    if (bar) { const ep = words.find(w => /^S\d+ ?E\d+/.test(w)); this.episode = ep || ''; this.last = null; return { ...base, playing: has('Pause'), loading: !has('Pause') && !has('Play'), pos: +bar.value / 1000, dur: this.length(words), episode: this.episode }; }
+    if (all[0]?.cw < all[0]?.ch) return null; const problem = words.filter(w => /couldn.t|won.t|error|failed|try again|offline|no connection/i.test(w)).join(' ~ ');
+    return { ...base, playing: false, loading: !problem, overlay: true, pos: 0, problem, pill: problem ? '' : words.join(' / ').slice(0, 200), episode: this.episode || '' };
+  }
+  length(words) { const m = words.map(w => w.match(/\/ (?:(\d+):)?(\d+):(\d+)$/)).find(Boolean); return m ? (+(m[1] || 0)) * 3600 + m[2] * 60 + +m[3] : 0; }
+  /** Brings the player's buttons up and returns one of them. */
+  buttons(...names) {
+    return until(`the player's ${names[0]}`, async () => { const all = await this.tree(), n = all.find(n => names.includes(n.name) && n.cw > 0); if (!n && !all.some(n => n.name === 'Playback position')) { await this.press(Math.round(all[0].cw / 2), Math.round(all[0].ch * 0.2)); await sleep(350); } return n && { ...n, words: all.map(n => n.name) }; }, { t: 20000, every: 300 });
+  }
+  async send(cmd, v = 0) {
+    this.note(`player: ${cmd} ${v || ''}`); if (cmd === 'back') return this.back(); const tap = n => this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.last = null;
+    if (cmd === 'toggle') return tap(await this.buttons('Pause', 'Play')); if (cmd === 'playNextEpisode') return tap(await this.buttons('Next Episode'));
+    if (cmd !== 'scrubFinish') throw new Error(`the iPhone cannot "${cmd}" yet`);
+    const n = await this.buttons('Playback position'), dur = this.length(n.words) * 1000; if (!dur) throw new Error('the player shows no length'); const edge = n.cw * 0.015; await this.press(Math.round((n.x + edge + (n.cw - 2 * edge) * v / dur) * 100) / 100, Math.round(n.y + n.ch / 2));
+  }
+  async back() { const n = await this.buttons('Close player'); await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); await until('the player to close', async () => !(await this.player()), { t: 10000 }); await sleep(600); }
   async net(up) { this.note(up ? 'lab reachable' : 'lab cut off'); return set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); } // the lab's servers only; the phone's own Wi-Fi stays on
-  async shot(file) { fs.writeFileSync(file, Buffer.from((await call('GET', '/screenshot')).value, 'base64')); }
-  stop() { clearInterval(this.timer); const s = session; if (s) fetch(`${wda}/session/${s}`, { method: 'DELETE' }).catch(() => {}); session = null; }
+  async shot(file) { fs.writeFileSync(file, await this.png()); }
+  stop() { clearInterval(this.timer); const s = session; session = null; this.last = null; if (s) try { execFileSync('curl', ['-s', '-m', '15', '-X', 'POST', '-H', 'content-type: application/json', '-d', JSON.stringify({ bundleId: this.app }), `${wda}/session/${s}/wda/apps/terminate`], { stdio: 'pipe' }); } catch {} } // waits, so the next run does not meet this one
 }
