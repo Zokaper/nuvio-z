@@ -21,6 +21,16 @@
       "category": "developer-tools",
       "versions": [
         {
+          "version": "0.6.2-z5.129",
+          "buildVersion": "129",
+          "date": "2026-12-25T04:17:48Z",
+          "localizedDescription": "Debug build 0.6.2-z5.129 (build 129) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.129/Nuvio-Z-iOS-0.6.2-z5-129-debug-unsigned.ipa",
+          "size": 125164231,
+          "sha256": "bb82ba5447edee48723e2a54fd43d6a2426911f120b1766724e7c28b64756ac6",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "0.6.2-z5.128",
           "buildVersion": "128",
           "date": "2026-12-24T23:28:19Z",
