@@ -40,6 +40,19 @@ evidence.** A friend's iPhone could not renew and was told the account was wrong
     the last second when it cannot fetch the place asked for, and the episode was marked watched. Every seek must go through the controller,
     or a real drag to the end would be taken for this.
   - The error no longer flashes when the next source is about to take over.
+- Debug **130** (2026-12-25), more of the same, on Windows and a Galaxy S20+:
+  - **A long pause soon after the start lost the source.** The renewal allowance could be spent on the start itself and only came back after
+    a minute of playing. A link known to be old is now renewed whatever the allowance says, and every link's age is known once it plays.
+  - **The offer to switch vanished after 20 s and never came back**, leaving a spinner for good. It stays while the video is stopped.
+  - **The phone player showed nothing while waiting** with the controls hidden. It shows the spinner after half a second.
+  - The time bar read "ended" while a link was renewed (`reopenedDurationMs`).
+  - **A link that died in the last tenth of a video counted as the ending** (libmpv: Windows and iPhone). Such a stop is now opened once more
+    at the same place; stopping there again is the real end, because some files claim to be longer than they are (`StreamTailCuts`).
+  - **Instant asked "Nothing is cached" with cached sources one quality lower**, and the next episode did not start (`selectWithLowerRows`,
+    `unattended`). A quality the viewer tapped is still asked about.
+  - **A removal from Continue Watching could come back** if the store was reopened while it was being saved (`loadFromDisk`).
+  - Developer row "Use WireGuard instead of LocalDevVPN" (iPhone, debug): hands over a set-up file and renews through a server inside Nuvio Z
+    (`Zokaper/nuviozinstaller` `claude/wireguard-renewal`). **Never run on an iPhone.** The real set-up screens still need a design.
 
 ## Unhappy paths, restarted (2026-12-23, unreleased)
 

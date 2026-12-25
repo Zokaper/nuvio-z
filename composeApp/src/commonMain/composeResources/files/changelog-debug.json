@@ -265,6 +265,10 @@
     {
       "build": 129,
       "text": "Coming back to a paused video after hours no longer loses the source: Nuvio Z asks for a fresh link to the same file and carries on where you were, as often as needed. Skipping ahead on a dead link no longer counts as finishing the episode. Long source lists open faster."
+    },
+    {
+      "build": 130,
+      "text": "Pausing for hours right after an episode starts no longer loses it. If a source stops, the offer to switch stays until you are back, and the player shows that it is waiting. Instant no longer asks about preparing a source when another one is ready. A title you remove from Continue Watching stays removed, even if the app closes at that moment."
     }
   ]
 }
