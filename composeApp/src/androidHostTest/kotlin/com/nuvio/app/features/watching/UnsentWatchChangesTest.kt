@@ -140,6 +140,25 @@ class UnsentWatchChangesTest {
         eventually("still on the server") { progress.records.isEmpty() }
     }
 
+    /** The store is reopened before the write has finished, as when the profile is changed right after removing something. */
+    @Test
+    fun aRemovalStillBeingWrittenSurvivesReopeningTheStore() = runBlocking {
+        repeat(20) { round ->
+            sync()
+            watchPart(3)
+            eventually("not on the server") { progress.records.size == 1 }
+            progress.offline = true
+            WatchProgressRepository.removeProgress("tt1")
+
+            restart()
+            progress.offline = false
+            sync(force = true)
+
+            assertNull(WatchProgressRepository.progressForVideo("tt1:1:3"), "came back in round $round")
+            eventually("still on the server in round $round") { progress.records.isEmpty() }
+        }
+    }
+
     @Test
     fun watchingItAgainElsewhereBeatsARemovalMadeOffline() = runBlocking {
         sync()
