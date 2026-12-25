@@ -141,6 +141,16 @@ class PlaybackUrlCredentialsTest {
     }
 
     @Test
+    fun aLinkTheViewerRetriesCountsAsOldUntilItIsHandedOutAgain() {
+        val now = 1_800_000_000_000L
+        PlaybackLinkAges.noteIfUnknown("https://host/retried", nowMs = now)
+        PlaybackLinkAges.noteExpired("https://host/retried")
+        assertTrue(PlaybackLinkAges.isOld("https://host/retried", nowMs = now + 1_000L))
+        PlaybackLinkAges.note(listOf(StreamItem(url = "https://host/retried", addonName = "A", addonId = "a")), nowMs = now)
+        assertFalse(PlaybackLinkAges.isOld("https://host/retried", nowMs = now + 1_000L))
+    }
+
+    @Test
     fun aRenewedLinkIsNotOldAndAKnownLinkKeepsItsAge() {
         val url = "https://debrid.example/made-just-now"
         PlaybackLinkAges.noteIfUnknown(url, nowMs = 0L)

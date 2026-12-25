@@ -107,6 +107,7 @@ import com.nuvio.app.features.player.sanitizePlaybackHeaders
 import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
+import com.nuvio.app.features.streams.PlaybackLinkAges
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.p2pSentinelUrl
@@ -1138,6 +1139,9 @@ internal fun StreamDestination(
         manualSourceListRequested = false
         autoPickAttempt = 1
         autoPlaybackStarting = true
+        // They have all just failed, whatever their age. When a new IP address kills every link at once, opening the
+        // same ones again fails the same way; counted as expired, each gets a fresh link first.
+        chain.forEach { stream -> stream.playableDirectUrl?.let(PlaybackLinkAges::noteExpired) }
         StreamsRepository.seedAutoPlayCandidates(chain)
     }
 

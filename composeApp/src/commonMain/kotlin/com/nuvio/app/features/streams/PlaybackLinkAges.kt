@@ -24,6 +24,11 @@ internal object PlaybackLinkAges {
         if (!url.isNullOrBlank() && handedOutAtMs[url] == null) handedOutAtMs[url] = nowMs
     }
 
+    /** Known to be dead, whatever its age. A link handed out again counts as new again. */
+    fun noteExpired(url: String) {
+        handedOutAtMs[url] = 0L
+    }
+
     fun isOld(url: String?, nowMs: Long = now()): Boolean {
         val since = url?.let { handedOutAtMs[it] } ?: return false
         return nowMs - since >= OLD_AFTER_MS
