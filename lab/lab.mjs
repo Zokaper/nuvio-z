@@ -89,7 +89,7 @@ if (cmd === 'up') { await up(); await leave(0);
   console.log('\n' + rs.map(r => `${r.ok && !r.alarms.length ? 'pass' : 'FAIL'}  ${r.name}  ${r.turned}  ${r.seconds}s  ${r.error || ''} ${r.alarms.join('; ')}`).join('\n') + `\n\n${path.resolve(dir, 'report.html')}`); await leave(rs.every(r => r.ok && !r.alarms.length) ? 0 : 1);
 } else if (cmd === 'set') { await set(parse(rest.join(','))); await leave(0);
 } else if (cmd === 'knobs') { for (const k of await knobList()) console.log(`  ${k.name.padEnd(20)} ${String(k.value).padEnd(28)} ${k.about}${k.options ? ` (${k.options.join(', ')})` : ''}`); await leave(0);
-} else if (cmd === 'open') { const c = await person(+(rest[0] || 0)); await c.start({ fresh: rest[1] !== 'keep' }); if (rest[1] && rest[1] !== 'keep') { const { enter } = await import('./lib/steps.mjs'); await enter(c, rest[1]); } await leave(0);
+} else if (cmd === 'open') { const c = await person(+(rest[0] || 0)); await c.start({ fresh: rest[1] !== 'keep' }); if (rest[1] && rest[1] !== 'keep') { const { enter, mode } = await import('./lib/steps.mjs'); await enter(c, rest[1]); const how = await knob('playback'); if (how !== 'Classic') await mode(c, how); /* a new account starts in Classic */ } await leave(0);
 } else if (cmd === 'do') { // do <client> <method> [args...] : e.g. do 0 click "Get started"
   const c = (await person(+rest[0])).attach(), v = await c[rest[1]](...rest.slice(2).map(a => /^\/.*\/$/.test(a) ? new RegExp(a.slice(1, -1)) : a)); if (v !== undefined) console.log(typeof v === 'string' ? v : JSON.stringify(v)); await leave(0);
 } else if (cmd === 'close') { for (const n of names) try { new Client(0, n).attach().stop(); } catch {} await leave(0);

@@ -25,8 +25,11 @@ export class Client {
     execFileSync('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${18500 + this.n} -State Listen -ErrorAction SilentlyContinue | % { Get-Process -Id $_.OwningProcess } | ? Path -like '*\\nuvio-lab\\*' | Stop-Process -Force; exit 0`], { stdio: 'pipe' });
     if (fresh) for (let i = 0; ; i++) try { fs.rmSync(this.dir, { recursive: true, force: true }); break; } catch (e) { if (i > 20) throw e; await sleep(500); }
     for (const d of ['Roaming', 'Local', 'prefs']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
-    const proxy = 18700 + this.n;
-    const env = { ...process.env, APPDATA: path.resolve(this.dir, 'Roaming'), LOCALAPPDATA: path.resolve(this.dir, 'Local'), NUVIO_LAB_PORT: String(18500 + this.n), NUVIO_LAB_PREFS: `${this.dir}/prefs`, NUVIO_LAB_SWAPS: `${HOME}/swaps.txt`,
+    const proxy = 18700 + this.n, door = i => `http://127.0.0.1:${18800 + this.n * 10 + i}`;
+    // The account server and our backend through this person's own doors: Java never sends a local address to a proxy, and part of
+    // the app ignores proxies, so until 2026-12-26 a slow or cut line did not touch them on Windows.
+    fs.writeFileSync(`${this.dir}/swaps.txt`, fs.readFileSync(`${HOME}/swaps.txt`, 'utf8').replace('http://127.0.0.1:18400', door(1)).replace('http://127.0.0.1:18401', door(2)));
+    const env = { ...process.env, APPDATA: path.resolve(this.dir, 'Roaming'), LOCALAPPDATA: path.resolve(this.dir, 'Local'), NUVIO_LAB_PORT: String(18500 + this.n), NUVIO_LAB_PREFS: `${this.dir}/prefs`, NUVIO_LAB_SWAPS: `${this.dir}/swaps.txt`,
       WEBVIEW2_USER_DATA_FOLDER: path.resolve(this.dir, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${18600 + this.n} --remote-allow-origins=*`, http_proxy: `http://127.0.0.1:${proxy}`, https_proxy: `http://127.0.0.1:${proxy}`,
       JAVA_TOOL_OPTIONS: `-javaagent:${HOME}/agent.jar -Djava.util.prefs.PreferencesFactory=lab.FilePreferencesFactory -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=${proxy} -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=${proxy} -Dhttp.nonProxyHosts=none` };
     this.proc = spawn(`${HOME}/${build}/Nuvio Z Debug/Nuvio Z Debug.exe`, [], { env, cwd: this.dir, detached: true, stdio: 'ignore' }); this.proc.unref(); fs.writeFileSync(`${this.dir}/pid`, String(this.proc.pid)); this.started = Date.now();

@@ -35,5 +35,7 @@ export async function watching(c, email, { how, show } = {}) {
 }
 /** The place on both screens, read at the same moment. */
 export const gap = async (a, b) => { const [p, q] = await Promise.all([a.player(), b.player()]); return p && q ? Math.abs(p.pos - q.pos) : Infinity; };
+/** Both really playing, and how far apart; two paused players are always in step and prove nothing. Infinity when one is not playing. */
+export const together = async (a, b) => { const [p, q] = await Promise.all([a.player(), b.player()]); return p?.playing && q?.playing && !p.loading && !q.loading ? Math.abs(p.pos - q.pos) : Infinity; };
 /** The words on a friend's live card: one label on Windows, separate lines on a phone. */
 export const live = (c, name) => c.phone ? `${name} is watching` : new RegExp(`^LIVE, ${name[0]}, ${name} is`);

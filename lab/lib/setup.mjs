@@ -24,19 +24,25 @@ export async function up() {
   if (!await ok(() => get('http://127.0.0.1:18200/seen'))) { console.log('starting the fake servers'); back(process.execPath, [`${here}/lib/server.mjs`], 'server.log', { env: { ...process.env, LAB_HOME: HOME } }); await until('the fake servers', () => ok(() => get('http://127.0.0.1:18200/seen')), { t: 15000 }); }
   console.log('the lab is up: http://127.0.0.1:18200/');
 }
+/** The Kotlin compiler outlives its build by two hours with 6 GB, and then the tests have no memory. Only one started since `t0`, whose own build is gone. */
+function closeCompiler(t0) {
+  run('powershell', ['-NoProfile', '-Command', `$t=[DateTimeOffset]::FromUnixTimeMilliseconds(${t0}).LocalDateTime; Get-CimInstance Win32_Process -Filter "Name='java.exe'" | ? { $_.CommandLine -match 'KotlinCompileDaemon' -and $_.CreationDate -ge $t -and -not (Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue) } | % { Stop-Process -Id $_.ProcessId -Force }; exit 0`]);
+}
 /** The phone app from the last commit of MOBILE: same code, but it talks to the lab and installs next to the real one. */
 export function buildPhone() {
+  const t0 = Date.now();
   const main = process.env.LAB_MOBILE || path.resolve(here, '..'), tree = path.join(path.dirname(main), 'lab-mobile'), g = (...a) => run('git', ['-C', main, ...a]).trim(), commit = g('rev-parse', 'HEAD');
   if (!fs.existsSync(tree)) g('worktree', 'add', '--detach', tree, commit); else { run('git', ['-C', tree, 'checkout', '-q', '--', 'androidApp/build.gradle.kts']); run('git', ['-C', tree, 'checkout', '-q', '--detach', commit]); }
   fs.writeFileSync(path.join(tree, 'local.properties'), [`sdk.dir=${process.env.LOCALAPPDATA.replaceAll('\\', '/')}/Android/Sdk`, 'NUVIO_SUPABASE_URL=http://127.0.0.1:18400', 'NUVIO_SUPABASE_ANON_KEY=lab', 'NUVIO_Z_BACKEND_URL=http://127.0.0.1:18401', 'NUVIO_Z_SUPABASE_PUBLISHABLE_KEY=lab'].join('\n'));
   const f = path.join(tree, 'androidApp/build.gradle.kts'), t = fs.readFileSync(f, 'utf8'); if (!t.includes('"com.nuvio.app.z.debug"')) throw new Error('the app id moved in androidApp/build.gradle.kts'); fs.writeFileSync(f, t.replace('applicationId.set("com.nuvio.app.z.debug")', 'applicationId.set("com.nuvio.app.z.lab")'));
-  execFileSync('.\\gradlew.bat', [':androidApp:assembleFullDebug', '--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx5120M', '--console=plain', '-q'], { cwd: tree, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: 'C:/Program Files/Android/Android Studio/jbr', ANDROID_HOME: `${process.env.LOCALAPPDATA}/Android/Sdk` } });
+  execFileSync('.\\gradlew.bat', [':androidApp:assembleFullDebug', '--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx5120M', '--no-daemon', '--console=plain', '-q'], { cwd: tree, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: 'C:/Program Files/Android/Android Studio/jbr', ANDROID_HOME: `${process.env.LOCALAPPDATA}/Android/Sdk` } }); closeCompiler(t0);
   const out = path.join(tree, 'androidApp/build/outputs/apk/full/debug'), apk = fs.readdirSync(out).find(f => f.endsWith('.apk')); fs.mkdirSync(`${HOME}/phone`, { recursive: true }); fs.copyFileSync(path.join(out, apk), `${HOME}/phone/nuvio-lab.apk`); fs.writeFileSync(`${HOME}/phone/from.json`, JSON.stringify({ commit: commit.slice(0, 9) })); console.log(`phone build ready: ${commit.slice(0, 9)}`);
 }
 /** Builds the desktop app as it is now in DESKTOP and keeps the build that was there as the old one, to compare with. */
 export function build(keep) {
+  const t0 = Date.now();
   const at = { commit: git('rev-parse', '--short', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), changes: changes(), when: new Date().toString().slice(0, 21) }; console.log(`building ${DESKTOP} (${at.commit})`);
-  execFileSync('.\\gradlew.bat', [':composeApp:createReleaseDistributable', '--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx6144M', '--console=plain', '-q'], { cwd: DESKTOP, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: jdk(), NUVIO_DESKTOP_DEBUG_CHANNEL: 'true' } });
+  execFileSync('.\\gradlew.bat', [':composeApp:createReleaseDistributable', '--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx6144M', '--no-daemon', '--console=plain', '-q'], { cwd: DESKTOP, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: jdk(), NUVIO_DESKTOP_DEBUG_CHANNEL: 'true' } }); closeCompiler(t0);
   const made = path.join(DESKTOP, 'composeApp/build/compose/binaries/main-release/app/Nuvio Z Debug'); if (!fs.existsSync(made)) throw new Error('the build made no app');
   if (keep !== '--keep-old' && fs.existsSync(`${HOME}/build`)) { fs.rmSync(`${HOME}/base`, { recursive: true, force: true }); fs.renameSync(`${HOME}/build`, `${HOME}/base`); }
   fs.rmSync(`${HOME}/build`, { recursive: true, force: true }); fs.cpSync(made, `${HOME}/build/Nuvio Z Debug`, { recursive: true }); fs.writeFileSync(`${HOME}/build/from.json`, JSON.stringify(at)); console.log(`ready: ${built()}`);

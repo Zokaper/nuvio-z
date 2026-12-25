@@ -1,6 +1,6 @@
 // A stand-in for the official Nuvio account server: any e-mail signs in, one profile each, and sync that remembers.
 // It signs with its own ES256 key, so our real z-session function accepts the tokens and Social runs for real.
-import http from 'node:http'; import crypto from 'node:crypto';
+import http from 'node:http'; import crypto from 'node:crypto'; import { base } from './sources.mjs';
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'lab', alg: 'ES256', use: 'sig' };
 const b64 = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
@@ -25,7 +25,7 @@ const userOf = u => ({ id: u.id, aud: 'authenticated', role: 'authenticated', em
 const session = u => ({ access_token: token(u), token_type: 'bearer', expires_in: F.ttl, expires_at: Math.floor(Date.now() / 1000) + F.ttl, refresh_token: 'r.' + Buffer.from(u.email).toString('base64url') + '.' + crypto.randomBytes(4).toString('hex'), user: userOf(u) });
 const who = q => { try { const p = JSON.parse(Buffer.from((q.headers.authorization || '').split('.')[1], 'base64url')); return p.email ? person(p.email) : null; } catch { return null; } };
 const profileRow = u => ({ id: u.profile, user_id: u.id, profile_index: 1, name: u.name, avatar_color_hex: '#F45392', avatar_id: null, avatar_url: null, uses_primary_addons: false, uses_primary_plugins: false, pin_enabled: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' });
-const ADDONS = [{ url: 'https://v3-cinemeta.strem.io/manifest.json', name: 'Cinemeta' }, { url: 'http://127.0.0.1:18200/manifest.json', name: 'Lab' }];
+const ADDONS = [{ url: 'https://v3-cinemeta.strem.io/manifest.json', name: 'Cinemeta' }, { url: `${base}/manifest.json`, name: 'Lab' }];
 
 // Rows keep the names the app pushed; a delta is an event with an ever-growing id, as on the real server.
 let event = 0;

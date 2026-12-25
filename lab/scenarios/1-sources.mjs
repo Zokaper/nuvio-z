@@ -12,10 +12,16 @@ export default [
   { area: 'playback', name: 'nothing-works', without: ['best-source-dead', 'best-source-slow'], about: 'No source works; the viewer is told, and Try again works once they are back.', async run(x) {
     await clean([ANA]); const c = await x.client(); await enter(c, ANA); await mode(c, await knob('playback')); await openShow(c, await knob('show')); await set({ 'a.mode': 'refuse', 'b.mode': 'refuse', 'c.mode': 'refuse', 'd.mode': 'refuse' }); await c.click(/^(Play|Resume)/);
     const said = () => c.texts().then(t => t.find(s => /won.t play|will not play|none of|couldn.t play|didn.t play|Try again/i.test(s))); const m = await until('a message that nothing will play', async () => (await said()) || (await c.player())?.problem, { t: 90000 }); x.step(`told: ${m}`);
-    await set({ 'a.mode': 'ok', 'b.mode': 'ok', 'c.mode': 'ok', 'd.mode': 'ok' }); if (await c.player()) await c.page(`[...document.querySelectorAll('button')].find(b=>/try again/i.test(b.textContent)&&b.offsetParent).click();1`); else await c.click(/^Try again/i); const p = await c.playing({ t: 60000 }); x.check(p.pos >= 0, 'Try again plays'); } },
+    await set({ 'a.mode': 'ok', 'b.mode': 'ok', 'c.mode': 'ok', 'd.mode': 'ok' }); // The message stands in the app or in the player, and the player may still be closing: press the one that is there.
+    await until('Try again pressed', async () => { if (await c.has(/^Try again/i)) { await c.click(/^Try again/i); return true; } return c.page(`(b=>b?(b.click(),true):false)([...document.querySelectorAll('button')].find(b=>/try again/i.test(b.textContent)&&b.offsetParent))`).catch(() => false); }, { t: 15000 });
+    const p = await c.playing({ t: 60000 }); x.check(p.pos >= 0, 'Try again plays'); } },
   { area: 'playback', name: 'internet-drops', without: ['iphone'], /* the lab cannot take an iPhone's own internet away, only its servers */ about: 'No internet for 40 seconds; it waits and carries on at the same place.', async run(x) {
-    const c = await start(x); await c.net(false); await c.send('scrubFinish', 900000); await sleep(await knob('outage.seconds') * 1000); await c.net(true);
-    const p = await c.at(900); x.check(true, `carried on at ${p.pos.toFixed(1)}s`); } },
+    const c = await start(x); await c.net(false); await c.send('scrubFinish', 900000); const gone = Date.now();
+    const told = await until('the viewer to be told that there is no internet', async () => { const p = await c.player().catch(() => null); return /you.re offline/i.test(`${p?.pill || ''} ${(await c.texts()).join(' ')}`); }, { t: 35000, every: 1500 }).catch(() => false);
+    x.check(told, `says that the internet is gone (${Math.round((Date.now() - gone) / 1000)}s)`);
+    await sleep(Math.max(0, await knob('outage.seconds') * 1000 - (Date.now() - gone))); await c.net(true);
+    const p = await c.at(900); x.check(true, `carried on at ${p.pos.toFixed(1)}s`); await sleep(6000);
+    const w = (await person(ANA)).watched; x.check(!w.length, `nothing marked watched${w.length ? `, but ${JSON.stringify(w).slice(0, 120)}` : ''}`); } },
   { area: 'playback', name: 'come-back-later', about: 'Watch, close the app, open it again: same episode, same place, and saved to the account.', async run(x) {
     const show = await knob('show'), c = await start(x); await c.back(); await sleep(3000); const saved = (await person(ANA)).progress; x.check(saved.some(r => near(r.position / 1000, 605, 20)), `the account has the place (${saved.map(r => Math.round(r.position / 1000)).join()})`);
     c.stop(); await sleep(2500); x.step('app closed and opened again'); await c.start({ fresh: false }); await c.see('Continue Watching', { t: 60000 }); await sleep(4000); await c.click(t => t.find(n => (n.name === show || n.desc === show) && n.cw > 150 && (c.phone || /focusable/.test(n.st))), { t: 60000, label: 'The Mentalist in Continue Watching' });

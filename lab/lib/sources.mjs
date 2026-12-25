@@ -10,7 +10,9 @@ export const SRC = { a: mk('a', 'A.mkv', 'p', '1080p', 'AAA', 2.0), b: mk('b', '
 const open = new Map(); // socket -> src id
 const all = new Set();
 const track = s => { if (all.has(s)) return; all.add(s); s.on('close', () => all.delete(s)); s.on('error', () => s.destroy()); };
-const base = 'http://127.0.0.1:18200';
+// A name, not 127.0.0.1: the app takes a bare local address for a server in the house, which needs no internet, and then
+// never waits for a lost connection. Public DNS answers this name with 127.0.0.1, so a phone on the cable finds it too.
+export const HOST = 'lab.127.0.0.1.nip.io', base = `http://${HOST}:18200`;
 const urlOf = (s, v) => s.shape === 'q' ? `${base}/f/${s.id}/${v}/${s.group}.mkv?token=k${s.gen}&expires=99${s.gen}`
   : s.shape === 'p' ? `${base}/dl/${s.id}/k${s.gen}/${v}/${s.group}.mkv` : `${base}/play/${s.id}/${v}/${s.group}.mkv`;
 const json = (r, o, c = 200) => { r.writeHead(c, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); r.end(JSON.stringify(o)); };
