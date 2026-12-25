@@ -11,7 +11,8 @@ That sentence is the whole request. What the agent does:
 1. **Write what the feature should do** as scenarios in `scenarios/<feature>.mjs`, if they are not there yet: the normal use, each way it can go wrong, and two people if it touches Social or Watch Together. A scenario is a few lines, see below. A bug that was reported gets a scenario too, and it should fail on the old build.
 2. `node lab.mjs build` builds the desktop code as it is now. The build that was there becomes the old one, to compare with.
 3. `node lab.mjs test <feature>` starts whatever is not running, tries the feature in every condition in `lib/conditions.mjs`, then goes once over everything else. `--quick` is for while you are still working on it, never for the merge.
-4. Read the verdict, and look at the screenshots in the report even when it says GOOD.
+4. Have somebody explore it by hand, from a brief made for this change (`TESTER.md`; the maintainer's command for all of this is `/lab <feature>`).
+5. Read the verdict, and look at the screenshots in the report even when it says GOOD.
 
 | Verdict | What to do |
 | --- | --- |
@@ -20,13 +21,13 @@ That sentence is the whole request. What the agent does:
 | `NOT GOOD` | Do not merge. Fix it, build, test again. Never make a check looser to get past it: if a check is wrong, say so and say why. |
 | `NOT TESTED` | The build is older than the code. Build first. |
 
-A failure is run three times with the same seed, so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts.
+A failure is run three times with the same seed, so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts. So does every failure on a phone, which has only one build.
 
 The verdict says which platforms were tried. Repeat that when you report it: what was not tried is not tested.
 
 ## Phones
 
-`node lab.mjs build phone` makes the Android app from the last commit (in its own worktree, `lab-mobile`), pointed at the lab and named `com.nuvio.app.z.lab`, so the real app and its account on that phone stay as they are. `--set ben.on=android` puts Ben on the S20+ when it is connected and unlocked, or else on an emulator that starts by itself. Other connected phones are never touched (`LAB_PHONES` lists the allowed models). **Never let the S20+ screen go off: only the maintainer can unlock it.** iPhone: `IPHONE.md`.
+`node lab.mjs build phone` makes the Android app from the last commit (in its own worktree, `lab-mobile`), pointed at the lab and named `com.nuvio.app.z.lab`, so the real app and its account on that phone stay as they are. `--set ben.on=android` puts Ben on the S20+ when it is connected and unlocked, or else on an emulator that starts by itself. Other connected phones are never touched (`LAB_PHONES` lists the allowed models). **Never let the S20+ screen go off: only the maintainer can unlock it.** iPhone: on the cable and unlocked it takes part by itself, with a published Debug build whose number the verdict names; setting it up is in `IPHONE.md`.
 
 ## Knobs
 
@@ -74,4 +75,4 @@ Files live in `%LOCALAPPDATA%\nuvio-lab`: `build`, `base`, `media`, `clients`, a
 
 ## Not covered yet
 
-iPhone, TV and Mac. Trakt and other tracking. Downloads. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.
+TV and Mac. Trakt and other tracking. Downloads. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.

@@ -1,5 +1,14 @@
 Last updated: 2026-12-25
 
+## The lab (2026-12-25)
+
+`lab/` runs real copies of the app against private servers and presses their buttons (`lab/README.md`). Windows, Android and, since
+today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuviozinstaller `claude/lab-iphone`, local only.
+
+- The iPhone takes part in `node lab.mjs test <feature>` by itself. It runs a published Debug build (129 now), not the code in the folder.
+- Its lab app and helper stop on 2027-01-01 (free Apple ID) and are installed again without the owner.
+- A phone-only failure used to be excused as "the old build has it too"; it counts now.
+
 ## Upstream sync (2026-12-24, unreleased)
 
 Branch `claude/upstream-sync-2026-12` in both repositories, on top of `claude/unhappy-paths-2`; the maintainer wants them released
