@@ -1,7 +1,7 @@
 // Everything the clients talk to, in one process:
 //   18200 sources + /ctl   18400 accounts   18401 our backend (real, local)   18700+n one "internet connection" per client
 import http from 'node:http'; import net from 'node:net'; import fs from 'node:fs';
-import { Transform } from 'node:stream'; import { lab, ctl, log, asked, expire } from './sources.mjs'; import { nets, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { accounts, F, person, forget, unknown, calls } from './accounts.mjs';
+import os from 'node:os'; import { Transform } from 'node:stream'; import { lab, ctl, log, asked, expire } from './sources.mjs'; import { nets, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { accounts, F, person, forget, unknown, calls } from './accounts.mjs';
 const HOME = process.env.LAB_HOME, SB = JSON.parse(fs.readFileSync(`${HOME}/supabase.json`)), KEY = SB.PUBLISHABLE_KEY || SB.ANON_KEY;
 const back = new URL(SB.API_URL), zSockets = new Set();
 process.on('uncaughtException', e => log('ERR', e.stack));
@@ -48,6 +48,27 @@ for (const n of Object.keys(nets)) {
     const s = net.connect(port, '127.0.0.1'); s.on('error', () => c.destroy()); c.pipe(line(S)).pipe(s); s.pipe(line(S)).pipe(c); c.on('close', () => s.destroy()); s.on('close', () => setTimeout(() => c.destroy(), S.ping + S.jitter)); }).listen(18800 + n * 10 + i, '127.0.0.1');
 }
 
+// An iPhone cannot reach this PC through its cable, so it comes over the Wi-Fi: three doors, on the line of whoever holds
+// it. Only what the app itself needs goes through, never the knobs; and addresses inside answers become this PC's.
+export const wifi = () => Object.entries(os.networkInterfaces()).filter(([n]) => /wi-?fi|wlan|ethernet/i.test(n) && !/vEthernet/i.test(n)).flatMap(([, l]) => l).find(x => x.family === 'IPv4' && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(x.address))?.address;
+let iphone = 0; const nearby = s => /^(::ffff:)?(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(s.remoteAddress || '');
+for (const [door, port] of [[84, 18400], [8401, 18401], [8402, 18200]]) {
+  const srv = http.createServer((q, r) => {
+    const S = nets[iphone], path = q.url.split('?')[0]; S.open.add(q.socket); q.socket.on('close', () => S.open.delete(q.socket));
+    if (!nearby(q.socket) || S.cut || Math.random() * 100 < S.loss) return q.socket.destroy();
+    if (port === 18200 && !/^\/(manifest\.json|stream\/|subtitles\/|subs\/|play\/|dl\/|f\/)/.test(path)) { r.writeHead(404); return r.end(); }
+    const here = t => t.replaceAll('http://127.0.0.1:18200', `http://${wifi()}:8402`);
+    const x = http.request({ host: '127.0.0.1', port, path: q.url, method: q.method, headers: { ...q.headers, 'accept-encoding': 'identity' } }, y => {
+      const h = { ...y.headers }; if (h.location) h.location = here(h.location);
+      if (/json/.test(h['content-type'] || '')) { const b = []; y.on('data', d => b.push(d)).on('end', () => { const t = Buffer.from(here(Buffer.concat(b).toString())); delete h['transfer-encoding']; h['content-length'] = t.length; setTimeout(() => { r.writeHead(y.statusCode, h); r.end(t); }, S.ping / 2 + Math.random() * S.jitter / 2); }); }
+      else { r.writeHead(y.statusCode, h); y.pipe(line(S)).pipe(r); r.on('close', () => y.destroy()); } y.on('error', () => r.destroy());
+    }); x.on('error', () => r.destroy()); q.pipe(line(S)).pipe(x);
+  });
+  srv.on('upgrade', (q, c, h) => { const S = nets[iphone]; S.open.add(c); c.on('close', () => S.open.delete(c)); c.on('error', () => c.destroy()); if (!nearby(c) || S.cut || port !== 18401) return c.destroy();
+    const s = net.connect(port, '127.0.0.1', () => { s.write(`GET ${q.url} HTTP/1.1\r\n` + Object.entries(q.headers).map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n\r\n'); if (h.length) s.write(h); c.pipe(line(S)).pipe(s); s.pipe(line(S)).pipe(c); }); s.on('error', () => c.destroy()); c.on('close', () => s.destroy()); s.on('close', () => setTimeout(() => c.destroy(), S.ping + S.jitter)); });
+  srv.requestTimeout = 0; srv.on('error', e => log('no iPhone door', door, e.message)); srv.listen(door, '0.0.0.0');
+}
+
 const main = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x'), o = Object.fromEntries(u.searchParams), send = x => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };
   if (u.pathname === '/ctl') return ctl(u, r);
@@ -62,6 +83,7 @@ const main = http.createServer((q, r) => {
   if (u.pathname === '/accounts') { if (o.mode) F.mode = o.mode; if (o.delay) F.delay = +o.delay; if (o.ttl) F.ttl = +o.ttl; log('ACCOUNTS', u.search); return send(F); }
   if (u.pathname === '/backend') { if (o.mode) Z.mode = o.mode; if (o.delay) Z.delay = +o.delay; if (o.drop) for (const s of zSockets) s.destroy(); log('BACKEND', u.search); return send({ ...Z, sockets: zSockets.size }); }
   if (u.pathname === '/person') { if (o.forget) forget(o.email); const p = person(o.email); return send({ id: p.id, profile: p.profile, name: p.name, progress: [...p.progress.values()], watched: [...p.watched.values()], library: [...p.library.values()] }); }
+  if (u.pathname === '/iphone') { if (o.n) iphone = +o.n; return send({ n: iphone, wifi: wifi() }); }
   if (u.pathname === '/seen') return send({ unknown, calls: calls.slice(-50), files: asked.slice(-50) });
   lab(q, r, u);
 });
