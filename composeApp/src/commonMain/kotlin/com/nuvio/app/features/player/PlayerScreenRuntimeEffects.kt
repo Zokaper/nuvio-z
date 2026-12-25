@@ -52,6 +52,7 @@ import com.nuvio.app.features.player.skip.autoSkipKey
 import com.nuvio.app.features.player.skip.autoSkipKeysCompletedBy
 import com.nuvio.app.features.player.skip.resolveSkipIntervalLookup
 import com.nuvio.app.features.streams.CredentialRefreshDecision
+import com.nuvio.app.features.streams.PlaybackLinkAges
 import com.nuvio.app.features.streams.credentialRefreshDecision
 import com.nuvio.app.features.player.skip.segmentCategory
 import com.nuvio.app.features.player.skip.shouldAutoSkip
@@ -1589,12 +1590,26 @@ internal fun PlayerScreenRuntime.failPlaybackFatally(message: String?) {
     }
     // A downloaded file that will not play is a damaged download, not a network fault - the
     // engine's own wording ("connection lost") is what a user on a plane was shown (Phase 9).
-    errorMessage = if (LocalPlaybackPolicy.isLocalSource(activeSourceUrl)) {
+    val shown = if (LocalPlaybackPolicy.isLocalSource(activeSourceUrl)) {
         kotlinx.coroutines.runBlocking { getString(Res.string.downloads_local_file_damaged) }
     } else {
         message
     }
-    controlsVisible = !playerControlsLocked
+    if (launchSourceChainActive) {
+        // The next source is about to take over, or the route has its own screen. Painting the error first
+        // flashed it at the viewer for a second. Only if nothing takes over does it need saying.
+        val failedKey = activePlaybackKey
+        scope.launch {
+            delay(CHAIN_TAKEOVER_MS)
+            if (activePlaybackKey == failedKey && errorMessage == null) {
+                errorMessage = shown
+                controlsVisible = !playerControlsLocked
+            }
+        }
+    } else {
+        errorMessage = shown
+        controlsVisible = !playerControlsLocked
+    }
     // The engine's own words, carried to the progress overlay of the *next* attempt. This route
     // bumped the attempt counter in silence, and it is the one that covers the most visible
     // failure there is - a source that opens, plays a second and dies.
@@ -1628,6 +1643,8 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             refreshesUsed = credentialRefreshesUsed,
             isRefreshInFlight = credentialRefreshJob?.isActive == true,
             lastAttemptedUrl = credentialRefreshAttemptedSourceUrl,
+            hasPlayed = firstFrameReached && !LocalPlaybackPolicy.isLocalSource(failedUrl) && activeTorrentInfoHash == null,
+            isOldLink = PlaybackLinkAges.isOld(failedUrl),
         )
     ) {
         CredentialRefreshDecision.AwaitInFlight -> return true
@@ -1640,6 +1657,8 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
 
     val currentVideoId = activeVideoId ?: return false
     credentialRefreshesUsed += 1
+    linkRenewalBudget.restart()
+    startupLog.i { "asking for a fresh link: candidate=$activeStreamTitle played=$firstFrameReached at ${lastPlayedPositionMs}ms" }
     credentialRefreshAttemptedSourceUrl = failedUrl
 
     val savedPositionMs = lastPlayedPositionMs.takeIf { it > 0L } ?: activeInitialPositionMs.coerceAtLeast(0L)
@@ -1653,6 +1672,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
     // The search below takes up to fifteen seconds, long enough to pick another source or start
     // the next episode. Its answer is for this playback only.
     val failedPlaybackKey = activePlaybackKey
+    val hadPlayed = firstFrameReached
     val type = contentType ?: parentMetaType
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
@@ -1683,6 +1703,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
                     failedUrl = failedUrl,
                     identity = identity,
                     isComplete = isComplete,
+                    acceptsSameUrl = hadPlayed,
                     canResolveDebrid = DirectDebridPlaybackResolver::shouldResolveToPlayableStream,
                 )
                 if (refreshedStream != null || isComplete) break
@@ -1720,6 +1741,13 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             if (activePlaybackKey != failedPlaybackKey) return@launch
 
         val refreshedUrl = stream.playableDirectUrl
+        if (!refreshedUrl.isNullOrBlank() && refreshedUrl == failedUrl && hadPlayed) {
+            // The engine kept using wherever this address led the first time. Opening it again asks anew.
+            startupLog.i { "same address again: reopening $activeStreamTitle at ${savedPositionMs}ms" }
+            playerController?.reopen(positionMs = savedPositionMs, playWhenReady = shouldPlay)
+                ?: failPlaybackFatally(message)
+            return@launch
+        }
         if (refreshedUrl.isNullOrBlank() || refreshedUrl == failedUrl) {
             failPlaybackFatally(message)
             return@launch
@@ -1779,5 +1807,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     return true
 }
 
+/** The route pops the player at once; past this it has not, and the viewer must not be left waiting. */
+private const val CHAIN_TAKEOVER_MS = 4_000L
 private const val CREDENTIAL_REFRESH_POLL_COUNT = 30
 private const val CREDENTIAL_REFRESH_POLL_INTERVAL_MS = 500L

@@ -261,6 +261,10 @@
     {
       "build": 128,
       "text": "When Nuvio Z moves to a steadier source, the notice now stays up once the video is playing, so you have time to undo it. Downloaded episodes on a show's page now play when you tap them."
+    },
+    {
+      "build": 129,
+      "text": "Coming back to a paused video after hours no longer loses the source: Nuvio Z asks for a fresh link to the same file and carries on where you were, as often as needed. Skipping ahead on a dead link no longer counts as finishing the episode. Long source lists open faster."
     }
   ]
 }

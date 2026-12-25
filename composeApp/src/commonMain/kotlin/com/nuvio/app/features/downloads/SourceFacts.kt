@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.concurrent.RecentValues
 import com.nuvio.app.core.language.normalizeLanguageCode
 import com.nuvio.app.core.language.releaseLanguageEvidenceIn
 import com.nuvio.app.core.language.releaseLanguagesIn
@@ -169,10 +170,32 @@ object AioStreamsSupport {
 }
 
 object SourceFactsExtractor {
+    /**
+     * What was already read, by the stream it was read from.
+     *
+     * Reading one release costs one to two milliseconds, and the source list, the picker and the
+     * player each ask about every stream, from composition. Coming back from the player re-read a
+     * list of 252 for more than half a second with the UI frozen (desktop debug 147, 2026-12-25).
+     * `StreamsRepository` asks for each stream once on its own thread before the list is shown, so
+     * the UI finds the answer here.
+     */
+    private val alreadyRead = RecentValues<StreamItem, SourceFacts>(generationSize = 1_000)
+
     fun extract(
         stream: StreamItem,
         aioContext: AioDetectionContext? = null,
         verifiedSizeBytes: Long? = null,
+    ): SourceFacts {
+        if (aioContext != null || verifiedSizeBytes != null) return read(stream, aioContext, verifiedSizeBytes)
+        // Badges arrive after the list is on screen and say nothing the facts are read from.
+        val key = if (stream.badges.isEmpty()) stream else stream.copy(badges = emptyList())
+        return alreadyRead[key] ?: read(stream, null, null).also { alreadyRead[key] = it }
+    }
+
+    private fun read(
+        stream: StreamItem,
+        aioContext: AioDetectionContext?,
+        verifiedSizeBytes: Long?,
     ): SourceFacts {
         val nuvio = stream.clientResolve?.stream?.raw
         val nuvioParsed = nuvio?.parsed

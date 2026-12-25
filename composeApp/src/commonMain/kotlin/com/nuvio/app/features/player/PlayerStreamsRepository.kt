@@ -8,10 +8,12 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DebridStreamPresentation
 import com.nuvio.app.features.debrid.DirectDebridStreamPreparer
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.downloads.SourceFactsExtractor
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.plugins.PluginsUiState
 import com.nuvio.app.features.servers.ServerStreams
+import com.nuvio.app.features.streams.PlaybackLinkAges
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.DeferredStreamBadges
 import com.nuvio.app.features.streams.InstalledStreamAddonTarget
@@ -407,10 +409,14 @@ object PlayerStreamsRepository {
                 val badgeGroup = badges.present(arrangedGroup) { stream ->
                     DebridStreamPresentation.rendersBadges(stream, debridSettings)
                 }
-                return DebridStreamPresentation.apply(
+                val presented = DebridStreamPresentation.apply(
                     groups = listOf(badgeGroup),
                     settings = debridSettings,
                 ).firstOrNull() ?: badgeGroup
+                // Read here, off the UI thread: the screen asks for every one of these as it draws the list.
+                presented.streams.forEach { stream -> SourceFactsExtractor.extract(stream) }
+                PlaybackLinkAges.note(presented.streams)
+                return presented
             }
 
             fun publishStreamGroup(group: AddonStreamGroup) {

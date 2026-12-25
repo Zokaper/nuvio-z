@@ -1,4 +1,4 @@
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## Upstream sync (2026-12-24, unreleased)
 
@@ -30,7 +30,16 @@ evidence.** A friend's iPhone could not renew and was told the account was wrong
 - Debug **128** adds two shared fixes found by running the desktop app (2026-12-25): Undo after an automatic switch no longer runs out
   behind the loading screen, and the different-cut check really looks at the new file; "Downloaded" on a show's page plays when
   tapped (it was never connected). Unit tests pass; not tried on a phone. The desktop-only fixes are in `nuviozdesktop/STATUS.md`.
-- After 128 / desktop 147: a Trakt refresh during a profile change could empty the Trakt snapshot (upstream code, `VANILLA-BUGS` V13). Fixed, in no build yet.
+- After 128 / desktop 147: a Trakt refresh during a profile change could empty the Trakt snapshot (upstream code, `VANILLA-BUGS` V13). Fixed, first in 129.
+- Debug **129** (2026-12-25), found by breaking sources on purpose on Windows and shared with this app:
+  - **Any link that dies after playing is renewed**, whatever its address looks like, and again later in the same episode once a minute has
+    played well (`credentialRefreshDecision`, `LinkRenewalBudget`). It used to be renewed once per episode, and only if the address looked
+    signed, which most add-ons' do not. So does a link handed out more than 10 minutes ago (`PlaybackLinkAges`): a backup is often old.
+    An add-on that answers with the same address has it reopened.
+  - **A skip on a dead link is not the end of the episode** (`PrematureEndOfStreamGuard`, `PlayerSeekLog`; libmpv and iPhone). mpv reports
+    the last second when it cannot fetch the place asked for, and the episode was marked watched. Every seek must go through the controller,
+    or a real drag to the end would be taken for this.
+  - The error no longer flashes when the next source is about to take over.
 
 ## Unhappy paths, restarted (2026-12-23, unreleased)
 

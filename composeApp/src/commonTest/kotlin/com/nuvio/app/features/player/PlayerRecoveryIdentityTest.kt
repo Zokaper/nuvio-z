@@ -102,4 +102,20 @@ class PlayerRecoveryIdentityTest {
         assertEquals(3, spent.triedWhenSpent("e2"))
         assertEquals(0, spent.triedWhenSpent("e3"))
     }
+
+    @Test
+    fun `the same address counts only when it is asked for, and a new one is preferred`() {
+        val original = link("same", filename = "Show.S01E03.mkv")
+        val renewed = link("new", filename = "Show.S01E03.mkv")
+        fun again(vararg offered: StreamItem, accepts: Boolean) = findCredentialRefreshCandidate(
+            streams = offered.toList(),
+            failedUrl = original.url!!,
+            identity = RefreshIdentity("sample", "sample", original.streamLabel, original.streamSubtitle, original),
+            isComplete = true,
+            acceptsSameUrl = accepts,
+        )
+        assertEquals(null, again(original, accepts = false))
+        assertEquals(original, again(original, accepts = true))
+        assertEquals(renewed, again(original, renewed, accepts = true))
+    }
 }

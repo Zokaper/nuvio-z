@@ -29,17 +29,20 @@ internal fun findCredentialRefreshCandidate(
     failedUrl: String,
     identity: RefreshIdentity,
     isComplete: Boolean,
+    /** The same address may be answered again: a fixed one that leads to a new link every time it is opened. */
+    acceptsSameUrl: Boolean = false,
     canResolveDebrid: (StreamItem) -> Boolean = { false },
 ): StreamItem? {
     val matches = streams.mapNotNull { candidate ->
         val url = candidate.playableDirectUrl
-        val hasFreshUrl = !url.isNullOrBlank() && url != failedUrl
+        val hasFreshUrl = !url.isNullOrBlank() && (acceptsSameUrl || url != failedUrl)
         // A debrid source needs no fresh link of its own: the caller always asks for a new one.
         if (!hasFreshUrl && !candidate.debridResolved && !canResolveDebrid(candidate)) return@mapNotNull null
         val match = identity.match(candidate)
         if (match == RefreshMatch.No) null else candidate to match
     }
-    matches.firstOrNull { it.second == RefreshMatch.Strong }?.let { return it.first }
+    val strong = matches.filter { it.second == RefreshMatch.Strong }.map { it.first }
+    (strong.firstOrNull { it.playableDirectUrl != failedUrl } ?: strong.firstOrNull())?.let { return it }
     if (!isComplete) return null
     return matches.distinctBy { it.first.playableDirectUrl ?: it.first }.singleOrNull()?.first
 }

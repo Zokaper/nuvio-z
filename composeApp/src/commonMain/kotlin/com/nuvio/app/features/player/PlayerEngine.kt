@@ -22,6 +22,9 @@ interface PlayerEngineController {
 
     fun seekTo(positionMs: Long)
 
+    /** The seeks this engine was asked for, or null when it does not keep them. See [PrematureEndOfStreamGuard]. */
+    val seekLog: PlayerSeekLog? get() = null
+
     /**
      * Seek to exactly [positionMs], rather than to whatever the engine finds cheapest nearby.
      *

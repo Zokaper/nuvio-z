@@ -1191,6 +1191,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     // sample once it has been handed on without one.
                     playbackSnapshotAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     if (!wasPlaying && snapshot.isPlaying) args.onPlaybackStarted?.invoke()
+                    if (linkRenewalBudget.observe(snapshot.isPlaying, playbackSnapshotAtMs)) {
+                        credentialRefreshesUsed = 0
+                        credentialRefreshAttemptedSourceUrl = null
+                    }
                     if (!snapshot.isLoading) {
                         initialLoadCompleted = true
                         if (snapshot.isPlaying) {

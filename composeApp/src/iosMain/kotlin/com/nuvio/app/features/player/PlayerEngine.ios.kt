@@ -117,17 +117,22 @@ actual fun PlatformPlayerSurface(
                 bridge.pause()
             }
 
+            override val seekLog = PlayerSeekLog()
+
             override fun seekTo(positionMs: Long) {
+                seekLog.note(positionMs)
                 bridge.seekTo(positionMs)
             }
 
             override fun samplePositionMs(): Long = bridge.getPositionMs()
 
             override fun seekToExact(positionMs: Long) {
+                seekLog.note(positionMs)
                 bridge.seekToExact(positionMs)
             }
 
             override fun seekBy(offsetMs: Long) {
+                seekLog.noteBy(offsetMs, bridge.getPositionMs())
                 bridge.seekBy(offsetMs)
             }
 
@@ -390,7 +395,7 @@ actual fun PlatformPlayerSurface(
             engine = object : PlayerRemoteCommandRouter.Engine {
                 override fun play() = bridge.play()
                 override fun pause() = bridge.pause()
-                override fun seekTo(positionMs: Long) = bridge.seekTo(positionMs)
+                override fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
                 override fun isPaused(): Boolean {
                     bridge.getIsLoading() // refreshes the bridge from mpv; see the poll below
                     return bridge.getIsPaused()

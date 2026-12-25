@@ -47,6 +47,10 @@ private val credentialKeyFragments = listOf(
  * playing*, so a fresh one fixes it. If the replacement also dies, the link was never the
  * problem - the source is - and the right answer is the failure chain, which will name it and
  * move to the next candidate.
+ *
+ * ⚠ **One per healthy stretch, not one per film.** [LinkRenewalBudget] gives it back once the renewed
+ * link has played for a while. Pausing twice for a few hours is two expiries of a perfectly good source,
+ * and the second one used to end it.
  */
 internal const val MAX_CREDENTIAL_REFRESHES = 1
 
@@ -77,6 +81,12 @@ internal enum class CredentialRefreshDecision {
  * after starting re-minted forever, the opening overlay reappearing on each new URL, and the
  * player's fatal handler was never reached because the refresh swallowed every error.
  *
+ * ⚠ **How the address looks decides nothing once the source has played** ([hasPlayed]). Most debrid and
+ * add-on links keep their expiry in the path or on the server, with nothing in the query to recognise,
+ * so a source that had been fine for twenty minutes was dropped after a long pause without anyone asking
+ * for a fresh link to it (2026-12-25). The same goes for a link handed out long ago ([isOldLink]): a
+ * backup is often hours old by the time it is needed.
+ *
  * [lastAttemptedUrl] is kept for the one case it does answer honestly - the same URL failing
  * twice without a successful mint in between - but it can only ever refuse, never permit.
  */
@@ -85,8 +95,11 @@ internal fun credentialRefreshDecision(
     refreshesUsed: Int,
     isRefreshInFlight: Boolean,
     lastAttemptedUrl: String?,
+    hasPlayed: Boolean = false,
+    isOldLink: Boolean = false,
 ): CredentialRefreshDecision {
-    if (failedUrl == null || !failedUrl.hasLikelyExpiringPlaybackCredentials()) {
+    if (failedUrl == null) return CredentialRefreshDecision.Decline
+    if (!hasPlayed && !isOldLink && !failedUrl.hasLikelyExpiringPlaybackCredentials()) {
         return CredentialRefreshDecision.Decline
     }
     if (isRefreshInFlight) return CredentialRefreshDecision.AwaitInFlight

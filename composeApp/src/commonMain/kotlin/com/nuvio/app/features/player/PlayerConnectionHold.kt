@@ -117,9 +117,14 @@ internal fun PlayerScreenRuntime.BindConnectionHoldEffect() {
 
 /** Keeps a stream that stopped early from counting as a finished one. Desktop guards inside its engine. */
 internal fun PlayerScreenRuntime.guardStreamEnd(raw: PlayerPlaybackSnapshot): PlayerPlaybackSnapshot =
-    when (val decision = streamEndGuard.evaluate(activeSourceUrl, raw, Clock.System.now().toEpochMilliseconds())) {
+    when (val decision = streamEndGuard.evaluate(
+            activeSourceUrl,
+            raw,
+            Clock.System.now().toEpochMilliseconds(),
+            playerController?.seekLog,
+        )) {
         PrematureEndOfStreamGuard.Decision.Pass -> raw
-        PrematureEndOfStreamGuard.Decision.Suppress -> PrematureEndOfStreamGuard.masked(raw)
+        PrematureEndOfStreamGuard.Decision.Suppress -> PrematureEndOfStreamGuard.masked(raw, streamEndGuard.placeMs)
         is PrematureEndOfStreamGuard.Decision.Recover -> {
             holdLog.w {
                 "premature end of stream: position=${decision.positionMs}ms duration=${decision.durationMs}ms " +
@@ -127,12 +132,13 @@ internal fun PlayerScreenRuntime.guardStreamEnd(raw: PlayerPlaybackSnapshot): Pl
             }
             playerController?.seekTo(decision.targetMs)
             if (decision.resume) playerController?.play()
-            PrematureEndOfStreamGuard.masked(raw)
+            PrematureEndOfStreamGuard.masked(raw, streamEndGuard.placeMs)
         }
         is PrematureEndOfStreamGuard.Decision.Fail -> {
             holdLog.e { "premature end of stream: position=${decision.positionMs}ms recoveries exhausted" }
+            lastPlayedPositionMs = decision.positionMs
             handlePlaybackError(PrematureEndOfStreamGuard.FAILURE_MESSAGE)
-            PrematureEndOfStreamGuard.masked(raw)
+            PrematureEndOfStreamGuard.masked(raw, streamEndGuard.placeMs)
         }
     }
 

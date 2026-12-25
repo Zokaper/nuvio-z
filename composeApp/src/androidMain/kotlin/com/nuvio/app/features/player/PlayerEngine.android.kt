@@ -2638,13 +2638,24 @@ private class NuvioLibmpvView(
 
             override fun pause() = setPaused(true)
 
-            override fun seekTo(positionMs: Long) = this@NuvioLibmpvView.seekToMs(positionMs)
+            override val seekLog = PlayerSeekLog()
+
+            override fun seekTo(positionMs: Long) {
+                seekLog.note(positionMs)
+                this@NuvioLibmpvView.seekToMs(positionMs)
+            }
 
             override fun samplePositionMs(): Long? = this@NuvioLibmpvView.samplePositionMs()
 
-            override fun seekToExact(positionMs: Long) = this@NuvioLibmpvView.seekToExactMs(positionMs)
+            override fun seekToExact(positionMs: Long) {
+                seekLog.note(positionMs)
+                this@NuvioLibmpvView.seekToExactMs(positionMs)
+            }
 
-            override fun seekBy(offsetMs: Long) = this@NuvioLibmpvView.seekByMs(offsetMs)
+            override fun seekBy(offsetMs: Long) {
+                seekLog.noteBy(offsetMs, samplePositionMs())
+                this@NuvioLibmpvView.seekByMs(offsetMs)
+            }
 
             override suspend fun getChapters(): List<PlayerChapter> = this@NuvioLibmpvView.readChapters()
 

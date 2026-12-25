@@ -88,7 +88,7 @@ class PrematureEndOfStreamGuardTest {
         val guard = PrematureEndOfStreamGuard()
         assertIs<Decision.Recover>(guard.evaluate(source, ended(224_558L), nowMs = 0L))
         assertEquals(Decision.Suppress, guard.evaluate(source, ended(224_558L), nowMs = 500L))
-        assertEquals(Decision.Suppress, guard.evaluate(source, ended(224_558L), nowMs = 9_000L))
+        assertEquals(Decision.Suppress, guard.evaluate(source, ended(224_558L), nowMs = 3_000L))
     }
 
     @Test
@@ -148,5 +148,88 @@ class PrematureEndOfStreamGuardTest {
 
         val next = guard.evaluate("https://example.test/other.mkv", ended(224_558L), nowMs = 21_000L)
         assertEquals(1, assertIs<Decision.Recover>(next).attempt)
+    }
+
+    @Test
+    fun aSeekThatFailsAndLandsOnTheVeryEndIsNotTheEnd() {
+        // 2026-12-25: every link had expired, a skip to 25:39 of 43:00 reported the end, and the episode
+        // was marked watched.
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(1_200_000L), nowMs = 0L, seeks = seeks)
+        seeks.note(1_539_000L)
+
+        // The link is refused, so it is given up at once rather than asked again.
+        val fail = assertIs<Decision.Fail>(guard.evaluate(source, ended(durationMs), nowMs = 500L, seeks = seeks))
+
+        assertEquals(1_539_000L, fail.positionMs)
+        assertEquals(1_539_000L, guard.placeMs)
+        assertEquals(Decision.Suppress, guard.evaluate(source, ended(durationMs), nowMs = 1_000L, seeks = seeks))
+    }
+
+    @Test
+    fun anEndFarAheadOfWherePlaybackWasIsNotTheEnd() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(1_200_000L), nowMs = 0L, seeks = seeks)
+        val fail = assertIs<Decision.Fail>(guard.evaluate(source, ended(durationMs), nowMs = 500L, seeks = seeks))
+        assertEquals(1_200_000L, fail.positionMs)
+    }
+
+    @Test
+    fun anEndReachedWhileNobodyWasLookingIsBelieved() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(600_000L), nowMs = 0L, seeks = seeks)
+        assertEquals(Decision.Pass, guard.evaluate(source, ended(durationMs), nowMs = 2_500_000L, seeks = seeks))
+    }
+
+    @Test
+    fun draggingToTheEndStillEnds() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(1_200_000L), nowMs = 0L, seeks = seeks)
+        seeks.note(durationMs - 3_000L)
+        assertEquals(Decision.Pass, guard.evaluate(source, ended(durationMs), nowMs = 500L, seeks = seeks))
+    }
+
+    @Test
+    fun holdingTheSkipKeyToTheEndStillEnds() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        val from = durationMs - 180_000L
+        guard.evaluate(source, playing(from), nowMs = 0L, seeks = seeks)
+        repeat(20) { seeks.noteBy(10_000L, from) }
+        assertEquals(Decision.Pass, guard.evaluate(source, ended(durationMs), nowMs = 500L, seeks = seeks))
+    }
+
+    @Test
+    fun playingIntoTheEndStillEndsAtAnySpeedAndAfterASkip() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        seeks.note(durationMs - 60_000L)
+        guard.evaluate(source, playing(durationMs - 60_000L), nowMs = 0L, seeks = seeks)
+        guard.evaluate(source, playing(durationMs - 3_000L), nowMs = 20_000L, seeks = seeks)
+        assertEquals(Decision.Pass, guard.evaluate(source, ended(durationMs), nowMs = 21_000L, seeks = seeks))
+    }
+
+    @Test
+    fun aSeekThatLandedElsewhereDoesNotCountForever() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, playing(100_000L), nowMs = 0L, seeks = seeks)
+        seeks.note(1_000_000L)
+        guard.evaluate(source, playing(940_000L), nowMs = 500L, seeks = seeks)
+        guard.evaluate(source, playing(durationMs - 5_000L), nowMs = 2_200_000L, seeks = seeks)
+        assertEquals(Decision.Pass, guard.evaluate(source, ended(durationMs), nowMs = 2_205_000L, seeks = seeks))
+    }
+
+    @Test
+    fun aSeekMadeInTheLastEpisodeSaysNothingAboutThisOne() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        seeks.note(60_000L)
+        guard.evaluate(source, playing(durationMs - 2_000L), nowMs = 0L, seeks = seeks)
+        assertEquals(Decision.Pass, guard.evaluate(source, ended(durationMs), nowMs = 1_000L, seeks = seeks))
     }
 }

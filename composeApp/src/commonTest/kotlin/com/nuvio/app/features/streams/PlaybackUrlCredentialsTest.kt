@@ -129,4 +129,52 @@ class PlaybackUrlCredentialsTest {
         assertFalse("https://example.com/video.mp4?quality=1080p&format=mp4".hasLikelyExpiringPlaybackCredentials())
         assertFalse("https://example.com/video.mkv?api_key=static".hasLikelyExpiringPlaybackCredentials())
     }
+
+    private fun decide(url: String, hasPlayed: Boolean = false, isOldLink: Boolean = false, used: Int = 0) =
+        credentialRefreshDecision(url, used, false, null, hasPlayed = hasPlayed, isOldLink = isOldLink)
+
+    @Test
+    fun aLinkThatPlayedIsRenewedWhateverItLooksLike() {
+        // Most add-ons keep the expiry in the path or on their server.
+        assertEquals(CredentialRefreshDecision.Refresh, decide(plain, hasPlayed = true))
+        assertEquals(CredentialRefreshDecision.Decline, decide(plain, hasPlayed = true, used = 1))
+    }
+
+    @Test
+    fun aLinkHandedOutLongAgoIsRenewedBeforeItEverPlayed() {
+        assertEquals(CredentialRefreshDecision.Refresh, decide(plain, isOldLink = true))
+        assertEquals(CredentialRefreshDecision.Decline, decide(plain))
+    }
+
+    @Test
+    fun aLinksAgeCountsFromTheLastTimeItWasHandedOut() {
+        val stream = StreamItem(name = "1080p", url = "https://cdn.example/age-test.mkv", addonName = "a", addonId = "a")
+        assertFalse(PlaybackLinkAges.isOld(stream.url, nowMs = Long.MAX_VALUE))
+        PlaybackLinkAges.note(listOf(stream), nowMs = 0L)
+        assertFalse(PlaybackLinkAges.isOld(stream.url, nowMs = PlaybackLinkAges.OLD_AFTER_MS - 1))
+        assertTrue(PlaybackLinkAges.isOld(stream.url, nowMs = PlaybackLinkAges.OLD_AFTER_MS))
+        PlaybackLinkAges.note(listOf(stream), nowMs = PlaybackLinkAges.OLD_AFTER_MS)
+        assertFalse(PlaybackLinkAges.isOld(stream.url, nowMs = PlaybackLinkAges.OLD_AFTER_MS + 1))
+    }
+
+    @Test
+    fun aMinuteOfHealthyPlaybackEarnsTheNextRenewal() {
+        val budget = LinkRenewalBudget()
+        val earnedAt = (0L..200L).map { it * 500L }.first { budget.observe(isPlaying = true, nowMs = it) }
+        assertEquals(LinkRenewalBudget.HEALTHY_MS, earnedAt)
+    }
+
+    @Test
+    fun aSourceThatKeepsDyingNeverEarnsOne() {
+        val budget = LinkRenewalBudget()
+        var now = 0L
+        repeat(500) {
+            budget.restart()
+            repeat(4) { now += 500L; assertFalse(budget.observe(isPlaying = true, nowMs = now)) }
+        }
+        // Nor do ten hours paused or asleep count as playing.
+        budget.restart()
+        assertFalse(budget.observe(isPlaying = true, nowMs = now))
+        assertFalse(budget.observe(isPlaying = true, nowMs = now + 36_000_000L))
+    }
 }

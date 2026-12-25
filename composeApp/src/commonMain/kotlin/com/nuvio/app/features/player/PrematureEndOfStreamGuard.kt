@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+
 /**
  * Tells a real end of file from a stream that stopped delivering bytes.
  *
@@ -10,6 +14,12 @@ package com.nuvio.app.features.player
  * a subtitle picked at 224 s of a 3,088 s episode, six seconds of buffering, then `ended=true`.
  * The episode was marked watched, the saved position rewritten to the end, the player paused, and
  * no error reached the failure chain, so only switching source got out of it.
+ *
+ * ⚠ **A failed seek ends at the very end.** With the link gone, mpv cannot fetch the place it was asked
+ * for, gives up, and reports the *duration* as its position (2026-12-25: a skip at 25 minutes of 43
+ * marked the episode watched and offered the next one). So an end is also judged by where playback was:
+ * the last position seen, or the last seek if that had not landed yet. Only engines that report their
+ * seeks can be judged this way, because a viewer may well drag to the end themselves.
  *
  * An end far short of the duration is therefore treated as a failure: the snapshot is masked
  * (still loading, not ended) so nothing downstream marks the item complete, a bounded number of
@@ -51,12 +61,34 @@ internal class PrematureEndOfStreamGuard(
     private var recoveryStartedAtMs: Long? = null
     private var failed = false
     private var wasActive = true
+    private var lastLiveMs: Long? = null
+    private var lastLiveAtMs = 0L
+    private var lastLiveWasPlaying = false
+    private var seenSeek: PlayerSeekMark? = null
+    private var seekSeenAtMs = 0L
+    private var seekHasLanded = true
 
-    fun evaluate(sourceKey: String, snapshot: PlayerPlaybackSnapshot, nowMs: Long): Decision {
-        if (sourceKey != this.sourceKey) reset(sourceKey)
+    /** Where the viewer is, whatever the engine claims while an end is being held back. */
+    var placeMs = 0L
+        private set
+
+    fun evaluate(
+        sourceKey: String,
+        snapshot: PlayerPlaybackSnapshot,
+        nowMs: Long,
+        seeks: PlayerSeekLog? = null,
+    ): Decision {
+        if (sourceKey != this.sourceKey) reset(sourceKey, seeks?.last)
+        val seek = seeks?.last
+        if (seek != null && seek !== seenSeek) {
+            seenSeek = seek
+            seekSeenAtMs = nowMs
+            seekHasLanded = false
+        }
 
         if (!snapshot.isEnded) {
             recoveryStartedAtMs = null
+            noteLivePosition(snapshot, nowMs)
             if (snapshot.durationMs > 0L) {
                 wasActive = snapshot.isPlaying || snapshot.isLoading
             }
@@ -70,7 +102,10 @@ internal class PrematureEndOfStreamGuard(
             return Decision.Pass
         }
 
-        if (!isPremature(snapshot)) return Decision.Pass
+        val jumped = seeks != null && jumpedToTheEnd(snapshot, nowMs)
+        if (!jumped && !isPremature(snapshot)) return Decision.Pass
+        val isLost = jumped || !seekHasLanded
+        placeMs = if (isLost) intendedMs() ?: snapshot.positionMs else snapshot.positionMs
         if (failed) return Decision.Suppress
 
         val startedAt = recoveryStartedAtMs
@@ -79,29 +114,62 @@ internal class PrematureEndOfStreamGuard(
             return Decision.Suppress
         }
 
-        if (recoveries >= maxRecoveries) {
+        // The server has just refused the place asked for, so asking the same link again only costs time.
+        // Failing at once reaches the fresh link, or the next source, within a second or two.
+        if (jumped || recoveries >= maxRecoveries) {
             failed = true
             recoveryStartedAtMs = null
             return Decision.Fail(
-                positionMs = snapshot.positionMs,
+                positionMs = placeMs,
                 durationMs = snapshot.durationMs,
                 attempts = recoveries,
             )
         }
 
         recoveries += 1
-        recoveryAnchorMs = snapshot.positionMs
+        recoveryAnchorMs = placeMs
         recoveryStartedAtMs = nowMs
         return Decision.Recover(
-            targetMs = (snapshot.positionMs - RECOVERY_REWIND_MS).coerceAtLeast(0L),
+            targetMs = if (isLost) placeMs else (placeMs - RECOVERY_REWIND_MS).coerceAtLeast(0L),
             resume = wasActive,
             attempt = recoveries,
-            positionMs = snapshot.positionMs,
+            positionMs = placeMs,
             durationMs = snapshot.durationMs,
         )
     }
 
-    private fun reset(sourceKey: String) {
+    private fun noteLivePosition(snapshot: PlayerPlaybackSnapshot, nowMs: Long) {
+        if (snapshot.durationMs <= 0L || snapshot.isLoading) return
+        lastLiveMs = snapshot.positionMs
+        lastLiveAtMs = nowMs
+        lastLiveWasPlaying = snapshot.isPlaying
+        val target = seenSeek?.targetMs ?: return
+        // Or it landed somewhere else, on a keyframe, and playback has carried on from there.
+        val isThere = snapshot.positionMs in (target - SEEK_LANDED_MS)..(target + SEEK_LANDED_MS)
+        if (isThere || nowMs - seekSeenAtMs > SEEK_SETTLED_MS) seekHasLanded = true
+    }
+
+    private fun intendedMs(): Long? = if (seekHasLanded) lastLiveMs else seenSeek?.targetMs
+
+    /** Whether this end is further on than playback could have got by itself. */
+    private fun jumpedToTheEnd(snapshot: PlayerPlaybackSnapshot, nowMs: Long): Boolean {
+        if (snapshot.durationMs < MIN_REAL_DURATION_MS) return false
+        val from = intendedMs() ?: return false
+        val since = if (seekHasLanded) lastLiveAtMs else seekSeenAtMs
+        val mayHaveMoved = !seekHasLanded || lastLiveWasPlaying
+        // Nobody was looking for a while, so it may well have played there: a phone in the background.
+        if (mayHaveMoved && nowMs - since > MAX_UNSEEN_MS) return false
+        val passed = if (mayHaveMoved) (nowMs - since).coerceAtLeast(0L) else 0L
+        return snapshot.positionMs - from > passed * MAX_SPEED + JUMP_SLACK_MS
+    }
+
+    private fun reset(sourceKey: String, seek: PlayerSeekMark?) {
+        lastLiveMs = null
+        lastLiveWasPlaying = false
+        // Made on the file before this one, so it says nothing about where this one should be.
+        seenSeek = seek
+        seekHasLanded = true
+        placeMs = 0L
         this.sourceKey = sourceKey
         recoveries = 0
         recoveryAnchorMs = 0L
@@ -114,9 +182,19 @@ internal class PrematureEndOfStreamGuard(
         const val COMPLETION_FRACTION = 0.90
         const val FAILURE_MESSAGE = "The stream stopped unexpectedly. The connection to the source was lost."
         const val MAX_RECOVERIES = 2
-        const val RECOVERY_TIMEOUT_MS = 10_000L
+
+        /** mpv leaves the end as soon as it takes the seek up, so past this the seek has failed too. */
+        const val RECOVERY_TIMEOUT_MS = 4_000L
         const val PROGRESS_RESET_MS = 30_000L
         const val RECOVERY_REWIND_MS = 2_000L
+
+        private const val SEEK_LANDED_MS = 15_000L
+        private const val SEEK_SETTLED_MS = 2_000L
+        private const val JUMP_SLACK_MS = 10_000L
+        private const val MAX_SPEED = 4L
+
+        /** Longer than any gap between two reports while someone is watching. */
+        private const val MAX_UNSEEN_MS = 30_000L
 
         /** Below this a duration is a placeholder clip, which `WatchingPolicies` already ignores. */
         const val MIN_REAL_DURATION_MS = 121_000L
@@ -127,7 +205,36 @@ internal class PrematureEndOfStreamGuard(
                 snapshot.positionMs < snapshot.durationMs * COMPLETION_FRACTION
 
         /** What everything downstream sees while the guard holds a premature end. */
-        fun masked(snapshot: PlayerPlaybackSnapshot): PlayerPlaybackSnapshot =
-            snapshot.copy(isEnded = false, isPlaying = false, isLoading = true)
+        fun masked(
+            snapshot: PlayerPlaybackSnapshot,
+            positionMs: Long = snapshot.positionMs,
+        ): PlayerPlaybackSnapshot =
+            snapshot.copy(isEnded = false, isPlaying = false, isLoading = true, positionMs = positionMs)
+    }
+}
+
+/** One seek a player was asked for. A new object each time, so two seeks to one place are still two. */
+internal class PlayerSeekMark(val targetMs: Long)
+
+/** The last seek an engine was asked for, for [PrematureEndOfStreamGuard]. */
+class PlayerSeekLog {
+    @kotlin.concurrent.Volatile
+    internal var last: PlayerSeekMark? = null
+        private set
+
+    private var lastAt: TimeMark? = null
+
+    fun note(targetMs: Long) {
+        last = PlayerSeekMark(targetMs.coerceAtLeast(0L))
+        lastAt = TimeSource.Monotonic.markNow()
+    }
+
+    /**
+     * A skip from wherever the engine is. Held-down skips add up in the engine before it has moved at all,
+     * so each one counts from where the last one was going. Guessing too far is the harmless direction.
+     */
+    fun noteBy(offsetMs: Long, positionMs: Long?) {
+        val pending = last?.targetMs?.takeIf { lastAt?.let { at -> at.elapsedNow() < 2.seconds } == true }
+        note((pending ?: positionMs ?: return) + offsetMs)
     }
 }

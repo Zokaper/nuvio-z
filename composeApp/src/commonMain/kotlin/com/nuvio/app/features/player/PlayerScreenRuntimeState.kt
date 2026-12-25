@@ -20,6 +20,7 @@ import com.nuvio.app.features.p2p.P2pSettingsUiState
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.SkipInterval
+import com.nuvio.app.features.streams.LinkRenewalBudget
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.tracking.TrackingMediaReference
@@ -463,6 +464,7 @@ internal class PlayerScreenRuntime(
      * out. See `credentialRefreshDecision`.
      */
     var credentialRefreshesUsed by mutableStateOf(0)
+    val linkRenewalBudget = LinkRenewalBudget()
 
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)

@@ -9,6 +9,7 @@ import com.nuvio.app.features.playback.PlaybackSourceCandidate
 import com.nuvio.app.features.playback.PlaybackSourceSelector
 import com.nuvio.app.features.playback.RequestedContent
 import com.nuvio.app.features.playback.playbackSelectionContextOf
+import com.nuvio.app.features.streams.PlaybackLinkAges
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -64,6 +65,8 @@ internal suspend fun PlayerScreenRuntime.findReplacementSource(): StreamItem? {
         videoId = videoId,
         season = activeSeasonNumber,
         episode = activeEpisodeNumber,
+        // After a long pause the list in memory is as stale as the link that just failed.
+        forceRefresh = PlaybackLinkAges.isOld(activeSourceUrl),
     )
     val settled = withTimeoutOrNull(REPLACEMENT_SEARCH_MS) {
         PlayerStreamsRepository.sourceState.first { state ->

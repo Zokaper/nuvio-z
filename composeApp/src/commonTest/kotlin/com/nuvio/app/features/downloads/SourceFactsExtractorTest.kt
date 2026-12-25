@@ -3,6 +3,7 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.features.streams.AioAddonIdentity
 import com.nuvio.app.features.streams.AioParsedFile
 import com.nuvio.app.features.streams.AioStreamData
+import com.nuvio.app.features.streams.StreamBadge
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamClientResolve
 import com.nuvio.app.features.streams.StreamClientResolveParsed
@@ -14,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SourceFactsExtractorTest {
@@ -439,6 +441,23 @@ class SourceFactsExtractorTest {
         assertEquals(setOf("hi"), facts.languages)
         assertTrue(facts.hasStructuredLanguages)
         assertTrue(facts.subtitleLanguages.isEmpty())
+    }
+
+    @Test
+    fun aStreamIsReadOnceEvenAfterItsBadgesArrive() {
+        val before = stream(behaviorHints = StreamBehaviorHints(filename = "Read.Once.2024.1080p.WEB-DL.mkv"))
+        val after = before.copy(badges = listOf(StreamBadge(name = "HDR")))
+
+        assertSame(SourceFactsExtractor.extract(before), SourceFactsExtractor.extract(after))
+    }
+
+    @Test
+    fun aDifferentReleaseIsNeverAnsweredFromTheOneBefore() {
+        val first = stream(behaviorHints = StreamBehaviorHints(filename = "Two.Releases.2024.1080p.mkv"))
+        val second = stream(behaviorHints = StreamBehaviorHints(filename = "Two.Releases.2024.2160p.mkv"))
+
+        assertEquals(VideoResolution.FULL_HD_1080, SourceFactsExtractor.extract(first).resolution)
+        assertEquals(VideoResolution.UHD_2160, SourceFactsExtractor.extract(second).resolution)
     }
 
     private fun stream(
