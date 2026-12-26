@@ -90,4 +90,4 @@ Files live in `%LOCALAPPDATA%\nuvio-lab`: `build`, `base`, `media`, `clients`, a
 
 ## Not covered yet
 
-TV and Mac. Trakt and other tracking. Downloads. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.
+TV and Mac. Trakt and other tracking. Downloads on iPhone, of whole seasons, and from debrid. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.

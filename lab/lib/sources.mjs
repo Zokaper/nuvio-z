@@ -3,7 +3,7 @@ import net from 'node:net'; import http from 'node:http'; import fs from 'node:f
 export const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
 const HOME = process.env.LAB_HOME;
 const M = n => { const p = `${HOME}/media/${n}`; return { p, size: fs.statSync(p).size }; };
-export const G = { cut: false, block: false, slowReal: 0, addon: 'ok', addonDelay: 300, order: ['a', 'b', 'c', 'd'], subs: 'good,late,early,drift,wrong', subMode: 'ok' };
+export const G = { sizes: 'true', cut: false, block: false, slowReal: 0, addon: 'ok', addonDelay: 300, order: ['a', 'b', 'c', 'd'], subs: 'good,late,early,drift,wrong', subMode: 'ok' };
 // shape: q = ?token&expires, p = token in the path, r = fixed address that redirects to a path one
 const mk = (id, media, shape, res, group, gb) => ({ id, media, shape, res, group, gb, mode: 'ok', bps: 0, trunc: 0, gen: 1, delay: 0 });
 export const SRC = { a: mk('a', 'A.mkv', 'p', '1080p', 'AAA', 2.0), b: mk('b', 'B.mkv', 'p', '1080p', 'BBB', 1.3), c: mk('c', 'B.mkv', 'q', '720p', 'CCC', 1.1), d: mk('d', 'B.mkv', 'r', '720p', 'DDD', 1.0), y: mk('y', 'CH.mkv', 'p', '1080p', 'YYY', 2.2), x: mk('x', 'CUT.mkv', 'p', '1080p', 'XXX', 1.3) };
@@ -21,7 +21,7 @@ export const asked = [];
 function serveFile(q, r, s) {
   const m = M(s.media), mode = s.mode;
   const range = /bytes=(\d+)-(\d*)/.exec(q.headers.range || '');
-  asked.push({ at: Date.now(), src: s.id, mode }); if (asked.length > 5000) asked.shift();
+  asked.push({ at: Date.now(), src: s.id, mode, range: q.headers.range || '' }); if (asked.length > 5000) asked.shift();
   log('file', s.id, 'g' + s.gen, mode, q.headers.range || 'no-range', (q.headers['user-agent'] || '').slice(0, 24));
   if (mode === 'refuse') return q.socket.destroy();
   if (mode === 'hang') return;
@@ -76,7 +76,7 @@ export function lab(q, r, u) {
     const T = { tt1196946: 'The.Mentalist', tt1375666: 'Inception', tt0903747: 'Breaking.Bad' }[id] || 'Unknown.Title';
     const streams = G.addon === 'empty' ? [] : G.order.map(k => SRC[k]).map(s => ({
       name: `Lab ${s.res}`, title: `${T}.${tag}.${s.res}.WEB-DL.H264-${s.group}\n💾 ${s.gb} GB`, url: urlOf(s, v),
-      behaviorHints: { filename: `${T}.${tag}.${s.res}.WEB-DL.H264-${s.group}.mkv`, videoSize: Math.round(s.gb * 1e9), bingeGroup: `lab-${s.group}` } }));
+      behaviorHints: { filename: `${T}.${tag}.${s.res}.WEB-DL.H264-${s.group}.mkv`, videoSize: G.sizes === 'true' ? M(s.media).size : Math.round(s.gb * 1e9), bingeGroup: `lab-${s.group}` } }));
     return setTimeout(() => json(r, { streams }), G.addonDelay);
   }
   if (/^\/subtitles\//.test(p)) return json(r, { subtitles: G.subs.split(',').filter(Boolean).map(n => ({ id: n, lang: /^(ara|spa)_/.test(n) ? n.slice(0, 3) : 'eng', url: `${base}/subs/${n}.srt` })) });

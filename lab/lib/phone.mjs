@@ -72,6 +72,7 @@ export class Phone extends Client {
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); 
     if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
     else this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }
+  async files() { return this.sh(`run-as ${APP} find . -type f -size +1000k -exec stat -c '%s %n' {} + 2>/dev/null || true`).split('\n').map(l => l.match(/^(\d+) (.+)$/)).filter(m => m && /download/i.test(m[2])).map(m => ({ name: m[2].split('/').pop(), bytes: +m[1] })); }
   async shot(file) { fs.writeFileSync(file, this.adb('exec-out', 'screencap', '-p')); }
   stop() { clearInterval(this.timer); try { this.sh(`${this.dev.emulator ? 'svc wifi enable; svc data enable' : `cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false`}; am force-stop ${APP}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [port(18200), 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
 }

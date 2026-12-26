@@ -23,6 +23,7 @@ for (const k of ['a', 'b', 'c', 'd']) {
 }
 add('sources.order', 'abcd', 'which sources the add-on lists, best first (y has chapters, x is another cut)', v => { G.order = [...v]; });
 add('sources.subtitles', 'good,late,early,drift,wrong', 'subtitle files it offers', v => { G.subs = v; });
+add('sources.sizes', 'true', 'the size it states for each file: the real one, or rounded to 0.1 GB, which is up to 3% off', v => { G.sizes = v; }, ['true', 'rounded']);
 add('addon.mode', 'ok', 'the add-on itself', v => { G.addon = v; }, ['ok', 'hang', 'empty', '500']);
 add('addon.delay', 300, 'ms before it answers', v => { G.addonDelay = v; });
 add('backend.mode', 'ok', 'our own server: Social and Watch Together', v => { Z.mode = v; }, ['ok', '500', 'hang']);
@@ -39,6 +40,7 @@ add('chaos.minutes', 2, 'how long the random faults last');
 add('chaos.pause', 5, 'longest quiet spell between two of them, in seconds');
 add('pause.seconds', 8, 'how long the viewer is away before pressing play again');
 add('outage.seconds', 40, 'how long the internet or the server stays away');
+add('download.speed', 300, 'megabits per second for the download tests, so that there is a halfway');
 add('window', '1180x760', 'size of a client\'s window');
 
 export const presets = {

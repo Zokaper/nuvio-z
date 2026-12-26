@@ -86,6 +86,7 @@ export class IPhone extends Client {
   }
   async back() { const n = await this.buttons('Close player'); await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); await until('the player to close', async () => !(await this.player()), { t: 10000 }); await sleep(600); }
   async net(up) { this.note(up ? 'lab reachable' : 'lab cut off'); return set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); } // the lab's servers only; the phone's own Wi-Fi stays on
+  async files() { return null; }
   async shot(file) { await this.clear(); fs.writeFileSync(file, await this.png()); }
   stop() { clearInterval(this.timer); const s = session; session = null; this.last = null; if (s) try { execFileSync('curl', ['-s', '-m', '15', '-X', 'POST', '-H', 'content-type: application/json', '-d', JSON.stringify({ bundleId: this.app }), `${wda}/session/${s}/wda/apps/terminate`], { stdio: 'pipe' }); } catch {} } // waits, so the next run does not meet this one
 }

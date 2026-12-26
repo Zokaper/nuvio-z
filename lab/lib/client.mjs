@@ -12,7 +12,7 @@ export const set = o => tell('/set?' + query(o)), pin = o => tell('/pin?' + quer
 export const all = async () => (await tell('/knobs')).knobs, knob = async n => { const k = (await all()).find(k => k.name === n); if (!k) throw new Error(`no knob "${n}"`); return k.value; };
 export async function until(what, f, { t = 30000, every = 250 } = {}) {
   const end = Date.now() + t; let last;
-  for (;;) { try { const v = await f(); if (v) return v; last = v; } catch (e) { last = e.message; } if (Date.now() > end) throw new Error(`gave up after ${t / 1000}s waiting for: ${what}` + (typeof last === 'string' ? ` (${last})` : '')); await sleep(every); }
+  for (;;) { try { const v = await f(); if (v) return v; last = v; } catch (e) { if (e.final) throw e; last = e.message; } if (Date.now() > end) throw new Error(`gave up after ${t / 1000}s waiting for: ${what}` + (typeof last === 'string' ? ` (${last})` : '')); await sleep(every); }
 }
 const PLAYER = `(()=>{const p=state.partyStatus||{};const err=(state.playbackErrorMessage||(state.playbackErrorActions||[]).length)?[state.playbackErrorTitle,state.playbackErrorMessage].join(' ~ '):'';return{playing:!!state.isPlaying,loading:!!state.isLoading,overlay:!!state.showOpeningOverlay,pos:state.positionMs/1000,dur:state.durationMs/1000,title:state.title,episode:state.episodeText||state.subtitle||'',pill:p.visible?[p.text,p.detail,p.actionLabel].filter(Boolean).join(' / '):'',problem:err,chapters:(state.chapters||[]).length,muted:!!state.isMuted}})()`;
 
@@ -42,7 +42,8 @@ export class Client {
   get log() { const d = `${this.dir}/Roaming/Nuvio Z Debug/logs`; if (!fs.existsSync(d)) return ''; return fs.readdirSync(d).filter(f => f.endsWith('.log')).sort().map(f => fs.readFileSync(`${d}/${f}`, 'utf8')).join('\n'); }
   async alive() { try { await this.agent('/health', 8000); return true; } catch { return false; } }
   // ---- the app's screens
-  async tree() { return this.agent('/tree'); }
+  // Pages behind the open one stay in the tree, "showing" but not "visible". What is really on screen comes first.
+  async tree() { const t = await this.agent('/tree'), on = n => /visible/.test(n.st || ''); return [...t.filter(on), ...t.filter(n => !on(n))]; }
   async texts() { return [...new Set((await this.tree()).filter(n => n.st?.includes('showing')).flatMap(n => [n.name, n.desc]).filter(Boolean))]; }
   async find(what, { role, nth = 0 } = {}) {
     const hit = n => n.cw > 0 && n.st?.includes('showing') && (!role || n.role === role), t = (await this.tree()).filter(hit), is = s => what instanceof RegExp ? what.test(s || '') : s === what;
@@ -92,6 +93,8 @@ export class Client {
     }, every);
   }
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); return set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); }
+  /** Downloaded files and those still growing: [{ name, bytes }]. Null where the lab cannot look. */
+  async files() { const d = `${this.dir}/Roaming/Nuvio Z Debug/downloads`; return fs.existsSync(d) ? fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && !/\.(json|srt|jpg|png)$/i.test(f.name)).map(f => ({ name: f.name, bytes: fs.statSync(path.join(f.parentPath, f.name)).size })) : []; }
   async shot(file) {
     const w = (await this.agent('/windows'))[0]; if (!w) return;
     execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', new URL('./shot.ps1', import.meta.url).pathname.slice(1).replaceAll('%20', ' '), '-Root', this.dir.replaceAll('/', '\\'), '-Exe', String(this.proc.pid), '-Out', path.resolve(file)], { stdio: 'pipe' });

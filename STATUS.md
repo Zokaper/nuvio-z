@@ -26,6 +26,12 @@ today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuvi
   takes for a server in the house, and the account server and our backend went round the fake line. Sources are now `lab.127.0.0.1.nip.io`
   (`HOST` in `lab/lib/sources.mjs`) and each person has their own door to the servers. The Watch Together checks now need both videos to be playing.
 - Fixed 2026-12-26 in both apps: a source that failed was still labelled "Playing" in the Sources list. Seen right on Windows; that panel is shared.
+- **The lab tests downloads since 2026-12-26** (`lab/scenarios/4-downloads.mjs`): offline, internet cut, links expiring, app closed, and an
+  add-on that states a size a little off. Two faults found and fixed in both apps:
+  - A download whose ordinary add-on link expired partway failed for good, and Retry used the same dead link. The add-on is asked again for the
+    same file (after 1, 5 and 15 s) and the partial file is kept: `SourceRealizer.askAddonAgain`, `DownloadItem.sourceLinkExpired`.
+  - An add-on stating a size more than 2% off stopped the download with "Bigger than your size level", even when the largest stated size fits.
+  Windows passes all five. **Not yet run on a phone. iPhone hands its transfers to the system, so that path needs its own check.**
 - The lab leaves pop-ups of the iPhone's own alone and stops; only its owner may answer them. Until 2026-12-26 it accepted every pop-up.
 - `internet-drops` is left out on iPhone: the lab can only stop its own servers there, not the phone's internet. Offline on iPhone is untested.
 
