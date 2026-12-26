@@ -93,7 +93,8 @@ fun PlayerSourcesPanel(
                 onStreamSelected = onStreamSelected,
                 modifier = Modifier.weight(1f),
                 currentStream = currentStream,
-                currentLabel = stringResource(Res.string.compose_player_playing),
+                // A source that would not play keeps its outline, but it is not playing.
+                currentLabel = if (currentStream?.failed == true) null else stringResource(Res.string.compose_player_playing),
             )
         }
     }
@@ -121,6 +122,7 @@ data class PlayerCurrentStream(
     val infoHash: String? = null,
     val fileIdx: Int? = null,
     val filename: String? = null,
+    val failed: Boolean = false,
 )
 
 internal fun List<StreamItem>.currentPlayerStreamIndex(current: PlayerCurrentStream?): Int {

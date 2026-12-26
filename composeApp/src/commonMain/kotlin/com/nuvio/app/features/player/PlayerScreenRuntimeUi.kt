@@ -3112,6 +3112,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             infoHash = activeStream?.p2pInfoHash ?: activeTorrentInfoHash,
             fileIdx = activeStream?.p2pFileIdx ?: activeTorrentFileIdx,
             filename = activeSourceFilename,
+            failed = errorMessage != null,
         ),
         onSourceFilterSelected = PlayerStreamsRepository::selectSourceFilter,
         onSourceStreamSelected = { stream -> switchToUserSelectedSource(stream) },
