@@ -6,7 +6,8 @@ export const installed = () => Object.fromEntries(bridge('apps').trim().split('\
 let wda = null, session = null;
 async function call(method, path, body) { const r = await (await fetch(wda + path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(60000) })).json(); if (r.value?.error) throw new Error(`${r.value.error}: ${r.value.message}`.slice(0, 300)); return r; }
 /** Starts the helper, or finds the one that is already running. */
-export async function helper() {
+export async function helper() { try { return await begin(); } catch (e) { if (!/FAILED/.test(e.message)) throw e; await sleep(3000); return begin(); } } // right after the cable goes in, the first try is refused
+async function begin() {
   const file = `${HOME}/iphone.log`, address = () => { try { return fs.readFileSync(file, 'utf8').match(/READY (\S+)/)?.[1]; } catch { return null; } }, up = async u => { try { return !!u && (await get(u + '/status', 4000)).value?.ready !== false; } catch { return false; } };
   if (await up(address())) return wda = address();
   const id = installed()['com.nuvio.lab.helper']?.id; if (!id) throw new Error('the helper is not on the iPhone. See IPHONE.md'); fs.rmSync(file, { force: true });
@@ -52,7 +53,20 @@ export class IPhone extends Client {
   /** An iPhone has no such keys. Escape is the back button, Return is on the keyboard. */
   async key(k) { if (k === 'ESCAPE') await this.click(/^Back(Button)?$/, { t: 2500, scroll: false }).catch(() => {}); else if (k === 'ENTER') await this.s('POST', '/wda/keys', { value: ['\n'] }); else throw new Error(`the iPhone has no key "${k}"`); }
   async keyboard() { return (await this.tree()).some(n => n.role === 'Key' && n.st.includes('showing')); }
-  async press(x, y) { await this.s('POST', '/wda/tap', { x, y }); }
+  /** With words: a button in the player, such as the party's. With two numbers: just that spot. */
+  async press(x, y) {
+    if (!(x instanceof RegExp)) return this.tap(x, y);
+    this.pressing = true; try { return await this.pressWord(x, y); } finally { this.pressing = false; } // the watcher's pictures take so long that the buttons fade meanwhile
+  }
+  async pressWord(x, y) {
+    let tries = 0; let n = await until(`${x} in ${this.name}'s player`, async () => { const f = await this.find(x); if (!f && y?.open && ++tries > 3) { const { width: W, height: H } = (await this.s('GET', '/window/size')).value; await this.s('POST', '/wda/dragfromtoforduration', { fromX: W * 0.8, fromY: H * 0.8, toX: W * 0.8, toY: H * 0.45, duration: 0.05 }); await sleep(500); } if (!f && !y?.open && !await this.has('Playback position')) { const { width: W, height: H } = (await this.s('GET', '/window/size')).value; await this.tap(Math.round(W * 0.72), Math.round(H * 0.36)); await sleep(350); } return f; }, { t: y?.t || 30000, every: 400 });
+    if (y?.open) for (let i = 0; i < 6; i++) { const was = n.y; await sleep(500); n = (await this.find(x)) || n; if (n.y === was) break; } // the panel may still be gliding
+    await this.tap(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.note(`pressed "${n.name || n.desc}" in the player`); await sleep(900);
+    // The buttons can fade just before the tap, which then only brings them back. An answer is given when its button is gone with the others up.
+    for (let i = 0; !y?.hold && !y?.once && i < 3; i++) { await this.buttons('Pause', 'Play').catch(() => null); const still = await until('it', () => this.find(x), { t: 1500 }).catch(() => null); if (!still) break; await this.tap(Math.round(still.x + still.cw / 2), Math.round(still.y + still.ch / 2)); this.note('it did not take, again'); await sleep(900); }
+    return n;
+  }
+  async tap(x, y) { await this.s('POST', '/wda/tap', { x, y }); }
   /** Moves a list by exactly this much: the finger rests before it lifts, so the list does not coast on past the row. */
   async slide(W, H, by) {
     by = Math.max(-H * 0.3, Math.min(H * 0.3, by)); const x = Math.round(W / 2), from = Math.round(H * 0.5 + by / 2), to = Math.round(H * 0.5 - by / 2);
@@ -86,10 +100,13 @@ export class IPhone extends Client {
   length(words) { const m = words.map(w => w.match(/\/ (?:(\d+):)?(\d+):(\d+)$/)).find(Boolean); return m ? (+(m[1] || 0)) * 3600 + m[2] * 60 + +m[3] : 0; }
   /** Brings the player's buttons up and returns one of them. */
   buttons(...names) {
-    return until(`the player's ${names[0]}`, async () => { const all = await this.tree(), n = all.find(n => names.includes(n.name) && n.cw > 0); if (!n && !all.some(n => n.name === 'Playback position')) { await this.press(Math.round(all[0].cw * 0.72), Math.round(all[0].ch * 0.36)); /* clear of the party's label at the top */ await sleep(350); } return n && { ...n, words: all.map(n => n.name) }; }, { t: 20000, every: 300 });
+    return until(`the player's ${names[0]}`, async () => { const all = await this.tree(), n = all.find(n => names.includes(n.name) && n.cw > 0 && n.st.includes('showing')); /* fading out they are still listed, but a tap no longer reaches them */ if (!n && !all.some(n => n.name === 'Playback position')) { await this.press(Math.round(all[0].cw * 0.72), Math.round(all[0].ch * 0.36)); /* clear of the party's label at the top */ await sleep(350); } return n && { ...n, words: all.map(n => n.name) }; }, { t: 20000, every: 300 });
   }
   async send(cmd, v = 0) {
-    this.note(`player: ${cmd} ${v || ''}`); if (cmd === 'back') return this.back(); const tap = n => this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.last = null;
+    this.note(`player: ${cmd} ${v || ''}`); this.pressing = true; try { return await this.command(cmd, v); } finally { this.pressing = false; }
+  }
+  async command(cmd, v) {
+    if (cmd === 'back') return this.back(); const tap = n => this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.last = null;
     if (cmd === 'toggle') { // the buttons can fade just before the tap, which then only brings them back
       for (let i = 0; i < 3; i++) { const n = await this.buttons('Pause', 'Play'); await tap(n); await sleep(500); const now = await this.buttons('Pause', 'Play').catch(() => null); if (!now || now.name !== n.name) return; this.note(`${n.name} did not take, again`); }
       return;

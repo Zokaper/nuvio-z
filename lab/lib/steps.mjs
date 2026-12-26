@@ -1,5 +1,5 @@
 // Things a person does, used by the scenarios.
-import { execFileSync } from 'node:child_process'; import { sleep, until, person, normal, knob } from './client.mjs'; import { LANE } from './lane.mjs';
+import { execFileSync } from 'node:child_process'; import { sleep, until, person, normal, knob, set } from './client.mjs'; import { LANE } from './lane.mjs';
 export const sql = q => execFileSync('docker', ['exec', '-i', 'supabase_db_nuvio-z-backend', 'psql', '-U', 'postgres', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: q }).toString().trim();
 /** Everything working, nobody friends with anybody. */
 export async function clean(emails) {
@@ -25,7 +25,11 @@ export async function before(email, { at = [], seen = [], saved = [], length = 4
 }
 /** Opens a title from Continue Watching on Home. */
 export async function carryOn(c, title) { await c.see('Continue Watching', { t: 60000 }); await sleep(2500); await c.click(t => t.find(n => (n.name === title || n.desc === title) && n.cw > 150 && (c.phone || /focusable/.test(n.st))), { t: 60000, label: `${title} in Continue Watching` }); }
-export async function enter(c, email) {
+const LINE = ['ping', 'jitter', 'speed', 'loss', 'gaps'], line = (c, v) => set(Object.fromEntries(LINE.map(k => [`${c.name}.${k}`, v])));
+/** Signs in and goes through to Home, on a good line: a bad one starts at Home, so that every test reaches what it is about.
+ *  Signing in on a bad line is for the tests that sign in by themselves (wrong-password, setup-wizard). */
+export async function enter(c, email) { await line(c, 0); try { return await welcome(c, email); } finally { await line(c, 'pinned'); } }
+async function welcome(c, email) {
   await c.signIn(email); let skipped = false, home = 0; // a new account is always welcomed, sometimes only once Home has been there for a while
   await until('Home', async () => { const t = await c.texts(); const no = ['Skip for now', 'Not now'].find(w => t.includes(w)); /* a new account, or an old one on a new device */ if (no) { await c.click(no); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
   await sleep(1500); // the sheet takes a second to go, and swallows what is pressed behind it until then

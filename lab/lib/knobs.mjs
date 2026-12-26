@@ -6,12 +6,15 @@ export const nets = {}, Z = { mode: 'ok', delay: 0, jitter: 0 }, knobs = {}, pin
 const SOURCE_MODES = ['ok', 'freeze', 'refuse', 'hang', 'hangbody', '403', '404', '500', '503', 'html', 'empty', 'garbage', 'loop'];
 const add = (name, def, about, turn, options) => { knobs[name] = { name, def, value: def, about, turn, options, number: typeof def === 'number' }; };
 
+/** What really went over a person's line since the run began: proof that a bad line was used at all. */
+export const unused = () => ({ bytes: 0, connections: 0, refused: 0, held: 0 });
 for (const [n, who] of NAMES.entries()) {
-  const S = nets[n] = { ping: 0, jitter: 0, speed: 0, loss: 0, cut: false, open: new Set() }, net = k => v => { S[k] = v; };
+  const S = nets[n] = { ping: 0, jitter: 0, speed: 0, loss: 0, gaps: 0, cut: false, open: new Set(), used: unused() }, net = k => v => { S[k] = v; };
   add(`${who}.ping`, 0, `${who}'s round trip to everything, in ms`, net('ping'));
   add(`${who}.jitter`, 0, 'how much that varies, in ms', net('jitter'));
   add(`${who}.speed`, 0, 'their line in megabits per second (0 = no limit)', net('speed'));
   add(`${who}.loss`, 0, 'percent of new connections that fail', net('loss'));
+  add(`${who}.gaps`, 0, 'every this many seconds their line stands still for 4 of them, as on a train (0 = never)', net('gaps'));
   add(`${who}.on`, 'windows', `what ${who} uses (android = the real phone if it is there and unlocked, else an emulator; iphone = the one on the cable)`, null, ['windows', 'android', 'phone', 'emulator', 'iphone']);
   add(`${who}.internet`, 'on', 'off cuts everything at once', v => { S.cut = v === 'off'; if (S.cut) for (const s of S.open) s.destroy(); }, ['on', 'off']);
 }
@@ -52,6 +55,7 @@ export const presets = {
 };
 export function set(name, value) {
   const k = knobs[name]; if (!k) { const near = Object.keys(knobs).filter(x => x.includes(name.split('.').pop())); throw new Error(`no knob "${name}"` + (near.length ? `; did you mean ${near.slice(0, 6).join(', ')}?` : '')); }
+  if (value === 'pinned') value = pinned[name] ?? k.def; // back to what this run holds
   const v = k.number ? Number(value) : String(value); if (k.number && !Number.isFinite(v)) throw new Error(`${name} needs a number`); if (k.options && !k.options.includes(v)) throw new Error(`${name} is one of ${k.options.join(', ')}`);
   k.value = v; k.turn?.(v);
 }

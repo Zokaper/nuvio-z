@@ -1,7 +1,7 @@
 // Everything the clients talk to, in one process:
 //   18200 sources + /ctl   18400 accounts   18401 our backend (real, local)   18700+n one "internet connection" per client
 import http from 'node:http'; import net from 'node:net'; import fs from 'node:fs';
-import os from 'node:os'; import { Transform } from 'node:stream'; import { lab, ctl, log, asked, expire, HOST, base } from './sources.mjs'; import { nets, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { createHash } from 'node:crypto'; import { port as at } from './lane.mjs'; import { accounts, F, person, did, profiles, forget, unknown, calls } from './accounts.mjs'; import { TR, traktDid, resetTrakt } from './trakt.mjs';
+import os from 'node:os'; import { Transform } from 'node:stream'; import { lab, ctl, log, asked, expire, HOST, base } from './sources.mjs'; import { nets, NAMES, unused, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { createHash } from 'node:crypto'; import { port as at } from './lane.mjs'; import { accounts, F, person, did, profiles, forget, unknown, calls } from './accounts.mjs'; import { TR, traktDid, resetTrakt } from './trakt.mjs';
 const HOME = process.env.LAB_HOME, SB = JSON.parse(fs.readFileSync(`${HOME}/supabase.json`)), KEY = SB.PUBLISHABLE_KEY || SB.ANON_KEY;
 const back = new URL(SB.API_URL), zSockets = new Set();
 process.on('uncaughtException', e => log('ERR', e.stack));
@@ -20,17 +20,21 @@ zdoor.on('upgrade', (q, c, h) => {
   zSockets.add(c); for (const [a, b] of [[s, c], [c, s]]) { a.on('close', () => { b.destroy(); zSockets.delete(c); }); a.on('error', () => a.destroy()); }
 });
 
+/** A line with gaps: when something due at `t` can really arrive. */
+const GAP = 4000, moving = (S, t) => { if (!S.gaps) return t; const into = t % (S.gaps * 1000); if (into >= GAP) return t; S.used.held++; return t - into + GAP; };
+/** Does this new connection fail? Counted, so that a run can show that its bad line was used. */
+const fails = S => { S.used.connections++; const no = S.cut || Math.random() * 100 < S.loss; if (no) S.used.refused++; return no; };
 /** Carries bytes the way a person's line would: half the ping each way, some jitter, never out of order, no faster than their speed. */
 function line(S) {
   let free = 0, queued = 0;
   return new Transform({ highWaterMark: 65536, transform(b, _, cb) {
-    if (!S.ping && !S.jitter && !S.speed) return cb(null, b);
-    const now = Date.now(), wire = S.speed ? b.length / (S.speed * 125) : 0; free = Math.max(free, now) + wire; const due = Math.max(this.last || 0, free + S.ping / 2 + Math.random() * S.jitter / 2); this.last = due; queued += b.length;
+    S.used.bytes += b.length; if (!S.ping && !S.jitter && !S.speed && !S.gaps && !queued) return cb(null, b);
+    const now = Date.now(), wire = S.speed ? b.length / (S.speed * 125) : 0; free = Math.max(free, now) + wire; const due = Math.max(this.last || 0, moving(S, free + S.ping / 2 + Math.random() * S.jitter / 2)); this.last = due; queued += b.length;
     let held = queued > 262144; setTimeout(() => { queued -= b.length; if (!this.destroyed) this.push(b); if (held) cb(); }, due - now); if (!held) cb();
   }, flush(cb) { setTimeout(cb, Math.max(0, (this.last || 0) - Date.now()) + 5); } });
 }
 function connection(n) { // one "internet connection" per client
-  const S = nets[n], unlucky = () => S.cut || Math.random() * 100 < S.loss, near = h => h === HOST ? '127.0.0.1' : h;
+  const S = nets[n], unlucky = () => fails(S), near = h => h === HOST ? '127.0.0.1' : h;
   const track = s => { S.open.add(s); s.on('close', () => S.open.delete(s)); s.on('error', () => s.destroy()); };
   const srv = http.createServer((q, r) => {
     track(q.socket); if (unlucky()) return q.socket.destroy();
@@ -44,7 +48,7 @@ function connection(n) { // one "internet connection" per client
 }
 for (const n of Object.keys(nets)) {
   connection(+n); // and one door to each of the three servers on that same line: for a phone on the cable, and for what goes round the proxy on Windows
-  for (const [i, port] of [18200, 18400, 18401].entries()) net.createServer(c => { const S = nets[n]; S.open.add(c); c.on('close', () => S.open.delete(c)); c.on('error', () => c.destroy()); if (S.cut || Math.random() * 100 < S.loss) return c.destroy();
+  for (const [i, port] of [18200, 18400, 18401].entries()) net.createServer(c => { const S = nets[n]; S.open.add(c); c.on('close', () => S.open.delete(c)); c.on('error', () => c.destroy()); if (fails(S)) return c.destroy();
     const s = net.connect(at(port), '127.0.0.1'); s.on('error', () => c.destroy()); c.pipe(line(S)).pipe(s); s.pipe(line(S)).pipe(c); c.on('close', () => s.destroy()); s.on('close', () => setTimeout(() => c.destroy(), S.ping + S.jitter)); }).listen(at(18800) + n * 10 + i, '127.0.0.1');
 }
 
@@ -56,16 +60,16 @@ let iphone = 0; const doors = [], nearby = s => /^(::ffff:)?(192\.168|10|172\.(1
 for (const [door, port] of [[84, 18400], [8401, 18401], [8402, 18200]]) {
   const srv = http.createServer((q, r) => {
     const S = nets[iphone], path = q.url.split('?')[0]; S.open.add(q.socket); q.socket.on('close', () => S.open.delete(q.socket));
-    if (!nearby(q.socket) || S.cut || Math.random() * 100 < S.loss) return q.socket.destroy();
+    if (!nearby(q.socket) || fails(S)) return q.socket.destroy();
     if (port === 18200 && !/^\/(manifest\.json|stream\/|subtitles\/|subs\/|play\/|dl\/|f\/)/.test(path)) { r.writeHead(404); return r.end(); }
     const here = t => t.replaceAll(base, `http://${wifi()}:8402`);
     const x = http.request({ host: '127.0.0.1', port: at(port), path: q.url, method: q.method, headers: { ...q.headers, 'accept-encoding': 'identity' } }, y => {
       const h = { ...y.headers }; if (h.location) h.location = here(h.location);
-      if (/json/.test(h['content-type'] || '')) { const b = []; y.on('data', d => b.push(d)).on('end', () => { const t = Buffer.from(here(Buffer.concat(b).toString())); delete h['transfer-encoding']; h['content-length'] = t.length; setTimeout(() => { r.writeHead(y.statusCode, h); r.end(t); }, S.ping / 2 + Math.random() * S.jitter / 2); }); }
+      if (/json/.test(h['content-type'] || '')) { const b = []; y.on('data', d => b.push(d)).on('end', () => { const t = Buffer.from(here(Buffer.concat(b).toString())); delete h['transfer-encoding']; h['content-length'] = t.length; S.used.bytes += t.length; const now = Date.now(); setTimeout(() => { r.writeHead(y.statusCode, h); r.end(t); }, moving(S, now + (S.speed ? t.length / (S.speed * 125) : 0) + S.ping / 2 + Math.random() * S.jitter / 2) - now); }); }
       else { r.writeHead(y.statusCode, h); y.pipe(line(S)).pipe(r); r.on('close', () => y.destroy()); } y.on('error', () => r.destroy());
     }); x.on('error', () => r.destroy()); q.pipe(line(S)).pipe(x);
   });
-  srv.on('upgrade', (q, c, h) => { const S = nets[iphone]; S.open.add(c); c.on('close', () => S.open.delete(c)); c.on('error', () => c.destroy()); if (!nearby(c) || S.cut || port !== 18401) return c.destroy();
+  srv.on('upgrade', (q, c, h) => { const S = nets[iphone]; S.open.add(c); c.on('close', () => S.open.delete(c)); c.on('error', () => c.destroy()); if (!nearby(c) || port !== 18401 || fails(S)) return c.destroy();
     const s = net.connect(at(port), '127.0.0.1', () => { s.write(`GET ${q.url} HTTP/1.1\r\n` + Object.entries(q.headers).map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n\r\n'); if (h.length) s.write(h); c.pipe(line(S)).pipe(s); s.pipe(line(S)).pipe(c); }); s.on('error', () => c.destroy()); c.on('close', () => s.destroy()); s.on('close', () => setTimeout(() => c.destroy(), S.ping + S.jitter)); });
   srv.requestTimeout = 0; doors.push({ srv, door });
 }
@@ -78,7 +82,7 @@ const main = http.createServer((q, r) => {
   if (u.pathname === '/ctl') return ctl(u, r);
   if (u.pathname === '/') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return r.end(fs.readFileSync(new URL('./panel.html', import.meta.url))); }
   if (['/set', '/pin', '/knobs'].includes(u.pathname)) try {
-    if (u.pathname === '/pin') for (const k of Object.keys(pinned)) delete pinned[k];
+    if (u.pathname === '/pin') { for (const k of Object.keys(pinned)) delete pinned[k]; for (const S of Object.values(nets)) S.used = unused(); }
     if (o.reset) reset(); else for (const [k, v] of Object.entries(o)) for (const [a, b] of presets[k] ? Object.entries(presets[k]) : [[k, v]]) { set(a, b); if (u.pathname === '/pin') pinned[a] = knobs[a].value; }
     if (Object.keys(o).length) log(u.pathname.slice(1).toUpperCase(), decodeURIComponent(u.search)); return send({ knobs: list(), presets });
   } catch (e) { return send({ error: e.message }); }
@@ -89,6 +93,7 @@ const main = http.createServer((q, r) => {
   if (u.pathname === '/person') { if (o.forget) { forget(o.email); resetTrakt(); } if (o.did) did(o.email, JSON.parse(o.did)); const p = person(o.email); return send({ id: p.id, profile: p.profile, name: p.name, progress: [...p.progress.values()], watched: [...p.watched.values()], library: [...p.library.values()], profiles: profiles(o.email) }); }
   if (u.pathname === '/iphone') { const done = () => send({ n: iphone, wifi: wifi() }); if (o.close) return closeDoors().then(done); if (!o.n) return done(); iphone = +o.n; return openDoors().then(done, e => send({ error: e.message })); }
   if (u.pathname === '/trakt') { if (o.did) traktDid(JSON.parse(o.did)); return send(TR); }
+  if (u.pathname === '/lines') return send(Object.fromEntries(NAMES.map((w, n) => [w, nets[n].used])));
   if (u.pathname === '/about') return send({ pid: process.pid, code: CODE });
   if (u.pathname === '/seen') return send({ unknown, calls: calls.slice(-50), files: asked.slice(-50) });
   lab(q, r, u);

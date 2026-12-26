@@ -9,6 +9,8 @@ const query = o => Object.entries(o).map(([k, v]) => `${encodeURIComponent(k)}=$
 const tell = async u => { const r = await get(S + u); if (r.error) throw new Error(r.error); return r; };
 /** Turn knobs: set({ 'ben.ping': 400 }). pin() does it for a whole run. knob() reads one. act() expires links or drops the backend's connections. */
 export const set = o => tell('/set?' + query(o)), pin = o => tell('/pin?' + query(o)), normal = () => tell('/knobs?reset=1'), act = a => tell('/do?action=' + a);
+/** What went over each person's line since the run began. */
+export const lines = () => tell('/lines');
 /** Our stand-in for Trakt: what it was told, and trakt({ playback: [...] }) for what another device did. */
 export const trakt = o => tell('/trakt' + (o ? `?did=${encodeURIComponent(JSON.stringify(o))}` : ''));
 export const all = async () => (await tell('/knobs')).knobs, knob = async n => { const k = (await all()).find(k => k.name === n); if (!k) throw new Error(`no knob "${n}"`); return k.value; };
@@ -89,7 +91,7 @@ export class Client {
   watch(every = 300) {
     let last = '', pos = 0, at = 0;
     this.timer = setInterval(async () => {
-      if (this.busy) return; this.busy = true;
+      if (this.busy || this.pressing) return; this.busy = true;
       try { const p = await this.player().catch(() => undefined); if (p === undefined) return; const now = Date.now();
         const k = p ? [p.playing ? 'playing' : 'paused', p.loading && 'spinner', p.overlay && 'loading screen', p.pill && `pill: ${p.pill}`, p.problem && `problem: ${p.problem}`].filter(Boolean).join(', ') : 'no player';
         if (p && !p.muted) this.page(`state.isMuted||send('toggleMute',0);1`).catch(() => {});

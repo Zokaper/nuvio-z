@@ -70,6 +70,15 @@ export class Phone extends Client {
     if (cmd === 'scrubFinish') { const total = (await this.texts()).map(t => t.match(/\/ (?:(\d+):)?(\d+):(\d+)$/)).find(Boolean), dur = ((+(total[1] || 0)) * 3600 + total[2] * 60 + +total[3]) * 1000, inset = n.cw * 0.0145; this.sh(`input tap ${Math.round(n.x + inset + (n.cw - 2 * inset) * v / dur)} ${Math.round(n.y + n.ch / 2)}`); await sleep(400); if (was) press('play'); }
     else this.sh(`input tap ${n.x + n.cw / 2} ${n.y + n.ch / 2}`);
   }
+  /** A button in the player by its words: the party's label, its panel, an invite. Android only hands over a screen that stands
+   *  still, so the film waits meanwhile; `hold` leaves it waiting, for the next press. */
+  async press(re, { hold = false, open = false, t = 30000 } = {}) { // `open`: it is in a panel that is open, which a tap beside it would close
+    if ((await this.player())?.playing) { this.sh('cmd media_session dispatch pause'); await sleep(500); }
+    let tries = 0; const n = await until(`${re} in ${this.name}'s player`, async () => { const f = await this.find(re); if (!f && open && ++tries > 3) { const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number), W = Math.max(a, b), H = Math.min(a, b); this.sh(`input swipe ${Math.round(W * 0.82)} ${Math.round(H * 0.8)} ${Math.round(W * 0.82)} ${Math.round(H * 0.45)} 400`); await sleep(500); } if (!f && !open) { await this.wake(); await sleep(600); } return f; }, { t, every: 400 });
+    this.sh(`input tap ${Math.round(n.x + n.cw / 2)} ${Math.round(n.y + n.ch / 2)}`); this.note(`pressed "${n.name || n.desc}" in the player`); await sleep(900); if (!hold) this.sh('cmd media_session dispatch play'); return n;
+  }
+  /** Brings the player's buttons up; with them up, or a panel open, it leaves the screen alone. */
+  async wake() { if (await this.has('Playback position')) return; const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number); this.sh(`input tap ${Math.round(Math.max(a, b) / 2)} ${Math.round(Math.min(a, b) * 0.2)}`); }
   async back() { this.sh('input keyevent 4'); if (await until('it', async () => !(await this.player()), { t: 3500 }).then(() => false, () => true)) this.sh('input keyevent 4'); /* a second one too soon also leaves the title's page */ await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); 
     if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
