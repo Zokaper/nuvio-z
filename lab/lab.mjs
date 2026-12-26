@@ -98,7 +98,7 @@ const show = g => g.map(r => r.map((c, i) => c.padEnd(i ? Math.max(18, g[0][i].l
 const done = x => { if (process.env.LAB_DIR) fs.writeFileSync(`${process.env.LAB_DIR}/done.json`, JSON.stringify(x)); };
 const chosen = (list, want, area) => { for (const w of want) if (/=/.test(w) || !(w === 'all' || list.some(s => s.name.startsWith(w) || (area && s.area === w)))) { console.log(/=/.test(w) ? `"${w}" stands alone: knobs go in one --set, with commas between them` : `nothing here is called "${w}"`); return null; } return list.filter(s => want.some(w => w === 'all' ? !s.manual : (area && s.area === w) || s.name.startsWith(w))); };
 /** Which conditions were tried and which bad connections were not, per device. */
-const conditionsTold = (kind, on, can) => kind !== 'test' ? ['Tried on a good connection only, unless --set says otherwise: `test` is what tries the bad ones.'] : on.flatMap(d => [`${label[d]}: tried on ${can[d].tried?.join(', ') || 'nothing'}`, ...(can[d].missing?.length ? [`${label[d]}: NOT TRIED on ${can[d].missing.join(', ')}`] : []), ...(can[d].out?.length ? [`${label[d]}: left out by hand: ${can[d].out.join(', ')}`] : []), ...(can[d].excused ? [`${label[d]}: ${can[d].excused} freezes of over 2 s were not counted, because the PC was at its limit`] : [])]);
+const conditionsTold = (kind, on, can) => kind !== 'test' ? ['Tried on a good connection only, unless --set says otherwise: `test` is what tries the bad ones.'] : on.flatMap(d => [`${label[d]}: tried on ${can[d].tried?.join(', ') || 'nothing'}`, ...(can[d].missing?.length ? [`${label[d]}: NOT TRIED on ${can[d].missing.join(', ')}`] : []), ...(can[d].out?.length ? [`${label[d]}: left out by hand: ${can[d].out.join(', ')}`] : []), ...(can[d].lost ? [`${label[d]}: ${can[d].lost}`] : []), ...(can[d].excused ? [`${label[d]}: ${can[d].excused} freezes of over 2 s were not counted, because the PC was at its limit`] : [])]);
 /** What each device found, then one verdict for all of them. */
 async function many(devices, kind, want) {
   const dir = `${HOME}/runs/${stamp()}-${want.join('-').slice(0, 60)}`; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), people = Math.max(...chosen(await allScenarios(), want, true).map(s => s.people || 1)), can = await together(devices, dir, people), all = Object.entries(can).flatMap(([d, c]) => (c.rs || []).map(r => ({ ...r, device: label[d] }))), g = grid(can);
@@ -110,6 +110,11 @@ async function many(devices, kind, want) {
   report(dir, all, `<h2>${esc(head)}</h2>${table(g)}${text.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}`); fs.writeFileSync(`${dir}/verdict.txt`, `${text.join('\n')}\n\n${show(g)}`);
   console.log(`\n${show(g)}\n\n${text.join('\n')}\n\n${path.resolve(dir, 'report.html')}`); return broke.length || !fine.length ? 1 : out.length || lineless.length ? 3 : 0;
 }
+/** A phone can drop off in the middle of a long run. Waits up to 20 minutes for it to come back; without it nothing more is tried, instead of a hundred failures that say nothing. */
+async function gone(on) {
+  if (on === 'windows') return null; const t0 = Date.now(); let why = null;
+  for (;;) { const a = await available(on); if (a.build) { if (why) console.log('it is back'); return null; } if (!why) console.log(`WAITING FOR ${label[on] || on}: ${a.why}`); why = a.why; if (Date.now() - t0 > 1200000) return why; await new Promise(r => setTimeout(r, 15000)); }
+}
 /** Is this feature good on this device? Its scenarios on a good line and on every bad one; with --full in every condition, and then
  *  one pass over everything else to see that nothing broke. */
 async function test(want) {
@@ -119,22 +124,22 @@ async function test(want) {
     for (const s of mine) if (!unfit(s, on) && fits(n, s)) for (let i = 0; i < times; i++) plan.push([s, n, c, seed + i]); }
   if (full && !only) for (const s of list.filter(s => !named.includes(s) && !s.manual && !unfit(s, on))) plan.push([s, 'normal', conditions.normal, seed, true]);
   const tried = which.filter(n => plan.some(p => p[1] === n && !p[4])), missing = badLines.filter(n => !which.includes(n) && mine.some(s => !unfit(s, on) && fits(n, s)));
-  // --go-on <runs folder>: what was settled there stays, the rest is tried (again). Settled: passed, or three tries whose failures all have a reason of the app's own.
-  const before = {}, from = goOn && `${HOME}/runs/${goOn}/${on}`; if (from && fs.existsSync(from)) for (const n of fs.readdirSync(from)) { const f = `${from}/${n}/result.json`; if (!fs.existsSync(f)) continue; const r = JSON.parse(fs.readFileSync(f)); if (/old build/.test(r.turned)) continue; r.condition = r.turned; (before[`${r.name}, ${r.condition}`] ||= []).push(r); }
-  const settled = p => { const l = before[`${p[0].name}, ${p[1]}`]; if (!l) return null; const wrong = l.filter(bad); return !wrong.length || (l.length === 3 && wrong.every(r => r.error && r.error !== 'fetch failed')) ? l : null; };
-  const rs = [], base = on === 'windows' && !rest.includes('--no-old') && fs.existsSync(`${HOME}/base/Nuvio Z Debug`), findings = []; console.log(`${plan.length} runs`);
+  // --go-on <runs folder,...>: what was settled there stays, the rest is tried (again). Settled: passed, or three tries whose failures all have a reason of the app's own.
+  const before = (goOn || '').split(',').filter(Boolean).reverse().map(d => `${HOME}/runs/${d}/${on}`).filter(d => fs.existsSync(d)).map(from => { const m = {}; for (const n of fs.readdirSync(from)) { const f = `${from}/${n}/result.json`; if (!fs.existsSync(f)) continue; const r = JSON.parse(fs.readFileSync(f)); if (/old build/.test(r.turned)) continue; r.condition = r.turned; (m[`${r.name}, ${r.condition}`] ||= []).push(r); } return m; });
+  const settled = p => before.map(m => m[`${p[0].name}, ${p[1]}`]).find(l => { const wrong = l?.filter(bad); return l && (!wrong.length || (l.length === 3 && wrong.every(r => r.error && !/^fetch failed|not connected|is locked/.test(r.error)))); });
+  const rs = [], base = on === 'windows' && !rest.includes('--no-old') && fs.existsSync(`${HOME}/base/Nuvio Z Debug`), findings = [], undone = []; let lost = null, lostAt = ''; console.log(`${plan.length} runs`);
   const go = async ([s, n, c, sd, other], which) => { await pin({ ...cast(s, on), ...aim(c.knobs, s) }); console.log(`\n${s.name}, ${n}: ${c.about}${which ? ' (the old build)' : ''}`); const r = await once(s, `${dir}/${rs.length + 1}-${s.name}-${n}${which ? '-old' : ''}`, sd, `${n}${which ? ', old build' : ''}`, which || 'build', aim(c.knobs, s)); Object.assign(r, { condition: n, other, build: which }); return r; };
   for (const p of plan) {
     // Already known to fail here; and what always fails on a good line says nothing new on a bad one.
     const known = findings.find(f => f.name === p[0].name && (f.condition === p[1] || (f.condition === 'normal' && f.n === 3))); if (known) { if (known.condition !== p[1]) (known.untried ||= new Set()).add(p[1]); continue; }
-    const old = settled(p); if (old) { rs.push(...old); const w = old.filter(bad); if (w.length) findings.push({ name: p[0].name, condition: p[1], why: [w[0].error, ...w[0].alarms].filter(Boolean).join('; '), n: w.length, before: null, other: p[4] }); continue; }
+    const old = settled(p); if (!old && !lost && (lost = await gone(on))) lostAt = new Date().toTimeString().slice(0, 5); if (!old && lost) { undone.push(p); continue; } if (old) { rs.push(...old); const w = old.filter(bad); if (w.length) findings.push({ name: p[0].name, condition: p[1], why: [w[0].error, ...w[0].alarms].filter(Boolean).join('; '), n: w.length, before: null, other: p[4] }); continue; }
     const r = await go(p); rs.push(r); if (!bad(r)) continue;
-    let n = 1; for (let i = 0; i < 2; i++) { const again = await go(p); rs.push(again); n += bad(again) ? 1 : 0; } // same seed: always, or only sometimes?
+    let n = 1; for (let i = 0; i < 2; i++) { if (lost ||= await gone(on)) { lostAt ||= new Date().toTimeString().slice(0, 5); break; } const again = await go(p); rs.push(again); n += bad(again) ? 1 : 0; } // same seed: always, or only sometimes?
     let before = null; if (base) { before = 0; for (let i = 0; i < (n === 3 ? 1 : 3) && !before; i++) before = bad(await go(p, 'base')) ? 1 : 0; } // a phone has one build only, so there is nothing to compare with
     findings.push({ name: r.name, condition: r.condition, why: [r.error, ...r.alarms].filter(Boolean).join('; '), n, before, other: r.other });
   }
   await pin({}); const fresh = findings.filter(f => !f.before).length, excused = rs.reduce((n, r) => n + (r.excused || 0), 0);
-  done({ rs, skipped, fresh, tried, missing, excused, out: named.filter(s => out.includes(s.name)).map(s => s.name), notes: findings.map(f => `${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}${f.untried ? ` (so not tried on: ${[...f.untried].join(', ')})` : ''}. ${f.why}`) }); return fresh ? 1 : 0;
+  for (const [, n] of undone) if (badLines.includes(n) && !missing.includes(n)) missing.push(n); done({ rs, skipped, fresh, tried, missing, excused, lost: lost && `gone since ${lostAt} (${lost}), so ${undone.length} tests were not done`, out: named.filter(s => out.includes(s.name)).map(s => s.name), notes: findings.map(f => `${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}${f.untried ? ` (so not tried on: ${[...f.untried].join(', ')})` : ''}. ${f.why}`) }); return fresh ? 1 : 0;
 }
 /** The named scenarios, as often and with the knobs asked for. */
 async function run(pick) {
