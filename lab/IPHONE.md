@@ -40,6 +40,7 @@ After a failed install, `install %TEMP%\<ipa>_extracted\Payload\<name>.app` repe
 | What you see | What it is |
 | --- | --- |
 | `ECONNREFUSED` in the middle of a run | `lab_iphone.exe` stopped. The next run starts it again |
+| `RSD DTX handshake failed` (with `LAB_LOG=info`), `ConnectionRefused` or `unexpected response`, again and again | the phone's own test service is stuck, seen 2026-12-26 after a few hours of tests. Not confirmed yet: cable out and in, or else restart the phone (its owner must unlock it) |
 | Tests press the wrong row | rows behind the tabs still count as visible; lists of settings use `{ row: true }`, which brings the row to the middle first |
 | `FAILED UnexpectedResponse("unexpected response")` from `run` | the phone refused to open the helper. `syslog 15` meanwhile; "Needs Explicit User Trust" is step 2 |
 | code 103, and `No matching profile found` in `syslog` | the helper's test bundle was signed as an app. The tool signs it a second time (`sign_again`) |

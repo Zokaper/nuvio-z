@@ -90,7 +90,11 @@ export class IPhone extends Client {
   }
   async send(cmd, v = 0) {
     this.note(`player: ${cmd} ${v || ''}`); if (cmd === 'back') return this.back(); const tap = n => this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.last = null;
-    if (cmd === 'toggle') return tap(await this.buttons('Pause', 'Play')); if (cmd === 'playNextEpisode') return tap(await this.buttons('Next Episode'));
+    if (cmd === 'toggle') { // the buttons can fade just before the tap, which then only brings them back
+      for (let i = 0; i < 3; i++) { const n = await this.buttons('Pause', 'Play'); await tap(n); await sleep(500); const now = await this.buttons('Pause', 'Play').catch(() => null); if (!now || now.name !== n.name) return; this.note(`${n.name} did not take, again`); }
+      return;
+    }
+    if (cmd === 'playNextEpisode') return tap(await this.buttons('Next Episode'));
     if (cmd !== 'scrubFinish') throw new Error(`the iPhone cannot "${cmd}" yet`);
     for (let i = 0; i < 3; i++) { // the buttons can fade just before the tap, which then only brings them back
       const n = await this.buttons('Playback position'), dur = this.length(n.words) * 1000; if (!dur) throw new Error('the player shows no length'); const edge = n.cw * 0.015; await this.press(Math.round((n.x + edge + (n.cw - 2 * edge) * v / dur) * 100) / 100, Math.round(n.y + n.ch / 2));

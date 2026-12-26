@@ -28,7 +28,7 @@ export class Phone extends Client {
     for (const [i, p] of [port(18200), 18400, 18401].entries()) this.adb('reverse', `tcp:${p}`, `tcp:${port(18800) + this.n * 10 + i}`); // 18400 and 18401 are built into the app
     // Upright while the lab runs; its owner's own setting comes back in stop(), also after a run that was cut off.
     const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (!fs.existsSync(kept)) fs.writeFileSync(kept, this.sh('settings get system accelerometer_rotation; settings get system user_rotation').trim().split(/\s+/).join(' '));
-    this.sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0'); this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
+    this.sh('cmd window user-rotation lock 0'); /* the S20+ turns the plain setting back on within seconds */ this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
     await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(); return this;
   }
   attach() { return this; }

@@ -1,5 +1,16 @@
 Last updated: 2026-12-26
 
+## The big run over the whole app (2026-12-26)
+
+All of the lab's tests ran on Windows, the S20+ and the iPhone. **Every fault found is in `Nuvio Z/DIAGNOSTIC-2026-12-26.md` (workspace root),
+ranked, with the test that shows it. None of them is fixed yet**, on purpose: the maintainer wants them fixed one by one afterwards. After a fix, run that test
+on every device named there. The same list says what works and what was not tested.
+
+- New in the lab: tests for Library, search, sound, subtitles, accounts, profiles, the wizard, starting, updating from the public version and Trakt;
+  the table is in `lab/README.md`. Android's Trakt sign-in goes through the browser and stays inside the lab since `b05146972`; before that, three runs opened
+  trakt.tv's error page on the S20+ (no account involved).
+- The iPhone's test service got stuck at the end of the day. See the last table in `lab/IPHONE.md`.
+
 ## The lab (2026-12-25)
 
 `lab/` runs real copies of the app against private servers and presses their buttons (`lab/README.md`). Windows, Android and, since
@@ -21,7 +32,7 @@ today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuvi
   jumped to the end about 20 s later, marked the episode watched and never came back. `PrematureEndOfStreamGuard` had two holes: mpv lets go of a false end for one
   report, still at the duration, and that passed for the viewer's place; and a skip pending for more than 30 s was no longer judged. Desktop
   `ca9262268`. Windows: `internet-drops` 3 of 3, nothing marked watched. Android emulator, same day: 2 of 2 full passes; the
-  S20+ was not connected. **Not yet run on the iPhone or a real Android phone with this fix.**
+  S20+ was not connected. The S20+ passed later that day; the iPhone cannot run it.
 - **What the lab said about lost or slow lines on Windows before 2026-12-26 proves little.** Its sources had a local address, which the app
   takes for a server in the house, and the account server and our backend went round the fake line. Sources are now `lab.127.0.0.1.nip.io`
   (`HOST` in `lab/lib/sources.mjs`) and each person has their own door to the servers. The Watch Together checks now need both videos to be playing.
@@ -31,7 +42,8 @@ today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuvi
   - A download whose ordinary add-on link expired partway failed for good, and Retry used the same dead link. The add-on is asked again for the
     same file (after 1, 5 and 15 s) and the partial file is kept: `SourceRealizer.askAddonAgain`, `DownloadItem.sourceLinkExpired`.
   - An add-on stating a size more than 2% off stopped the download with "Bigger than your size level", even when the largest stated size fits.
-  Windows passes all five. **Not yet run on a phone. iPhone hands its transfers to the system, so that path needs its own check.**
+  Windows passes all five. The S20+ passes all five too. **On the iPhone a download whose link
+  expires starts over from zero** (number 5 in the diagnostic).
 - The lab leaves pop-ups of the iPhone's own alone and stops; only its owner may answer them. Until 2026-12-26 it accepted every pop-up.
 - `internet-drops` is left out on iPhone: the lab can only stop its own servers there, not the phone's internet. Offline on iPhone is untested.
 
