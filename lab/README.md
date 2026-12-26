@@ -10,13 +10,15 @@ That sentence is the whole request. What the agent does:
 
 1. **Write what the feature should do** as scenarios in `scenarios/<feature>.mjs`, if they are not there yet: the normal use, each way it can go wrong, and two people if it touches Social or Watch Together. A scenario is a few lines, see below. A bug that was reported gets a scenario too, and it should fail on the old build.
 2. `node lab.mjs build` builds the desktop code as it is now. The build that was there becomes the old one, to compare with. `build phone` builds the Android app from the last commit.
-3. `node lab.mjs test <feature>` starts whatever is not running, tries the feature on Windows, Android and iPhone at the same time, in the conditions in `lib/conditions.mjs`, then goes once over everything else. `--quick` is for while you are still working on it, never for the merge.
+3. `node lab.mjs test <feature>` starts whatever is not running and tries the feature on Windows, Android and iPhone at the same time: on a good line **and on every bad one** (slow, standing still for seconds, failing connections, a far-away friend). `--quick` leaves the bad ones out; it is for while you are still working on it, never for the merge, and its verdict says so.
+   Before a release: `--full`, every condition in `lib/conditions.mjs` and one pass over everything else.
 4. Have somebody explore it by hand, from a brief made for this change (`TESTER.md`; the maintainer's command for all of this is `/lab <feature>`).
 5. Read the verdict, and look at the screenshots in the report even when it says GOOD.
 
 | Verdict | What to do |
 | --- | --- |
 | `GOOD on ...` | Merge, if the maintainer asked for that. Name the devices, and any bug listed as "the old build fails too". |
+| `NOT FINISHED` | Nothing went wrong, but bad connections were not all tried. Not enough for a merge. |
 | `NOT TESTED on ...` | That device proves nothing. Say so and why. |
 | `NOT GOOD on ...` | Do not merge. Fix it, build, test again. Never make a check looser to get past it: if a check is wrong, say so and say why. |
 
@@ -34,9 +36,17 @@ node lab.mjs test social --on windows,iphone --quick                        an a
 node lab.mjs run party --on iphone                                          one device
 ```
 
-It ends in one table, a row per test and a column per device. A device that cannot be used (locked, not connected, build older than the code) is `NOT TESTED` with the reason, never a pass and never a failure. With two people in a test the device under test is the friend's, and Ana is on Windows.
+`run` is one pass on a good line, for while you write or repair something; `test` is what counts. Never use `run` for a verdict: on 2026-12-26 a whole day of testing went by on perfect connections that way.
+
+It ends in one table, a row per test and condition and a column per device. A device that cannot be used (locked, not connected, build older than the code) is `NOT TESTED` with the reason, never a pass and never a failure. With two people in a test the device under test is the friend's, and Ana is on Windows.
+
+**Who hosts matters.** Two devices with a plus, host first: `--on android+iphone` is Android hosting and the iPhone joining. For a change to Watch Together let each phone host once: `node lab.mjs test party --on iphone+android,android+iphone`. Runs that need the same phone take turns by themselves.
 
 Each device has a lane (`lib/lane.mjs`): its own sources, accounts, knobs and lines, on ports 1000 higher than the lane before, with its own page of knobs (Windows 18200, Android 19200, iPhone 20200). Breaking something for one leaves the others alone. `set`, `open`, `do` and `close` take `--on iphone` too. In a scenario use `mail('ana')`, never a fixed address: the Social backend is shared, so every lane has its own people.
+
+## Bad connections
+
+They belong to whoever holds the device under test: write `me.` and `friend.` in `lib/conditions.mjs`, and `run --set slow-line` or `--set me.ping=300` works too. They begin once the person is signed in, so that a test reaches what it is about; signing in on a bad line is for `wrong-password` and `setup-wizard`, which sign in by themselves. Every result says what went over the bad line; if nothing did, the run counts as failed, because it proved nothing. Downloads are not tried on the slow line: a whole film would take 15 minutes.
 
 ## Phones
 
@@ -83,7 +93,7 @@ A test can start partway in, as if the person had used another device: `await be
 | 18200 | fake add-on and file server, and the knobs (`lib/sources.mjs`, `lib/server.mjs`) |
 | 18400 | fake Nuvio account server (`lib/accounts.mjs`) |
 | 18401 | the way to the **real** Social backend, running privately in Docker from `nuvio-z-backend`'s own migrations |
-| 18700+ | one internet connection per person, where ping, speed, loss and cuts happen |
+| 18700+ | one internet connection per person, where ping, speed, loss and cuts happen (`lib/line.mjs`). `lib/line.check.mjs` runs when the servers start and stops everything if a line damages what it carries: until 2026-12-26 it did, and results on slow, shaky and far lines from before that prove nothing |
 | 18500+, 18600+ | the agent inside each app, and its player page |
 
 Files live in `%LOCALAPPDATA%\nuvio-lab`: `build`, `base`, `public`, `media`, `clients`, and `runs` with every report. Five short test films with a clock in the picture must be in `media` (`A.mkv`, `B.mkv`, `CH.mkv`, `CUT.mkv`, and `MULTI.mkv` with several sound tracks and subtitles). `public` is the Windows version people have now, for `update-public`: download the release's MSI, compare its checksum, and unpack it without installing (`msiexec /a <msi> /qn TARGETDIR=<folder>`) so that `public\Nuvio Z\Nuvio Z.exe` exists. Renew it after every release.

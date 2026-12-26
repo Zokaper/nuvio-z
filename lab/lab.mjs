@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url';
-import { Client, HOME, pin, set, get, knob, lines, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, badLines, aim, fits } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale, stalePhone } from './lib/setup.mjs'; import { DEVICE } from './lib/lane.mjs'; import { parts, isPair, known, hands, laneOf } from './lib/pairs.mjs';
+import { Client, HOME, pin, set, get, knob, lines, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, badLines, aim, fits } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale, stalePhone } from './lib/setup.mjs'; import { DEVICE } from './lib/lane.mjs'; import { began } from './lib/steps.mjs'; import { parts, isPair, known, hands, laneOf } from './lib/pairs.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
 const { LAB_ALLOW_STALE } = process.env;
+// A slip in the lab itself must not end a run of hours without a word: it is written down, and the test it happened in counts as failed.
+const slips = [], slip = e => { const t = String(e?.stack || e); slips.push(t); console.log(`  THE LAB SLIPPED: ${t}`); try { fs.appendFileSync(`${process.env.LAB_DIR || HOME}/slips.txt`, `${new Date().toISOString()} ${t}\n\n`); } catch {} };
+if (['test', 'run'].includes(process.argv[2])) { process.on('unhandledRejection', slip); process.on('uncaughtException', slip); }
 const [cmd, ...rest] = process.argv.slice(2), here = import.meta.dirname, flag = (n, d) => { const i = rest.indexOf('--' + n); return i < 0 ? d : rest.splice(i, 2)[1]; };
 const all = async () => { const r = []; for (const f of fs.readdirSync(`${here}/scenarios`).filter(f => f.endsWith('.mjs')).sort()) r.push(...(await import(pathToFileURL(`${here}/scenarios/${f}`))).default); return r; };
 const allScenarios = all, names = ['ana', 'ben', 'cyd', 'dia'], esc = s => String(s).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m]);
@@ -27,20 +30,21 @@ const cast = (s, on) => on === 'windows' ? {} : isPair(on) ? { 'ana.on': parts(o
 const unfit = (s, on) => on === 'windows' ? null : isPair(on) ? (!(s.people > 1) ? 'needs two people' : parts(on)[0] !== 'windows' && s.host === 'windows' ? 'the lab can only host this on Windows' : parts(on).map(p => unfit(s, p)).find(Boolean) || null) : s.windows ? 'only exists on Windows' : s.without?.includes(on === 'iphone' ? 'iphone' : 'android') ? `the lab cannot do this on ${on === 'iphone' ? 'an iPhone' : 'Android'}` : null;
 const parse = t => Object.fromEntries((t || '').split(/,(?=[a-z.-]+(?:=|,|$))/).filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, 1] : [p.slice(0, i), p.slice(i + 1)]; }));
 async function once(s, dir, seed, turned = '', build = 'build', held = {}) {
-  fs.mkdirSync(dir, { recursive: true }); const clients = [], steps = [], t0 = Date.now(); let error = null;
+  fs.mkdirSync(dir, { recursive: true }); const clients = [], steps = [], t0 = Date.now(); let error = null; slips.length = 0; for (const k of Object.keys(began)) delete began[k];
   const ctx = { seed, client: async (o = {}) => { const n = clients.length, on = await knob(`${names[n]}.on`), c = on === 'windows' ? new Client(n, names[n]) : on === 'iphone' ? new IPhone(n, names[n]) : new Phone(n, names[n], null); clients.push(c); if (c.phone && !c.ios) c.dev = await device(on === 'android' ? 'auto' : on, clients.map(x => x.dev?.id)); await c.start({ build, ...o }); return c; },
     step: m => { steps.push([Date.now(), m]); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s ${m}`); }, check: (ok, m) => { steps.push([Date.now(), (ok ? 'ok: ' : 'WRONG: ') + m]); console.log(`       ${ok ? 'ok' : 'WRONG'}: ${m}`); if (!ok) throw new Error(m); } };
   try { await s.run(ctx); } catch (e) { error = e.message; console.log(`  FAILED: ${e.message}`); }
   const result = { name: s.name, about: s.about, seed, turned, ok: !error, error, seconds: Math.round((Date.now() - t0) / 1000), alarms: [], dir };
   // A bad line that nothing went over proves nothing, and must not count as a pass.
-  result.used = await lines().catch(() => ({})); for (const who of new Set(Object.keys(held).map(k => k.match(/^(\w+)\.(ping|jitter|speed|loss|gaps)$/)?.[1]).filter(Boolean))) { const u = result.used[who]; if (!u || u.bytes < 50000) result.alarms.push(`the lab: nothing went over ${who}'s bad line, so this run proves nothing`); else steps.push([Date.now(), `${who}'s line carried ${(u.bytes / 1e6).toFixed(1)} MB in ${u.connections} connections, ${u.refused} of them failed, ${u.held} pieces held up`]); }
+  result.used = await lines().catch(() => ({})); for (const who of new Set(Object.keys(held).map(k => k.match(/^(\w+)\.(ping|jitter|speed|loss|gaps)$/)?.[1]).filter(Boolean))) { const all = result.used[who], was = began[who], u = all && Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v - (was?.[k] || 0)])); if (!u || u.bytes < 5000) result.alarms.push(`the lab: nothing went over ${who}'s bad line, so this run proves nothing`); else steps.push([Date.now(), `${who}'s line carried ${(u.bytes / 1e6).toFixed(1)} MB in ${u.connections} connections, ${u.refused} of them failed, ${u.held} pieces held up`]); }
   for (const c of clients) {
-    if (!(await c.alive())) result.alarms.push(`${c.name}: the app is gone or not answering`);
+    if (!(await c.alive().catch(() => false))) result.alarms.push(`${c.name}: the app is gone or not answering`);
     try { await c.shot(`${dir}/${c.name}.png`); } catch {}
-    const log = c.log; fs.writeFileSync(`${dir}/${c.name}.log`, log); result.alarms.push(...alarms(c, log).map(a => `${c.name}: ${a}`));
+    let log = ''; try { log = c.log; } catch (e) { result.alarms.push(`the lab: no log from ${c.name}: ${String(e.message).split('\n')[0].slice(0, 150)}`); } fs.writeFileSync(`${dir}/${c.name}.log`, log); result.alarms.push(...alarms(c, log).map(a => `${c.name}: ${a}`));
     if (error) try { fs.writeFileSync(`${dir}/${c.name}.screen.txt`, (await c.texts()).join('\n')); } catch {}
-    c.stop();
+    try { c.stop(); } catch (e) { slip(e); }
   }
+  result.alarms.push(...slips.splice(0).map(t => `the lab slipped: ${t.split('\n')[0].slice(0, 200)}`));
   result.lines = [...steps.map(([t, m]) => [t, '', m]), ...clients.flatMap(c => c.seen.map(e => [e.t, c.name, e.k + (e.pos != null ? ` at ${e.pos.toFixed(1)}s` : '')]))].sort((a, b) => a[0] - b[0]).map(([t, who, m]) => [new Date(t).toTimeString().slice(0, 8), who, m]);
   result.clients = clients.map(c => c.name); fs.writeFileSync(`${dir}/result.json`, JSON.stringify(result, null, 1)); return result;
 }

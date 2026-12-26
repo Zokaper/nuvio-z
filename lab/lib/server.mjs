@@ -1,7 +1,7 @@
 // Everything the clients talk to, in one process:
 //   18200 sources + /ctl   18400 accounts   18401 our backend (real, local)   18700+n one "internet connection" per client
 import http from 'node:http'; import net from 'node:net'; import fs from 'node:fs';
-import os from 'node:os'; import { Transform } from 'node:stream'; import { lab, ctl, log, asked, expire, HOST, base } from './sources.mjs'; import { nets, NAMES, unused, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { createHash } from 'node:crypto'; import { port as at } from './lane.mjs'; import { accounts, F, person, did, profiles, forget, unknown, calls } from './accounts.mjs'; import { TR, traktDid, resetTrakt } from './trakt.mjs';
+import os from 'node:os'; import { lab, ctl, log, asked, expire, HOST, base } from './sources.mjs'; import { nets, NAMES, unused, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { line, moving, fails } from './line.mjs'; import { createHash } from 'node:crypto'; import { port as at } from './lane.mjs'; import { accounts, F, person, did, profiles, forget, unknown, calls } from './accounts.mjs'; import { TR, traktDid, resetTrakt } from './trakt.mjs';
 const HOME = process.env.LAB_HOME, SB = JSON.parse(fs.readFileSync(`${HOME}/supabase.json`)), KEY = SB.PUBLISHABLE_KEY || SB.ANON_KEY;
 const back = new URL(SB.API_URL), zSockets = new Set();
 process.on('uncaughtException', e => log('ERR', e.stack));
@@ -20,19 +20,6 @@ zdoor.on('upgrade', (q, c, h) => {
   zSockets.add(c); for (const [a, b] of [[s, c], [c, s]]) { a.on('close', () => { b.destroy(); zSockets.delete(c); }); a.on('error', () => a.destroy()); }
 });
 
-/** A line with gaps: when something due at `t` can really arrive. */
-const GAP = 4000, moving = (S, t) => { if (!S.gaps) return t; const into = t % (S.gaps * 1000); if (into >= GAP) return t; S.used.held++; return t - into + GAP; };
-/** Does this new connection fail? Counted, so that a run can show that its bad line was used. */
-const fails = S => { S.used.connections++; const no = S.cut || Math.random() * 100 < S.loss; if (no) S.used.refused++; return no; };
-/** Carries bytes the way a person's line would: half the ping each way, some jitter, never out of order, no faster than their speed. */
-function line(S) {
-  let free = 0, queued = 0;
-  return new Transform({ highWaterMark: 65536, transform(b, _, cb) {
-    S.used.bytes += b.length; if (!S.ping && !S.jitter && !S.speed && !S.gaps && !queued) return cb(null, b);
-    const now = Date.now(), wire = S.speed ? b.length / (S.speed * 125) : 0; free = Math.max(free, now) + wire; const due = Math.max(this.last || 0, moving(S, free + S.ping / 2 + Math.random() * S.jitter / 2)); this.last = due; queued += b.length;
-    let held = queued > 262144; setTimeout(() => { queued -= b.length; if (!this.destroyed) this.push(b); if (held) cb(); }, due - now); if (!held) cb();
-  }, flush(cb) { setTimeout(cb, Math.max(0, (this.last || 0) - Date.now()) + 5); } });
-}
 function connection(n) { // one "internet connection" per client
   const S = nets[n], unlucky = () => fails(S), near = h => h === HOST ? '127.0.0.1' : h;
   const track = s => { S.open.add(s); s.on('close', () => S.open.delete(s)); s.on('error', () => s.destroy()); };
@@ -76,7 +63,7 @@ for (const [door, port] of [[84, 18400], [8401, 18401], [8402, 18200]]) {
 const openDoors = () => Promise.all(doors.map(({ srv, door }) => srv.listening || new Promise((ok, no) => { srv.once('error', e => no(new Error(`iPhone door ${door}: ${e.message}`))); srv.listen(door, '0.0.0.0', () => ok(true)); })));
 const closeDoors = () => Promise.all(doors.map(({ srv }) => new Promise(ok => { if (!srv.listening) return ok(); srv.close(ok); srv.closeAllConnections(); })));
 
-const CODE = createHash('sha1').update(['server', 'sources', 'accounts', 'knobs', 'lane', 'trakt'].map(f => fs.readFileSync(new URL(`./${f}.mjs`, import.meta.url), 'utf8').replaceAll('\r', '')).join()).digest('hex');
+const CODE = createHash('sha1').update(['server', 'line', 'sources', 'accounts', 'knobs', 'lane', 'trakt'].map(f => fs.readFileSync(new URL(`./${f}.mjs`, import.meta.url), 'utf8').replaceAll('\r', '')).join()).digest('hex');
 const main = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x'), o = Object.fromEntries(u.searchParams), send = x => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };
   if (u.pathname === '/ctl') return ctl(u, r);

@@ -9,7 +9,8 @@ You get a brief made for this one change. Without one, ask for it; do not test "
 ```
 Changed:      what is different, in the words of a user
 Could break:  what sits next to it and might suffer
-Devices:      who is on what (ana=windows, ben=iphone), and why these
+Devices:      who is on what (ana=windows, ben=iphone), who hosts, and why these
+Line:         good, or a bad one (`set hotel-wifi`, `set train`, or `set ben.ping=300 ben.gaps=20`): at least one part of the time on a bad one
 Known:        what already failed, or looks odd on purpose
 Try:          three to six things, from normal use to being annoying
 Time:         how many minutes

@@ -1,4 +1,4 @@
-import fs from 'node:fs'; import { HOME, get, sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, openShow, mode, leave } from '../lib/steps.mjs'; import { mail, port } from '../lib/lane.mjs';
+import fs from 'node:fs'; import { HOME, get, sleep, until, set, act, knob, person, lines } from '../lib/client.mjs'; import { clean, enter, openShow, mode, leave } from '../lib/steps.mjs'; import { mail, port } from '../lib/lane.mjs';
 const ANA = mail('ana'), SIZE = fs.statSync(`${HOME}/media/B.mkv`).size, near = (a, b, d) => Math.abs(a - b) <= d;
 /** What the file server was asked for since `t`. */
 const asked = async t => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files.filter(f => f.at >= t);
@@ -8,10 +8,11 @@ async function begin(x, speed, more = {}) {
   const t = Date.now(); await c.click(n => n.find(b => (b.name || b.desc) === 'Download with preset' && b.x > 0), { label: 'Download on the first episode' }); if (how === 'Classic') await c.click(/^Lab 1080p/, { t: 20000 }); // there the viewer picks the file
   await until('the download to begin', async () => (await c.files())?.some(f => f.bytes > 1e6) ?? (await asked(t)).length > 1, { t: 45000 }); x.step('downloading'); return { c, t };
 }
-/** Done, as the viewer sees it on the Downloads page, and byte for byte where the lab can look. */
-async function finished(x, c, t = 240000) {
+/** Done, as the viewer sees it on the Downloads page, and byte for byte where the lab can look. As long as the film keeps coming it may take its time: how fast is up to the line. */
+async function finished(x, c, still = 90000) {
+  let had = 0, moved = Date.now();
   if (c.ios || c.phone) { if (!await c.has('Downloads')) await leave(c); await sleep(900); if (!await c.has('Downloads')) { await c.click('Library'); await sleep(1000); } } else if (await c.has('Back')) await c.click('Back'); await c.click('Downloads');
-  await until('the download to be done', async () => { const w = await c.texts(); if (w.includes('Needs you')) throw Object.assign(new Error(`it asks the viewer: ${w.slice(w.indexOf('Needs you'), w.indexOf('Needs you') + 9).join(', ')}`), { final: true }); return w.includes('On this device') && !w.some(s => /^(Downloading|Queued|Waiting|Paused|Finding a source)/.test(s)); }, { t, every: 1500 });
+  await until('the download to be done', async () => { const w = await c.texts(), n = (await lines())[c.name].bytes; if (n > had + 1e6) { had = n; moved = Date.now(); } else if (Date.now() - moved > still) throw Object.assign(new Error(`the download stands still: nothing came for ${still / 1000}s`), { final: true }); if (w.includes('Needs you')) throw Object.assign(new Error(`it asks the viewer: ${w.slice(w.indexOf('Needs you'), w.indexOf('Needs you') + 9).join(', ')}`), { final: true }); return w.includes('On this device') && !w.some(s => /^(Downloading|Queued|Waiting|Paused|Finding a source)/.test(s)); }, { t: 900000, every: 1500 });
   const f = await c.files(); if (f) x.check(f.length === 1 && f[0].bytes === SIZE, `one file, complete (${f.map(f => `${f.name} ${f.bytes}`).join(', ') || 'none'} of ${SIZE})`); else x.check(true, 'shown as downloaded');
 }
 export default [

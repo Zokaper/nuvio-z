@@ -26,8 +26,9 @@ export async function up(lanes = [LANE]) {
 }
 /** The fake servers of one lane, started again when their code has changed since. */
 async function servers(lane) {
-  const at = `http://127.0.0.1:${port(18200, lane)}`, about = () => get(at + '/about', 3000).catch(() => null), code = createHash('sha1').update(['server', 'sources', 'accounts', 'knobs', 'lane', 'trakt'].map(f => fs.readFileSync(`${here}/lib/${f}.mjs`, 'utf8').replaceAll('\r', '')).join()).digest('hex');
+  const at = `http://127.0.0.1:${port(18200, lane)}`, about = () => get(at + '/about', 3000).catch(() => null), code = createHash('sha1').update(['server', 'line', 'sources', 'accounts', 'knobs', 'lane', 'trakt'].map(f => fs.readFileSync(`${here}/lib/${f}.mjs`, 'utf8').replaceAll('\r', '')).join()).digest('hex');
   if ((await about())?.code === code) return;
+  console.log(run(process.execPath, [`${here}/lib/line.check.mjs`]).toString().trim()); // stops here when a line damages what it carries
   run('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${port(18200, lane)} -State Listen -ErrorAction SilentlyContinue | % { Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)" } | ? { $_.CommandLine -match 'lab.lib.server\.mjs' } | % { Stop-Process -Id $_.ProcessId -Force }; exit 0`]); await sleep(500);
   console.log(`starting the fake servers${lane ? ` of lane ${lane}` : ''}`); const env = { ...process.env, LAB_HOME: HOME, LAB_LANE: String(lane) }; delete env.LAB_DEVICE;
   back(process.execPath, [`${here}/lib/server.mjs`], `server${lane || ''}.log`, { env }); await until('the fake servers', async () => (await about())?.code === code, { t: 15000 });
