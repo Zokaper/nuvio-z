@@ -54,6 +54,18 @@ class DownloadSourceSelectorTest {
     // Medium at 1080p is 2 GB/h: a 60-minute episode may be up to 2 GB.
 
     @Test
+    fun aFileWhoseStatedSizesDisagreeIsTakenWhenTheLargestFits() {
+        val off = candidate("off", VideoResolution.FULL_HD_1080, 1 * gb).let {
+            it.copy(facts = it.facts.copy(hardReportedSizes = listOf(9 * gb / 10)).withVerifiedSize(1 * gb))
+        }
+        assertEquals(true, off.facts.hasConflictingHardMetadata)
+        assertEquals("https://a/off.mkv", picked(DownloadSourceSelector.select(listOf(off), context(DownloadPolicy()))))
+
+        val tooBig = off.copy(facts = off.facts.withVerifiedSize(9 * gb))
+        assertIs<DownloadDecision.NeedsDecision>(DownloadSourceSelector.select(listOf(tooBig), context(DownloadPolicy())))
+    }
+
+    @Test
     fun theBestFileUnderTheLimitAtThePreferredResolutionWins() {
         val decision = DownloadSourceSelector.select(
             listOf(

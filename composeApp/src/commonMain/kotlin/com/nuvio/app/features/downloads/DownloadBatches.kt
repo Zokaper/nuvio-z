@@ -70,6 +70,7 @@ data class DownloadBatchEntry(
     val providerName: String? = null,
     val providerAddonId: String? = null,
     val sourceHeaders: Map<String, String> = emptyMap(),
+    val sourceFilename: String? = null,
     /**
      * The selected source before debrid resolution. Preparation never mints its
      * playable link; the queue does so only after this entry owns a transfer slot.

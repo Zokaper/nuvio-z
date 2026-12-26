@@ -383,6 +383,7 @@ object DownloadsRepository {
                 totalBytes = null,
                 sourceOrigin = sourceOrigin,
                 sourceUrlResolvedAtEpochMs = sourceUrlResolvedAtEpochMs,
+                sourceFilename = stream.behaviorHints.filename,
                 calculatedCapBytes = calculatedCapBytes?.takeIf { it > 0L },
                 expectedSizeBytes = expectedSizeBytes?.takeIf { it > 0L },
                 allowMeteredNetwork = allowMeteredNetwork,
@@ -924,6 +925,7 @@ object DownloadsRepository {
                 addonManifestUrl = addonKey.manifestUrl,
                 behaviorHints = StreamBehaviorHints(
                     proxyHeaders = StreamProxyHeaders(request = entry.sourceHeaders),
+                    filename = entry.sourceFilename,
                 ),
             )
             val result = enqueueFromStream(

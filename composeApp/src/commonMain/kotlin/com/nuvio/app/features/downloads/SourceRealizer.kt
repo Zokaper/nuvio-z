@@ -3,7 +3,12 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.player.RefreshIdentity
+import com.nuvio.app.features.player.findCredentialRefreshCandidate
+import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.streamAddonInstanceId
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -115,6 +120,54 @@ internal object SourceRealizer {
             }
         }
 
+    /** Asks the addon a plain link came from for the same file again. A variable for the same reason as above. */
+    var askAddonAgain: suspend (DownloadItem) -> StreamItem? = { item ->
+        AddonRepository.initialize()
+        AddonRepository.uiState.value.addons.firstNotNullOfOrNull { addon ->
+            val manifest = addon.manifest?.takeIf { addon.enabled } ?: return@firstNotNullOfOrNull null
+            if (item.providerAddonId != manifest.id && item.providerAddonId != addon.streamAddonInstanceId(manifest.id)) {
+                return@firstNotNullOfOrNull null
+            }
+            val candidates = AutomaticDownloadDiscovery.discover(
+                type = item.contentType,
+                videoId = item.videoId,
+                addons = listOf(
+                    AutomaticAddonTarget(
+                        manifestId = manifest.id,
+                        manifestName = manifest.name,
+                        manifestUrl = addon.manifestUrl,
+                        logoUrl = manifest.logoUrl,
+                        addonOrder = 0,
+                    ),
+                ),
+                policySnapshot = DownloadsRepository.sourcePolicy.value.snapshot(),
+            )
+            renewedLink(item, manifest.id, candidates.map { it.stream })
+        }
+    }
+
+    /** The same file among what its addon offers now, or null. Never another file, however alike. */
+    fun renewedLink(item: DownloadItem, addonId: String, offered: List<StreamItem>): StreamItem? =
+        findCredentialRefreshCandidate(
+            streams = offered,
+            failedUrl = item.sourceUrl.orEmpty(),
+            identity = RefreshIdentity(
+                addonId = addonId,
+                addonName = item.providerName,
+                label = item.streamTitle,
+                description = item.streamSubtitle,
+                stream = StreamItem(
+                    url = item.sourceUrl,
+                    addonName = item.providerName,
+                    addonId = addonId,
+                    behaviorHints = StreamBehaviorHints(filename = item.sourceFilename),
+                ),
+            ),
+            isComplete = true,
+            // An addon's fixed address can lead to a new link every time it is opened.
+            acceptsSameUrl = true,
+        )
+
     /**
      * Asks the source for a new URL, returning the updated item or null if it could not.
      *
@@ -122,14 +175,16 @@ internal object SourceRealizer {
      * that touches state.
      */
     suspend fun refresh(item: DownloadItem): RefreshedDownloadSource {
-        val fallbackMessage = getString(Res.string.debrid_resolve_failed)
         val origin = item.sourceOrigin
-            ?: return RefreshedDownloadSource.Failed(
-                DownloadSourceResolution.RetryableFailure(fallbackMessage),
-            )
+        val fallbackMessage = item.errorMessage?.takeIf { origin == null }
+            ?: getString(Res.string.debrid_resolve_failed)
         val resolution = try {
             withTimeoutOrNull(DownloadsTiming.sourceResolveTimeoutMs) {
-                resolvePlayableStream(origin.stream, origin.season, origin.episode)
+                if (origin != null) {
+                    resolvePlayableStream(origin.stream, origin.season, origin.episode)
+                } else {
+                    askAddonAgain(item)?.let(DownloadSourceResolution::Ready)
+                }
             } ?: DownloadSourceResolution.RetryableFailure(fallbackMessage)
         } catch (error: CancellationException) {
             throw error
@@ -147,7 +202,8 @@ internal object SourceRealizer {
         val refreshedHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request)
         val refreshedSize = AutomaticDownloadDiscovery.verifyHttpSize(sourceUrl, refreshedHeaders)
             ?: stream.behaviorHints.videoSize?.takeIf { it > 0L }
-        val expectedSize = item.expectedSizeBytes?.takeIf { it > 0L }
+        // What an addon says about a plain file can be off, so the size its server gave counts first.
+        val expectedSize = (item.totalBytes.takeIf { origin == null } ?: item.expectedSizeBytes)?.takeIf { it > 0L }
         if (
             item.downloadedBytes > 0L &&
             expectedSize != null &&
@@ -155,9 +211,12 @@ internal object SourceRealizer {
             sizesMateriallyConflict(listOf(expectedSize, refreshedSize))
         ) {
             return RefreshedDownloadSource.Failed(
-                DownloadSourceResolution.SourceChanged(
-                    getString(Res.string.debrid_stream_stale),
-                ),
+                if (origin == null) {
+                    // Another file under the same name. The one on disk is still worth keeping.
+                    DownloadSourceResolution.RetryableFailure(fallbackMessage)
+                } else {
+                    DownloadSourceResolution.SourceChanged(getString(Res.string.debrid_stream_stale))
+                },
             )
         }
         val freeStorage = DownloadsPlatformDownloader.freeStorageBytes()
@@ -187,6 +246,7 @@ internal object SourceRealizer {
                         stream.behaviorHints.proxyHeaders?.response,
                     ).ifEmpty { current.sourceResponseHeaders },
                     sourceUrlResolvedAtEpochMs = now,
+                    sourceLinkExpired = false,
                     expectedSizeBytes = refreshedSize ?: current.expectedSizeBytes,
                     totalBytes = refreshedSize ?: current.totalBytes,
                     exceedsSizeCap = current.exceedsSizeCap ||

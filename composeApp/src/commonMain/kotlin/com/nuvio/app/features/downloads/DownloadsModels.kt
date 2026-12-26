@@ -73,8 +73,8 @@ enum class DownloadActivity {
  * the addon originally served it, before any resolution, means an expired link is
  * a thing to re-mint rather than a dead download.
  *
- * Null for sources that were never resolved through a debrid provider: a plain
- * HTTP file from an addon has nothing to ask again.
+ * Null for sources that were never resolved through a debrid provider. A plain HTTP file from an
+ * addon is asked for again at the addon itself, once its link has died: [DownloadItem.sourceLinkExpired].
  */
 @Serializable
 data class DownloadSourceOrigin(
@@ -117,6 +117,10 @@ data class DownloadItem(
     val sourceOrigin: DownloadSourceOrigin? = null,
     /** When [sourceUrl] was minted, which is what decides whether it is still good. */
     val sourceUrlResolvedAtEpochMs: Long? = null,
+    /** The filename the addon gave, which is how the same file is found when the addon is asked again. */
+    val sourceFilename: String? = null,
+    /** An addon's plain link was refused, so the next start asks the addon for a new one first. */
+    val sourceLinkExpired: Boolean = false,
     val subtitleRequests: List<SubtitleAddonRequest> = emptyList(),
     val sourceSubtitles: List<StreamSubtitle> = emptyList(),
     val localFileUri: String? = null,
@@ -213,7 +217,12 @@ data class DownloadItem(
 
     /** True when a fresh source URL can be minted for this download. */
     val canReresolveSource: Boolean
-        get() = sourceOrigin != null
+        get() = sourceOrigin != null || canAskAddonAgain
+
+    /** A plain link from an addon. Plugins and embedded streams have no addon to ask. */
+    val canAskAddonAgain: Boolean
+        get() = sourceOrigin == null && !providerAddonId.isNullOrBlank() &&
+            !providerAddonId.startsWith("plugin") && providerAddonId != "embedded"
 
     /**
      * True when [sourceUrl] is old enough that it should be re-minted before use.

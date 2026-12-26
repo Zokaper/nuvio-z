@@ -305,7 +305,7 @@ internal object SystemOwnedTransfers {
                         sourceHeaders = item.sourceHeaders,
                         knownTotalBytes = item.totalBytes,
                         queuePosition = item.queuePosition,
-                        sourceUrlResolvedAtEpochMs = if (item.sourceOrigin == null) {
+                        sourceUrlResolvedAtEpochMs = if (item.sourceOrigin == null && !item.sourceLinkExpired) {
                             now
                         } else {
                             item.sourceUrlResolvedAtEpochMs
@@ -377,8 +377,10 @@ internal object SystemOwnedTransfers {
                     toPrepare = DownloadStore.allItems
                         .filter {
                             it.status == DownloadStatus.Queued &&
-                                it.sourceOrigin != null &&
-                                (it.sourceUrl == null || it.isSourceUrlStale(now))
+                                (
+                                    it.sourceLinkExpired ||
+                                        it.sourceOrigin != null && (it.sourceUrl == null || it.isSourceUrlStale(now))
+                                    )
                         }
                         .sortedBy { it.queuePosition }
                         .take(5)

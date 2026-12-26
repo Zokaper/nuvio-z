@@ -208,8 +208,9 @@ object DownloadSourceSelector {
     }
 
     private fun fits(candidate: DownloadSourceCandidate, limit: Long?): Boolean {
-        if (candidate.facts.hasConflictingHardMetadata) return false
+        if (candidate.facts.hasConflictingResolution) return false
         if (limit == null) return true
+        // Sizes that disagree are no reason to ask: this is the largest one stated, and if that fits, all do.
         val size = candidate.facts.sizeBytes ?: return false
         return size <= limit
     }

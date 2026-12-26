@@ -379,6 +379,7 @@ object DownloadBatchCoordinator {
         providerName = candidate.stream.addonName,
         providerAddonId = candidate.stream.addonId,
         sourceHeaders = candidate.stream.behaviorHints.proxyHeaders?.request.orEmpty(),
+        sourceFilename = candidate.stream.behaviorHints.filename,
         sourceOrigin = candidate.sourceOrigin,
     )
 

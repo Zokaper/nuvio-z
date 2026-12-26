@@ -486,6 +486,8 @@ internal object DownloadScheduler {
                                 } else {
                                     current.sourceUrlResolvedAtEpochMs
                                 },
+                            sourceLinkExpired = current.sourceLinkExpired ||
+                                (reason == DownloadFailureReason.SourceExpired && current.canAskAddonAgain),
                             nextRetryAtEpochMs = retryAt,
                             activity = if (reason == DownloadFailureReason.SourceNotReady) {
                                 DownloadActivity.WAITING_FOR_PROVIDER
@@ -630,7 +632,7 @@ internal object DownloadScheduler {
                             item.copy(
                                 status = DownloadStatus.Downloading,
                                 pauseReason = null,
-                                activity = if (item.sourceOrigin != null) {
+                                activity = if (item.sourceOrigin != null || item.sourceLinkExpired) {
                                     DownloadActivity.RESOLVING_SOURCE
                                 } else {
                                     DownloadActivity.TRANSFERRING
@@ -734,7 +736,7 @@ internal object DownloadScheduler {
         val transfer = ActiveTransfer(++nextTransferGeneration)
         activeHandles[item.id] = transfer
 
-        if (item.sourceOrigin == null) {
+        if (item.sourceOrigin == null && !item.sourceLinkExpired) {
             if (SystemOwnedTransfers.submitsInQueueOrder) {
                 SystemOwnedTransfers.parkedStarts[item.id] = SystemOwnedTransfers.ParkedStart(item, transfer)
                 SystemOwnedTransfers.flushParkedStartsLocked()

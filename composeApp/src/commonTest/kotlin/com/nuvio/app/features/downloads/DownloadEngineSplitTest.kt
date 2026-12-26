@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.streams.StreamBehaviorHints
+import com.nuvio.app.features.streams.StreamItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,6 +11,40 @@ import kotlin.test.assertTrue
 
 /** The pure decisions Phase 9 stage 4 pulled out of the download engine. */
 class DownloadEngineSplitTest {
+    private fun plain(filename: String?, url: String = "https://host/old") = item("a", 0).copy(
+        sourceUrl = url,
+        providerAddonId = "addon",
+        streamTitle = "1080p",
+        sourceFilename = filename,
+    )
+
+    private fun offered(url: String, filename: String?, label: String = "1080p", addonId: String = "addon") = StreamItem(
+        name = label,
+        url = url,
+        addonName = "p",
+        addonId = addonId,
+        behaviorHints = StreamBehaviorHints(filename = filename),
+    )
+
+    @Test
+    fun aDeadPlainLinkIsRenewedOnlyForTheSameFile() {
+        val streams = listOf(offered("https://host/other", "Other.mkv"), offered("https://host/new", "Show.mkv"))
+        assertEquals("https://host/new", SourceRealizer.renewedLink(plain("Show.mkv"), "addon", streams)?.url)
+        assertEquals(null, SourceRealizer.renewedLink(plain("Gone.mkv"), "addon", streams))
+        assertEquals(null, SourceRealizer.renewedLink(plain("Show.mkv"), "another", streams))
+        // Without filenames the words have to match, and only one file may fit them.
+        val unnamed = listOf(offered("https://host/new", null), offered("https://host/720", null, label = "720p"))
+        assertEquals("https://host/new", SourceRealizer.renewedLink(plain(null), "addon", unnamed)?.url)
+        assertEquals(null, SourceRealizer.renewedLink(plain(null), "addon", unnamed + offered("https://host/x", null)))
+    }
+
+    @Test
+    fun onlyADownloadFromAnAddonCanBeAskedForAgain() {
+        assertEquals(true, plain("Show.mkv").canReresolveSource)
+        assertEquals(false, plain("Show.mkv").copy(providerAddonId = null).canReresolveSource)
+        assertEquals(false, plain("Show.mkv").copy(providerAddonId = "plugin:x").canReresolveSource)
+    }
+
     private fun item(
         id: String,
         position: Long,

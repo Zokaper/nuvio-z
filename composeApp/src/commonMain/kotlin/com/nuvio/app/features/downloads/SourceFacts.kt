@@ -120,6 +120,8 @@ data class SourceFacts(
     val confidence: SourceConfidence = SourceConfidence.LOW,
     val provenance: Set<SourceFactProvenance> = emptySet(),
     val hasConflictingHardMetadata: Boolean = false,
+    /** The source names two resolutions for one file, so no size limit can be chosen for it. */
+    val hasConflictingResolution: Boolean = false,
     val isAioStreams: Boolean = false,
     val debridService: String? = null,
     val isDebridReady: Boolean? = null,
@@ -384,6 +386,7 @@ object SourceFactsExtractor {
             hasConflictingHardMetadata =
                 sizesMateriallyConflict(hardReportedSizes) ||
                     structuredResolutions.distinct().size > 1,
+            hasConflictingResolution = structuredResolutions.distinct().size > 1,
             isAioStreams = aioDetected,
             debridService = aio?.debridService ?: stream.clientResolve?.service,
             isDebridReady = aio?.debridCached
