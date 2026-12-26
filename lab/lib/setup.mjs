@@ -1,5 +1,5 @@
 // Gets the lab ready: private backend, our session function, the fake servers, the agent and the app build.
-import { spawn, execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { HOME, get, sleep, until } from './client.mjs';
+import { spawn, execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { HOME, get, sleep, until } from './client.mjs'; import { LANE, port } from './lane.mjs';
 const here = path.resolve(import.meta.dirname, '..'), trees = path.resolve(here, '../..'), root = process.env.LAB_ROOT || (path.basename(trees) === '.claude-worktrees' ? path.dirname(trees) : trees);
 export const BACKEND = process.env.LAB_BACKEND || path.join(root, 'nuvio-z-backend'), DESKTOP = process.env.LAB_DESKTOP || [path.join(trees, 'sync-desktop'), path.join(root, 'nuviozdesktop')].find(fs.existsSync);
 const run = (f, a, o = {}) => execFileSync(f, a, { stdio: 'pipe', maxBuffer: 1e8, ...o }).toString(), git = (...a) => run('git', ['-C', DESKTOP, ...a]).trim();
@@ -10,7 +10,7 @@ function agent() {
   if (fs.existsSync(jar) && fs.existsSync(was) && fs.readFileSync(was, 'utf8') === now) return;
   console.log('compiling the agent'); fs.rmSync(`${HOME}/classes`, { recursive: true, force: true }); run(`${jdk()}/bin/javac.exe`, ['-d', `${HOME}/classes`, ...files]); run(`${jdk()}/bin/jar.exe`, ['cfm', jar, `${here}/agent/MANIFEST.MF`, '-C', `${HOME}/classes`, '.']); fs.writeFileSync(was, now);
 }
-export async function up() {
+export async function up(lanes = [LANE]) {
   for (const f of ['A.mkv', 'B.mkv', 'CH.mkv', 'CUT.mkv']) if (!fs.existsSync(`${HOME}/media/${f}`)) throw new Error(`missing test film ${HOME}/media/${f}`);
   agent(); // Whole constants of the build, and what they become: the two servers, and the start-with-Windows key so no test touches the real one.
   fs.writeFileSync(`${HOME}/swaps.txt`, [['https://api.nuvio.tv', 'http://127.0.0.1:18400'], ['https://api.zokaper.cc', 'http://127.0.0.1:18401'], ['Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'Software\\NuvioLab\\Run']].map(l => l.join('\t')).join('\n'));
@@ -21,8 +21,16 @@ export async function up() {
   if (!fs.existsSync(`${HOME}/supabase.json`)) { const t = run('supabase', ['status', '-o', 'json'], { cwd: BACKEND, shell: true }); fs.writeFileSync(`${HOME}/supabase.json`, t.slice(t.indexOf('{'))); }
   const session = async () => (await fetch('http://127.0.0.1:54321/functions/v1/z-session', { method: 'OPTIONS' })).status < 500;
   if (!await ok(session)) { console.log('starting our session function'); back('supabase', ['functions', 'serve', '--no-verify-jwt', '--env-file', `"${HOME}/functions.env"`], 'functions.log', { cwd: BACKEND, shell: true }); await until('the session function', () => ok(session), { t: 90000, every: 1500 }); }
-  if (!await ok(() => get('http://127.0.0.1:18200/seen'))) { console.log('starting the fake servers'); back(process.execPath, [`${here}/lib/server.mjs`], 'server.log', { env: { ...process.env, LAB_HOME: HOME } }); await until('the fake servers', () => ok(() => get('http://127.0.0.1:18200/seen')), { t: 15000 }); }
-  console.log('the lab is up: http://127.0.0.1:18200/');
+  for (const lane of new Set([0, ...lanes])) await servers(lane); // the first lane always: our backend checks sign-ins there
+  console.log(`the lab is up: ${[...new Set(lanes)].map(l => `http://127.0.0.1:${port(18200, l)}/`).join(' ')}`);
+}
+/** The fake servers of one lane, started again when their code has changed since. */
+async function servers(lane) {
+  const at = `http://127.0.0.1:${port(18200, lane)}`, about = () => get(at + '/about', 3000).catch(() => null), code = createHash('sha1').update(['server', 'sources', 'accounts', 'knobs', 'lane'].map(f => fs.readFileSync(`${here}/lib/${f}.mjs`, 'utf8').replaceAll('\r', '')).join()).digest('hex');
+  if ((await about())?.code === code) return;
+  run('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${port(18200, lane)} -State Listen -ErrorAction SilentlyContinue | % { Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)" } | ? { $_.CommandLine -match 'lab.lib.server\.mjs' } | % { Stop-Process -Id $_.ProcessId -Force }; exit 0`]); await sleep(500);
+  console.log(`starting the fake servers${lane ? ` of lane ${lane}` : ''}`); const env = { ...process.env, LAB_HOME: HOME, LAB_LANE: String(lane) }; delete env.LAB_DEVICE;
+  back(process.execPath, [`${here}/lib/server.mjs`], `server${lane || ''}.log`, { env }); await until('the fake servers', async () => (await about())?.code === code, { t: 15000 });
 }
 /** As much memory as there is to spare: with less than 14 GB free the full size makes Windows run out, and the build is stopped. */
 const memory = () => { const small = os.freemem() < 14 * 2 ** 30; if (small) console.log('little memory free: a smaller, slower build'); return small ? ['--max-workers=2', '-Dorg.gradle.jvmargs=-Xmx2304M', '-Pkotlin.daemon.jvmargs=-Xmx4096M'] : ['--max-workers=6', '-Dorg.gradle.jvmargs=-Xmx3584M', '-Pkotlin.daemon.jvmargs=-Xmx6144M']; };
@@ -53,3 +61,5 @@ const changes = () => run('git', ['-C', DESKTOP, 'diff', 'HEAD', '--', 'composeA
 export const built = () => { const f = from(); return f ? `the build of ${f.branch} ${f.commit}${f.changes ? ' plus unsaved changes' : ''}, ${f.when}` : 'a build of unknown origin'; };
 /** Testing yesterday's build and calling today's code good is the easiest mistake to make here. */
 export function stale() { const f = from(); if (!f) return 'the lab does not know which code its build is from. Run: node lab.mjs build'; const c = git('rev-parse', '--short', 'HEAD'), code = f.commit === c || !run('git', ['-C', DESKTOP, 'diff', '--name-only', f.commit, 'HEAD', '--', 'composeApp/src', 'native']).trim(); return code && f.changes === changes() ? null : `the code has changed since the build (${f.commit}, now ${c}). Run: node lab.mjs build`; }
+/** Has the phones' code changed since this commit? */
+export function stalePhone(commit) { const main = process.env.LAB_MOBILE || path.resolve(here, '..'); try { return !!run('git', ['-C', main, 'diff', '--name-only', commit, '--', 'composeApp/src', 'androidApp/src', 'iosApp']).trim(); } catch { return true; } }

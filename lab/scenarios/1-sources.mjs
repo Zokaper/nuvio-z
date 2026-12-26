@@ -1,5 +1,5 @@
-import { sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode } from '../lib/steps.mjs'; import { execFileSync } from 'node:child_process';
-const ANA = 'ana@lab.test', near = (a, b, d) => Math.abs(a - b) <= d;
+import { sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs'; import { execFileSync } from 'node:child_process';
+const ANA = mail('ana'), near = (a, b, d) => Math.abs(a - b) <= d;
 const start = async (x, o) => { await clean([ANA]); const c = await x.client(); await watching(c, ANA, o); await c.send('scrubFinish', 600000); await sleep(4000); x.step('playing at 10:00'); return c; };
 export default [
   { area: 'playback', name: 'dead-link-skip', without: ['best-source-dead', 'best-source-slow'], about: 'Every link dies while paused; play and skip must carry on from the same second.', async run(x) {

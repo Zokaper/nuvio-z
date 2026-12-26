@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
-import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
-import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale } from './lib/setup.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { pathToFileURL } from 'node:url';
+import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale, stalePhone } from './lib/setup.mjs'; import { DEVICE, LANES } from './lib/lane.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
 const { LAB_ALLOW_STALE } = process.env;
@@ -18,8 +18,12 @@ function alarms(c, log) {
   const slow = [...log.matchAll(/ui thread stalled (\d+)ms/g)].map(m => +m[1]).filter(x => x > 2000).slice(2); if (slow.length) out.push(`froze for over 2s, ${slow.length} time(s), worst ${Math.max(...slow)}ms`);
   return [...new Set(out)];
 }
-/** Whoever is meant by `open 1` and `do 1`: on Windows, or on the iPhone when `set ben.on=iphone` says so. */
-const person = async n => await knob(`${names[n]}.on`) === 'iphone' ? new IPhone(n, names[n]) : new Client(n, names[n]);
+/** Whoever is meant by `open 1` and `do 1`, on the device that `set ben.on=...` or `--on` says. */
+const person = async n => { const on = await knob(`${names[n]}.on`); return on === 'windows' ? new Client(n, names[n]) : on === 'iphone' ? new IPhone(n, names[n]) : new Phone(n, names[n], await device(on === 'android' ? 'auto' : on)); };
+/** Who holds the device under test. With two people it is the friend, and Ana stays on Windows: both sides get tried. */
+const cast = (s, on) => on === 'windows' ? {} : { [s.people > 1 ? 'ben.on' : 'ana.on']: on };
+/** Why this scenario cannot run on this device, if it cannot. */
+const unfit = (s, on) => on === 'windows' ? null : s.windows ? 'only exists on Windows' : s.without?.includes(on === 'iphone' ? 'iphone' : 'android') ? `the lab cannot do this on ${on === 'iphone' ? 'an iPhone' : 'Android'}` : null;
 const parse = t => Object.fromEntries((t || '').split(/,(?=[a-z.-]+(?:=|,|$))/).filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, 1] : [p.slice(0, i), p.slice(i + 1)]; }));
 async function once(s, dir, seed, turned = '', build = 'build') {
   fs.mkdirSync(dir, { recursive: true }); const clients = [], steps = [], t0 = Date.now(); let error = null;
@@ -40,57 +44,92 @@ async function once(s, dir, seed, turned = '', build = 'build') {
 function report(dir, rs, head = '') {
   const bad = r => !r.ok || r.alarms.length;
   fs.writeFileSync(`${dir}/report.html`, `<!doctype html><meta charset=utf8><title>Nuvio Z lab</title><style>body{font:15px/1.5 system-ui;background:#111;color:#ddd;max-width:1100px;margin:30px auto;padding:0 20px}summary{cursor:pointer;padding:10px;background:#1c1c1c;margin-top:6px;border-radius:6px}.bad{border-left:5px solid #e55}.good{border-left:5px solid #4b8}img{max-width:49%;margin:4px 0}td{padding:1px 10px 1px 0;vertical-align:top}.w{color:#f88}small{color:#888}</style><h1>${rs.filter(r => !bad(r)).length} of ${rs.length} passed</h1>${head}` +
-    rs.map(r => `<details ${bad(r) ? 'open' : ''}><summary class=${bad(r) ? 'bad' : 'good'}><b>${esc(r.name)}</b> ${esc(r.about)} <small>${r.seconds}s, seed ${r.seed} ${esc(r.turned)}</small></summary>${r.error ? `<p class=w>${esc(r.error)}</p>` : ''}${r.alarms.map(a => `<p class=w>${esc(a)}</p>`).join('')}${r.clients.map(c => `<img src="${path.basename(r.dir)}/${c}.png">`).join('')}<table>${r.lines.map(l => `<tr class=${/WRONG/.test(l[2]) ? 'w' : ''}><td>${l[0]}<td>${l[1]}<td>${esc(l[2])}`).join('')}</table></details>`).join(''));
+    rs.map(r => `<details ${bad(r) ? 'open' : ''}><summary class=${bad(r) ? 'bad' : 'good'}><b>${esc(r.name)}</b> ${r.device ? `<b>${esc(r.device)}</b> ` : ''}${esc(r.about)} <small>${r.seconds}s, seed ${r.seed} ${esc(r.turned)}</small></summary>${r.error ? `<p class=w>${esc(r.error)}</p>` : ''}${r.alarms.map(a => `<p class=w>${esc(a)}</p>`).join('')}${r.clients.map(c => `<img src="${path.relative(dir, r.dir).replaceAll('\\', '/')}/${c}.png">`).join('')}<table>${r.lines.map(l => `<tr class=${/WRONG/.test(l[2]) ? 'w' : ''}><td>${l[0]}<td>${l[1]}<td>${esc(l[2])}`).join('')}</table></details>`).join(''));
 }
-/** Which devices really ran. The iPhone runs a published Debug build, not the code in this folder, so its number is named. */
-function tried(rs, iphone) {
-  const on = k => rs.some(r => conditions[r.condition]?.[k]), yes = ['Windows'], no = [];
-  (on('android') ? yes : no).push('Android'); on('iphone') ? yes.push(`iPhone (Debug ${iphone.version})`) : no.push('iPhone'); no.push('TV', 'Mac');
-  const and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]; return `Tried on ${and(yes)}. ${and(no)} were not tested.`;
+const bad = r => !r.ok || r.alarms.length > 0, stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'), and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || 'nothing', label = { windows: 'Windows', android: 'Android', phone: 'Android phone', emulator: 'Android emulator', iphone: 'iPhone' };
+/** Can this device be used now? Its build when it can, and why not when it cannot. */
+async function available(on) {
+  if (on === 'windows') { const old = stale(); return old && !LAB_ALLOW_STALE ? { why: old } : { build: built() }; }
+  if (on === 'iphone') { const i = await ready(), f = `${HOME}/ios/installed.json`, c = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)).commit : null; return i.version ? { build: `Debug ${i.version}${c ? `, ${c}` : ''}${c && stalePhone(c) ? ', OLDER THAN THE CODE' : ''}` } : { why: i.why }; }
+  if (!fs.existsSync(APK)) return { why: 'there is no Android build. Run: node lab.mjs build phone' };
+  const c = JSON.parse(fs.readFileSync(`${HOME}/phone/from.json`)).commit; if (stalePhone(c) && !LAB_ALLOW_STALE) return { why: `the code has changed since the Android build (${c}). Run: node lab.mjs build phone` };
+  try { const d = await device(on === 'android' ? 'auto' : on); return { build: `${c} on ${d.emulator ? 'an emulator' : d.model}` }; } catch (e) { return { why: e.message }; }
 }
-/** Is this feature good? Its scenarios in every condition that fits, then one pass over everything else to see that nothing broke. */
-async function test() {
-  const full = !rest.includes('--quick'), only = flag('in'), seed = +flag('seed', Date.now() % 100000), list = await all(), want = rest.filter(r => !r.startsWith('--')), hit = s => want.some(w => w === 'all' || s.area === w || s.name.startsWith(w));
-  const mine = list.filter(hit); if (!mine.length) { console.log(`Nothing tests "${want.join(' ')}" yet. Write scenarios/<feature>.mjs first (README.md shows how), then run this again.`); return 2; }
-  await up(); const old = stale(); if (old && !LAB_ALLOW_STALE) { console.log(`NOT TESTED: ${old}`); return 2; }
-  const names = only ? only.split(',') : full ? Object.keys(conditions) : quick, plan = [], phones = fs.existsSync(APK); if (!phones) console.log('no phone build, so Android is left out (node lab.mjs build phone)');
-  const iphone = await ready(); if (!iphone.version) console.log(`the iPhone is left out: ${iphone.why}`);
-  for (const n of names) { const c = conditions[n]; if (!c) throw new Error(`no condition "${n}": ${Object.keys(conditions).join(', ')}`);
-    for (const s of mine) if (!(c.android && (s.windows || !phones)) && !(c.iphone && (s.windows || !iphone.version)) && !(c.solo === false && !(s.people > 1)) && !(c.social === false && s.area === 'social') && !s.without?.includes(n)) for (let i = 0; i < (full ? c.times || 1 : 1); i++) plan.push([s, n, c, seed + i]); }
-  if (full && !only) for (const s of list.filter(s => !hit(s) && !s.manual)) plan.push([s, 'normal', conditions.normal, seed, true]);
-  const dir = `${HOME}/runs/${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}-${want.join('-')}`, rs = [], bad = r => !r.ok || r.alarms.length, t0 = Date.now(), base = fs.existsSync(`${HOME}/base/Nuvio Z Debug`);
-  console.log(`${plan.length} runs of ${built()}`);
-  const go = async ([s, n, c, sd, other], which) => { await pin(c.knobs); console.log(`\n${s.name}, ${n}: ${c.about}${which ? ' (the old build)' : ''}`); const r = await once(s, `${dir}/${rs.length + 1}-${s.name}-${n}${which ? '-old' : ''}`, sd, `${n}${which ? ', old build' : ''}`, which || 'build'); r.condition = n; r.other = other; return r; };
-  const findings = [];
+/** The same command once per device, each in a lane of its own, all at the same time. Returns what each of them wrote down. */
+async function together(devices, dir) {
+  const can = {}; for (const d of devices) can[d] = await available(d);
+  const go = devices.filter(d => can[d].build); for (const d of devices) console.log(can[d].build ? `${label[d]}: ${can[d].build}` : `${label[d]} IS LEFT OUT: ${can[d].why}`);
+  if (go.length) await up(go.map(d => LANES[d]));
+  await Promise.all(go.map(d => new Promise(ok => {
+    const args = process.argv.slice(2), i = args.indexOf('--on'); if (i > 0) args.splice(i, 2); fs.mkdirSync(`${dir}/${d}`, { recursive: true });
+    const c = spawn(process.execPath, [`${here}/lab.mjs`, ...args], { env: { ...process.env, LAB_LANE: String(LANES[d]), LAB_DEVICE: d, LAB_DIR: `${dir}/${d}` }, stdio: ['ignore', 'pipe', 'pipe'] }), tag = `${d.padEnd(8)}| `; let rest = '';
+    const out = b => { const l = (rest + b).split('\n'); rest = l.pop(); for (const x of l) if (x.trim()) console.log(tag + x); }; c.stdout.on('data', out); c.stderr.on('data', out); c.on('exit', code => { if (rest.trim()) console.log(tag + rest); can[d].code = code; ok(); });
+  })));
+  for (const d of go) try { Object.assign(can[d], JSON.parse(fs.readFileSync(`${dir}/${d}/done.json`))); } catch { can[d].why = 'its run broke off, see above'; }
+  return can;
+}
+/** One row per scenario, one column per device. */
+function grid(can) {
+  const rows = [...new Set(Object.values(can).flatMap(c => [...(c.rs || []).map(r => r.name), ...(c.skipped || []).map(k => k.name)]))], cols = Object.keys(can);
+  const cell = (n, d) => { if (!can[d].rs) return 'NOT TESTED'; const l = can[d].rs.filter(r => r.name === n && r.build !== 'base'); return l.length ? `${l.some(bad) ? 'FAIL' : 'pass'} ${l.filter(r => !bad(r)).length}/${l.length}` : can[d].skipped?.some(k => k.name === n) ? 'not possible' : '-'; };
+  return [['', ...cols.map(d => label[d])], ...rows.map(n => [n, ...cols.map(d => cell(n, d))])];
+}
+const show = g => g.map(r => r.map((c, i) => c.padEnd(i ? 18 : 28)).join('')).join('\n'), table = g => `<table>${g.map(r => `<tr>${r.map(c => `<td class=${/FAIL|NOT TESTED/.test(c) ? 'w' : ''}>${esc(c)}`).join('')}`).join('')}</table>`;
+const done = x => { if (process.env.LAB_DIR) fs.writeFileSync(`${process.env.LAB_DIR}/done.json`, JSON.stringify(x)); };
+const chosen = (list, want, area) => { for (const w of want) if (/=/.test(w) || !(w === 'all' || list.some(s => s.name.startsWith(w) || (area && s.area === w)))) { console.log(/=/.test(w) ? `"${w}" stands alone: knobs go in one --set, with commas between them` : `nothing here is called "${w}"`); return null; } return list.filter(s => want.some(w => w === 'all' ? !s.manual : (area && s.area === w) || s.name.startsWith(w))); };
+/** What each device found, then one verdict for all of them. */
+async function many(devices, kind, want) {
+  const dir = `${HOME}/runs/${stamp()}-${want.join('-').slice(0, 60)}`; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), can = await together(devices, dir), all = Object.entries(can).flatMap(([d, c]) => (c.rs || []).map(r => ({ ...r, device: label[d] }))), g = grid(can);
+  const out = devices.filter(d => !can[d].rs), broke = devices.filter(d => can[d].rs?.length && (kind === 'test' ? can[d].fresh : can[d].rs.some(bad))), empty = devices.filter(d => can[d].rs && !can[d].rs.length), fine = devices.filter(d => ![...out, ...broke, ...empty].includes(d));
+  const head = broke.length ? `NOT GOOD on ${and(broke.map(d => label[d]))}` : fine.length ? `GOOD on ${and(fine.map(d => label[d]))}` : 'NOTHING WAS TESTED';
+  const text = [head, ...(broke.length && fine.length ? [`Good on ${and(fine.map(d => label[d]))}.`] : []), ...out.map(d => `NOT TESTED on ${label[d]}: ${can[d].why}`), ...empty.map(d => `NOT TESTED on ${label[d]}: nothing here can run there`), `${all.length} runs in ${Math.round((Date.now() - t0) / 60000)} min.`, ...devices.filter(d => can[d].rs).map(d => `${label[d]}: ${can[d].build}`), ...Object.entries(can).flatMap(([d, c]) => (c.notes || []).map(n => `- ${label[d]}: ${n}`))];
+  report(dir, all, `<h2>${esc(head)}</h2>${table(g)}${text.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}`); fs.writeFileSync(`${dir}/verdict.txt`, `${text.join('\n')}\n\n${show(g)}`);
+  console.log(`\n${show(g)}\n\n${text.join('\n')}\n\n${path.resolve(dir, 'report.html')}`); return broke.length || !fine.length ? 1 : out.length ? 3 : 0;
+}
+/** Is this feature good on this device? Its scenarios in every condition that fits, then one pass over everything else to see that nothing broke. */
+async function test(want) {
+  const full = !rest.includes('--quick'), only = flag('in'), seed = +flag('seed', Date.now() % 100000), on = DEVICE, list = await all(), mine = chosen(list, want, true), dir = process.env.LAB_DIR;
+  const which = only ? only.split(',') : full ? Object.keys(conditions) : quick, plan = [], skipped = mine.filter(s => unfit(s, on)).map(s => ({ name: s.name, why: unfit(s, on) }));
+  for (const n of which) { const c = conditions[n]; if (!c) throw new Error(`no condition "${n}": ${Object.keys(conditions).join(', ')}`);
+    for (const s of mine) if (!unfit(s, on) && (on === 'windows' || only || c.phones) && !(c.solo === false && !(s.people > 1)) && !(c.social === false && s.area === 'social') && !s.without?.includes(n)) for (let i = 0; i < (full && on === 'windows' ? c.times || 1 : 1); i++) plan.push([s, n, c, seed + i]); }
+  if (full && !only) for (const s of list.filter(s => !mine.includes(s) && !s.manual && !unfit(s, on))) plan.push([s, 'normal', conditions.normal, seed, true]);
+  const rs = [], base = on === 'windows' && fs.existsSync(`${HOME}/base/Nuvio Z Debug`), findings = []; console.log(`${plan.length} runs`);
+  const go = async ([s, n, c, sd, other], which) => { await pin({ ...cast(s, on), ...c.knobs }); console.log(`\n${s.name}, ${n}: ${c.about}${which ? ' (the old build)' : ''}`); const r = await once(s, `${dir}/${rs.length + 1}-${s.name}-${n}${which ? '-old' : ''}`, sd, `${n}${which ? ', old build' : ''}`, which || 'build'); Object.assign(r, { condition: n, other, build: which }); return r; };
   for (const p of plan) {
     if (findings.some(f => f.name === p[0].name && f.condition === p[1])) continue; // already known to fail here
-    const r = await go(p); rs.push(r); report(dir, rs); if (!bad(r)) continue;
+    const r = await go(p); rs.push(r); if (!bad(r)) continue;
     let n = 1; for (let i = 0; i < 2; i++) { const again = await go(p); rs.push(again); n += bad(again) ? 1 : 0; } // same seed: always, or only sometimes?
-    let before = null; if (base && !conditions[p[1]]?.android && !conditions[p[1]]?.iphone) { // a phone has one build only, so there is nothing to compare with
-      before = 0; for (let i = 0; i < (n === 3 ? 1 : 3) && !before; i++) { const o = await go(p, 'base'); fs.writeFileSync(`${o.dir}/old.json`, JSON.stringify(o)); before = bad(o) ? 1 : 0; } }
-    findings.push({ name: r.name, condition: r.condition, why: [r.error, ...r.alarms].filter(Boolean).join('; '), n, before, other: r.other }); report(dir, rs);
+    let before = null; if (base) { before = 0; for (let i = 0; i < (n === 3 ? 1 : 3) && !before; i++) before = bad(await go(p, 'base')) ? 1 : 0; } // a phone has one build only, so there is nothing to compare with
+    findings.push({ name: r.name, condition: r.condition, why: [r.error, ...r.alarms].filter(Boolean).join('; '), n, before, other: r.other });
   }
-  await pin({});
-  const fresh = findings.filter(f => !f.before), verdict = !findings.length ? 'GOOD: nothing failed' : !fresh.length ? 'GOOD, but it has bugs the old build has too' : 'NOT GOOD';
-  const text = [verdict, `${rs.length} runs in ${Math.round((Date.now() - t0) / 60000)} min, ${built()}`, ...findings.map(f => `- ${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}. ${f.why}`), tried(rs, iphone)];
-  report(dir, rs, `<h2>${esc(verdict)}</h2>${text.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}`); fs.writeFileSync(`${dir}/verdict.txt`, text.join('\n')); console.log('\n' + text.join('\n') + `\n\n${path.resolve(dir, 'report.html')}`); return fresh.length ? 1 : 0;
+  await pin({}); const fresh = findings.filter(f => !f.before).length;
+  done({ rs, skipped, fresh, notes: findings.map(f => `${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}. ${f.why}`) }); return fresh ? 1 : 0;
 }
+/** The named scenarios, as often and with the knobs asked for. */
+async function run(pick) {
+  const times = +flag('times', 1), seed0 = +flag('seed', Date.now() % 100000), fixed = parse(flag('set', '')), sweep = flag('sweep'), dir = process.env.LAB_DIR || `${HOME}/runs/${stamp()}`, rs = [], on = DEVICE || 'windows', skipped = pick.filter(s => unfit(s, on)).map(s => ({ name: s.name, why: unfit(s, on) }));
+  for (const k of skipped) console.log(`${k.name} is left out: ${k.why}`); fs.mkdirSync(dir, { recursive: true });
+  const [sk, sv] = sweep ? [sweep.slice(0, sweep.indexOf('=')), sweep.slice(sweep.indexOf('=') + 1).split(',')] : [null, [null]];
+  for (const v of sv) { const p = sk ? { ...fixed, [sk]: v } : fixed, turned = Object.entries(p).map(([k, v]) => v === 1 ? k : `${k}=${v}`).join(' ');
+    for (let i = 0; i < times; i++) for (const s of pick) { if (unfit(s, on)) continue; await pin({ ...cast(s, on), ...p }); console.log(`\n${s.name} (${i + 1}/${times}) ${turned}`); rs.push(await once(s, `${dir}/${rs.length + 1}-${s.name}`, seed0 + i, turned)); report(dir, rs); } }
+  await pin({}); done({ rs, skipped, notes: rs.filter(bad).map(r => `${r.name} ${r.turned}: ${[r.error, ...r.alarms].filter(Boolean).join('; ')}`) });
+  console.log('\n' + rs.map(r => `${bad(r) ? 'FAIL' : 'pass'}  ${r.name}  ${r.turned}  ${r.seconds}s  ${r.error || ''} ${r.alarms.join('; ')}`).join('\n') + (process.env.LAB_DIR ? '' : `\n\n${path.resolve(dir, 'report.html')}`)); return rs.every(r => !bad(r)) ? 0 : 1;
+}
+const devices = (t, d) => { const l = (t || d).split(','), odd = l.filter(x => !(x in LANES)); if (odd.length) { console.log(`no device "${odd}": ${Object.keys(LANES).join(', ')}`); return null; } return l; };
 if (cmd === 'up') { await up(); await leave(0);
 } else if (cmd === 'build') { rest[0] === 'phone' ? buildPhone() : build(rest[0]); await leave(0);
-} else if (cmd === 'test') { await leave(await test());
-} else if (cmd === 'run') {
-  const times = +flag('times', 1), seed0 = +flag('seed', Date.now() % 100000), setTo = flag('set', ''), sweep = flag('sweep'), list = await all(), pick = rest.length && rest[0] !== 'all' ? list.filter(s => rest.some(r => s.name.startsWith(r))) : list.filter(s => !s.manual);
-  if (!pick.length) { console.log('no such scenario'); await leave(2); }
-  const dir = `${HOME}/runs/${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}`, rs = [];
-  const fixed = parse(setTo), [sk, sv] = sweep ? [sweep.slice(0, sweep.indexOf('=')), sweep.slice(sweep.indexOf('=') + 1).split(',')] : [null, [null]];
-  for (const v of sv) { const p = sk ? { ...fixed, [sk]: v } : fixed; await pin(p); const turned = Object.entries(p).map(([k, v]) => v === 1 ? k : `${k}=${v}`).join(' ');
-    for (let i = 0; i < times; i++) for (const s of pick) { console.log(`\n${s.name} (${i + 1}/${times}) ${turned}`); rs.push(await once(s, `${dir}/${rs.length + 1}-${s.name}`, seed0 + i, turned)); report(dir, rs); } }
-  await pin({});
-  console.log('\n' + rs.map(r => `${r.ok && !r.alarms.length ? 'pass' : 'FAIL'}  ${r.name}  ${r.turned}  ${r.seconds}s  ${r.error || ''} ${r.alarms.join('; ')}`).join('\n') + `\n\n${path.resolve(dir, 'report.html')}`); await leave(rs.every(r => r.ok && !r.alarms.length) ? 0 : 1);
+} else if (cmd === 'test') { // on every device unless --on names some
+  const on = devices(flag('on'), 'windows,android,iphone'), want = rest.filter((r, i) => !r.startsWith('--') && !['--in', '--seed'].includes(rest[i - 1])), list = await all();
+  if (!on || !want.length || !chosen(list, want, true)) { console.log('Nothing tests this yet? Write scenarios/<feature>.mjs first (README.md shows how), then run this again.'); await leave(2); }
+  await leave(process.env.LAB_DIR ? await test(want) : await many(on, 'test', want));
+} else if (cmd === 'run') { // here, or with --on on several devices at once
+  const on = flag('on'), l = on && devices(on), want = rest.filter((r, i) => !r.startsWith('--') && !['--times', '--seed', '--set', '--sweep'].includes(rest[i - 1])), pick = chosen(await all(), want.length ? want : ['all'], true);
+  if (!pick || (on && !l)) await leave(2); if (!on && !process.env.LAB_DIR) await up();
+  await leave(on ? await many(l, 'run', want.length ? want : ['all']) : await run(pick));
 } else if (cmd === 'set') { await set(parse(rest.join(','))); await leave(0);
 } else if (cmd === 'knobs') { for (const k of await knobList()) console.log(`  ${k.name.padEnd(20)} ${String(k.value).padEnd(28)} ${k.about}${k.options ? ` (${k.options.join(', ')})` : ''}`); await leave(0);
-} else if (cmd === 'open') { const c = await person(+(rest[0] || 0)); await c.start({ fresh: rest[1] !== 'keep' }); if (rest[1] && rest[1] !== 'keep') { const { enter, mode } = await import('./lib/steps.mjs'); await enter(c, rest[1]); const how = await knob('playback'); if (how !== 'Classic') await mode(c, how); /* a new account starts in Classic */ } await leave(0);
+} else if (cmd === 'open') { flag('on'); await up(); if (DEVICE) await set({ [`${names[+(rest[0] || 0)]}.on`]: DEVICE }); const c = await person(+(rest[0] || 0)); await c.start({ fresh: rest[1] !== 'keep' }); if (rest[1] && rest[1] !== 'keep') { const { enter, mode } = await import('./lib/steps.mjs'); await enter(c, rest[1]); const how = await knob('playback'); if (how !== 'Classic') await mode(c, how); /* a new account starts in Classic */ } await leave(0);
 } else if (cmd === 'do') { // do <client> <method> [args...] : e.g. do 0 click "Get started"
   const c = (await person(+rest[0])).attach(), v = await c[rest[1]](...rest.slice(2).map(a => /^\/.*\/$/.test(a) ? new RegExp(a.slice(1, -1)) : a)); if (v !== undefined) console.log(typeof v === 'string' ? v : JSON.stringify(v)); await leave(0);
-} else if (cmd === 'close') { for (const n of names) try { new Client(0, n).attach().stop(); } catch {} await leave(0);
-} else { console.log('up      build   test <feature|area|all> [--quick] [--in normal,far-friend]\nrun [names|all] [--times 20] [--seed 7] [--set ben.ping=300,far-friend] [--sweep ben.ping=0,150,600]\nknobs   set ben.ping=300 a.mode=freeze   open <n> [email]   do <n> <method> ...   close\n'); for (const s of await all().catch(e => (console.log(e.message), []))) console.log(`  ${s.name.padEnd(26)} ${s.about}`); }
+} else if (cmd === 'close') { for (const [i, n] of names.entries()) try { (await person(i)).attach().stop(); } catch {} await leave(0);
+} else { console.log('up      build   build phone\ntest <feature|area|all> [--on windows,android,iphone] [--quick] [--in normal,far-friend]      all devices at once, unless --on names some\nrun [names|area|all] [--on windows,android,iphone] [--times 20] [--seed 7] [--set ben.ping=300,far-friend] [--sweep ben.ping=0,150,600]\nknobs   set ben.ping=300 a.mode=freeze   open <n> [email]   do <n> <method> ...   close\n'); for (const s of await all().catch(e => (console.log(e.message), []))) console.log(`  ${s.name.padEnd(26)} ${s.about}`); }

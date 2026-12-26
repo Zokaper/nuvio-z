@@ -9,25 +9,38 @@ Nothing in the app is changed for it: `agent.jar` is loaded next to a normal bui
 That sentence is the whole request. What the agent does:
 
 1. **Write what the feature should do** as scenarios in `scenarios/<feature>.mjs`, if they are not there yet: the normal use, each way it can go wrong, and two people if it touches Social or Watch Together. A scenario is a few lines, see below. A bug that was reported gets a scenario too, and it should fail on the old build.
-2. `node lab.mjs build` builds the desktop code as it is now. The build that was there becomes the old one, to compare with.
-3. `node lab.mjs test <feature>` starts whatever is not running, tries the feature in every condition in `lib/conditions.mjs`, then goes once over everything else. `--quick` is for while you are still working on it, never for the merge.
+2. `node lab.mjs build` builds the desktop code as it is now. The build that was there becomes the old one, to compare with. `build phone` builds the Android app from the last commit.
+3. `node lab.mjs test <feature>` starts whatever is not running, tries the feature on Windows, Android and iPhone at the same time, in the conditions in `lib/conditions.mjs`, then goes once over everything else. `--quick` is for while you are still working on it, never for the merge.
 4. Have somebody explore it by hand, from a brief made for this change (`TESTER.md`; the maintainer's command for all of this is `/lab <feature>`).
 5. Read the verdict, and look at the screenshots in the report even when it says GOOD.
 
 | Verdict | What to do |
 | --- | --- |
-| `GOOD: nothing failed` | Merge, if the maintainer asked for that. Say what was tried. |
-| `GOOD, but it has bugs the old build has too` | Merge, and name those bugs. |
-| `NOT GOOD` | Do not merge. Fix it, build, test again. Never make a check looser to get past it: if a check is wrong, say so and say why. |
-| `NOT TESTED` | The build is older than the code. Build first. |
+| `GOOD on ...` | Merge, if the maintainer asked for that. Name the devices, and any bug listed as "the old build fails too". |
+| `NOT TESTED on ...` | That device proves nothing. Say so and why. |
+| `NOT GOOD on ...` | Do not merge. Fix it, build, test again. Never make a check looser to get past it: if a check is wrong, say so and say why. |
 
 A failure is run three times with the same seed, so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts. So does every failure on a phone, which has only one build.
 
 The verdict says which platforms were tried. Repeat that when you report it: what was not tried is not tested.
 
+## One change, the right tests, every device at once
+
+Nobody runs everything. Say in one line what the change could affect and why, then name those tests:
+
+```
+node lab.mjs run nothing-works next-episode --on windows,android,iphone     these two, on all three, side by side
+node lab.mjs test social --on windows,iphone --quick                        an area, two devices
+node lab.mjs run party --on iphone                                          one device
+```
+
+It ends in one table, a row per test and a column per device. A device that cannot be used (locked, not connected, build older than the code) is `NOT TESTED` with the reason, never a pass and never a failure. With two people in a test the device under test is the friend's, and Ana is on Windows.
+
+Each device has a lane (`lib/lane.mjs`): its own sources, accounts, knobs and lines, on ports 1000 higher than the lane before, with its own page of knobs (Windows 18200, Android 19200, iPhone 20200). Breaking something for one leaves the others alone. `set`, `open`, `do` and `close` take `--on iphone` too. In a scenario use `mail('ana')`, never a fixed address: the Social backend is shared, so every lane has its own people.
+
 ## Phones
 
-`node lab.mjs build phone` makes the Android app from the last commit (in its own worktree, `lab-mobile`), pointed at the lab and named `com.nuvio.app.z.lab`, so the real app and its account on that phone stay as they are. `--set ben.on=android` puts Ben on the S20+ when it is connected and unlocked, or else on an emulator that starts by itself. Other connected phones are never touched (`LAB_PHONES` lists the allowed models). **Never let the S20+ screen go off: only the maintainer can unlock it.** iPhone: on the cable and unlocked it takes part by itself, with a published Debug build whose number the verdict names; setting it up is in `IPHONE.md`.
+`node lab.mjs build phone` makes the Android app from the last commit (in its own worktree, `lab-mobile`), pointed at the lab and named `com.nuvio.app.z.lab`, so the real app and its account on that phone stay as they are. `--on android` uses the S20+ when it is connected and unlocked, or else on an emulator that starts by itself. Other connected phones are never touched (`LAB_PHONES` lists the allowed models). **Never let the S20+ screen go off: only the maintainer can unlock it.** iPhone: on the cable and unlocked it takes part by itself, with a published Debug build whose number the verdict names; setting it up is in `IPHONE.md`.
 
 ## Knobs
 
@@ -51,9 +64,9 @@ The same knobs are on a page, http://127.0.0.1:18200/, for turning them while lo
 
 ```js
 export default [{ area: 'social', people: 2, name: 'my-feature', about: 'One sentence about what must be true.', async run(x) {
-  await clean(['ana@lab.test']);                 // blank account, everything working
+  await clean([mail('ana')]);                    // blank account, everything working
   const a = await x.client();                    // a fresh app
-  await watching(a, 'ana@lab.test');             // signed in and playing
+  await watching(a, mail('ana'));                // signed in and playing
   await a.click('Some button');
   x.check(await a.has('Some words'), 'says it'); // stops here if it is not so
 } }];

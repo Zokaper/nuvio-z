@@ -1,5 +1,5 @@
-import { sleep, until, person, set, act, knob } from '../lib/client.mjs'; import { clean, befriend, enter, watching, gap, together, sql, live } from '../lib/steps.mjs';
-const ANA = 'ana@lab.test', BEN = 'ben@lab.test';
+import { sleep, until, person, set, act, knob } from '../lib/client.mjs'; import { clean, befriend, enter, watching, gap, together, sql, live } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs';
+const ANA = mail('ana'), BEN = mail('ben');
 async function two(x, { friends = true } = {}) { await clean([ANA, BEN]); if (friends) await befriend(ANA, BEN); const a = await x.client(), b = await x.client(); return [a, b]; }
 /** Ana watches with joining open to friends, Ben joins from the Social tab, and both play. */
 let apart = 2;

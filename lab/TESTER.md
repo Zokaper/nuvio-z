@@ -20,7 +20,8 @@ Time:         how many minutes
 From this folder. `ana` is 0, `ben` is 1. Never use a real account.
 
 ```
-node lab.mjs set ana.on=windows ben.on=iphone      who is on what (iphone or windows by hand)
+node lab.mjs open 0 ana@lane2.test --on iphone     the iPhone; put `--on iphone` behind every command for it, also `set`
+                                                   (Android: ana@lane1.test --on android). Without it: Windows
 node lab.mjs set playback=Streamlined               the mode `open` puts the app in (Instant unless set; also Classic)
 node lab.mjs open 0 ana@lab.test                   a fresh app, signed in; `open 0 keep` leaves its data
 node lab.mjs do 0 texts                            the words on the screen: look here first, it is cheap

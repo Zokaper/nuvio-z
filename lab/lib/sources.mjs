@@ -1,5 +1,5 @@
 // The fake add-on "Lab" and its misbehaving file server. Control: /ctl?src=a&mode=freeze (see README).
-import net from 'node:net'; import http from 'node:http'; import fs from 'node:fs';
+import net from 'node:net'; import http from 'node:http'; import fs from 'node:fs'; import { port } from './lane.mjs';
 export const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
 const HOME = process.env.LAB_HOME;
 const M = n => { const p = `${HOME}/media/${n}`; return { p, size: fs.statSync(p).size }; };
@@ -12,7 +12,7 @@ const all = new Set();
 const track = s => { if (all.has(s)) return; all.add(s); s.on('close', () => all.delete(s)); s.on('error', () => s.destroy()); };
 // A name, not 127.0.0.1: the app takes a bare local address for a server in the house, which needs no internet, and then
 // never waits for a lost connection. Public DNS answers this name with 127.0.0.1, so a phone on the cable finds it too.
-export const HOST = 'lab.127.0.0.1.nip.io', base = `http://${HOST}:18200`;
+export const HOST = 'lab.127.0.0.1.nip.io', base = `http://${HOST}:${port(18200)}`;
 const urlOf = (s, v) => s.shape === 'q' ? `${base}/f/${s.id}/${v}/${s.group}.mkv?token=k${s.gen}&expires=99${s.gen}`
   : s.shape === 'p' ? `${base}/dl/${s.id}/k${s.gen}/${v}/${s.group}.mkv` : `${base}/play/${s.id}/${v}/${s.group}.mkv`;
 const json = (r, o, c = 200) => { r.writeHead(c, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); r.end(JSON.stringify(o)); };

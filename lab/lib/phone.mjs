@@ -1,5 +1,5 @@
 // One person on an Android phone or emulator. Same words as Client, so a scenario does not know the difference.
-import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import { Client, HOME, sleep, until, set } from './client.mjs';
+import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import { Client, HOME, sleep, until, set } from './client.mjs'; import { port } from './lane.mjs';
 export const ADB = `${process.env.LOCALAPPDATA}/Android/Sdk/platform-tools/adb.exe`.replaceAll('\\', '/'), APP = 'com.nuvio.app.z.lab', APK = `${HOME}/phone/nuvio-lab.apk`;
 const EMULATOR = `${process.env.LOCALAPPDATA}/Android/Sdk/emulator/emulator.exe`;
 /** Phones the lab may use, by model. Never somebody's daily phone just because it is connected. */
@@ -23,7 +23,7 @@ export class Phone extends Client {
     if (!this.sh('pm list packages --user 0').includes(APP) || !fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== stamp) { this.note(`installing on ${this.dev.model || this.dev.id}`); this.adb('install', '-r', '-d', '-g', APK); fs.writeFileSync(mark, stamp); }
     this.sh(`am force-stop ${APP}`); if (fresh) this.sh(`pm clear --user 0 ${APP}`); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
     // The lab's servers, as seen from the phone, through this person's own line.
-    for (const [i, p] of [18200, 18400, 18401].entries()) this.adb('reverse', `tcp:${p}`, `tcp:${18800 + this.n * 10 + i}`);
+    for (const [i, p] of [port(18200), 18400, 18401].entries()) this.adb('reverse', `tcp:${p}`, `tcp:${port(18800) + this.n * 10 + i}`); // 18400 and 18401 are built into the app
     // Upright while the lab runs; its owner's own setting comes back in stop(), also after a run that was cut off.
     const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (!fs.existsSync(kept)) fs.writeFileSync(kept, this.sh('settings get system accelerometer_rotation; settings get system user_rotation').trim().split(/\s+/).join(' '));
     this.sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0'); this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
@@ -71,5 +71,5 @@ export class Phone extends Client {
     if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
     else this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }
   async shot(file) { fs.writeFileSync(file, this.adb('exec-out', 'screencap', '-p')); }
-  stop() { clearInterval(this.timer); try { this.sh(`${this.dev.emulator ? 'svc wifi enable; svc data enable' : `cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false`}; am force-stop ${APP}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [18200, 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
+  stop() { clearInterval(this.timer); try { this.sh(`${this.dev.emulator ? 'svc wifi enable; svc data enable' : `cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false`}; am force-stop ${APP}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [port(18200), 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
 }

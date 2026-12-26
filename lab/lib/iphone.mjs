@@ -1,6 +1,6 @@
 // One person on a real iPhone, on a cable. Same words as Client. Appium's helper app presses the buttons; `lab_iphone.exe`
 // (nuviozinstaller, core/examples/lab_iphone.rs) signs, installs and starts it. See IPHONE.md.
-import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import { Client, HOME, get, sleep, until, set } from './client.mjs'; import { clock } from './clock.mjs';
+import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import { Client, HOME, get, sleep, until, set } from './client.mjs'; import { clock } from './clock.mjs'; import { LANE, LANES, port } from './lane.mjs';
 export const BRIDGE = `${HOME}/lab_iphone.exe`, bridge = (...a) => execFileSync(BRIDGE, a, { env: { ...process.env, LAB_CODE_FILE: `${HOME}/apple-code.txt` }, maxBuffer: 1e8 }).toString();
 export const installed = () => Object.fromEntries(bridge('apps').trim().split('\n').map(l => l.trim().split('\t')).map(([id, v]) => [id.replace(/\.[A-Z0-9]{10}$/, ''), { id, v }]));
 let wda = null, session = null;
@@ -16,14 +16,16 @@ export async function helper() {
 }
 /** Can the iPhone be used right now, and which build is on it? */
 export async function ready() {
-  try { const app = installed()['com.nuvio.app.z.lab']; if (!app) return { why: 'the lab app is not on it (IPHONE.md)' }; await helper(); return (await call('GET', '/wda/locked')).value ? { why: 'it is locked' } : { version: app.v }; }
+  try { const app = installed()['com.nuvio.app.z.lab']; if (!app) return { why: 'the lab app is not on it (IPHONE.md)' }; await helper(); if ((await call('GET', '/wda/locked')).value) return { why: 'it is locked' }; const text = await call('GET', '/alert/text').then(r => r.value).catch(() => null);
+    return typeof text === 'string' && text && !/Nuvio Z/.test(text) ? { why: 'a pop-up of its own is open, which only its owner may answer' } : { version: app.v }; }
   catch (e) { return { why: `it is not connected, or its helper does not start (${String(e.message).split('\n')[0].slice(0, 120)})` }; }
 }
 export class IPhone extends Client {
   constructor(n, name) { super(n, name); this.phone = true; this.ios = true; }
   s(method, path, body) { return call(method, `/session/${session}${path}`, body); }
   async start({ fresh = true } = {}) {
-    fs.mkdirSync(this.dir, { recursive: true }); await get(`http://127.0.0.1:18200/iphone?n=${this.n}`); await helper();
+    fs.mkdirSync(this.dir, { recursive: true }); for (const l of new Set(Object.values(LANES))) if (l !== LANE) await get(`http://127.0.0.1:${port(18200, l)}/iphone?close=1`, 3000).catch(() => {});
+    const d = await get(`http://127.0.0.1:${port(18200)}/iphone?n=${this.n}`); if (d.error) throw new Error(d.error); await helper();
     this.app = installed()['com.nuvio.app.z.lab']?.id; if (!this.app) throw new Error('no lab app on the iPhone. See IPHONE.md');
     if ((await call('GET', '/wda/locked')).value) throw new Error('the iPhone is locked'); await this.clear();
     await call('POST', '/session', { capabilities: { alwaysMatch: {} } }).then(r => { session = r.sessionId; }); await this.s('POST', '/wda/apps/terminate', { bundleId: this.app }); await sleep(600); if (fresh) bridge('wipe', this.app);

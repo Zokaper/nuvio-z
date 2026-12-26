@@ -1,9 +1,9 @@
 // One running copy of the desktop app, driven from inside through agent.jar and, for the player, through its web page.
-import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { LANE, port } from './lane.mjs';
 export const HOME = (process.env.LAB_HOME || path.join(process.env.LOCALAPPDATA, 'nuvio-lab')).replaceAll('\\', '/');
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const get = async (u, t = 20000) => { const r = await fetch(u, { signal: AbortSignal.timeout(t) }); return r.json(); };
-const S = 'http://127.0.0.1:18200';
+const S = `http://127.0.0.1:${port(18200)}`;
 export const sources = q => get(`${S}/ctl?${q}`), backend = q => get(`${S}/backend?${q}`), accounts = q => get(`${S}/accounts?${q}`), person = e => get(`${S}/person?email=${e}`);
 const query = o => Object.entries(o).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
 const tell = async u => { const r = await get(S + u); if (r.error) throw new Error(r.error); return r; };
@@ -17,24 +17,24 @@ export async function until(what, f, { t = 30000, every = 250 } = {}) {
 const PLAYER = `(()=>{const p=state.partyStatus||{};const err=(state.playbackErrorMessage||(state.playbackErrorActions||[]).length)?[state.playbackErrorTitle,state.playbackErrorMessage].join(' ~ '):'';return{playing:!!state.isPlaying,loading:!!state.isLoading,overlay:!!state.showOpeningOverlay,pos:state.positionMs/1000,dur:state.durationMs/1000,title:state.title,episode:state.episodeText||state.subtitle||'',pill:p.visible?[p.text,p.detail,p.actionLabel].filter(Boolean).join(' / '):'',problem:err,chapters:(state.chapters||[]).length,muted:!!state.isMuted}})()`;
 
 export class Client {
-  constructor(n, name) { this.n = n; this.name = name; this.api = `http://127.0.0.1:${18500 + n}`; this.dir = `${HOME}/clients/${name}`; this.notes = []; this.seen = []; }
+  constructor(n, name) { this.n = n; this.name = name; this.api = `http://127.0.0.1:${port(18500) + n}`; this.dir = `${HOME}/clients/${LANE ? `lane${LANE}-` : ''}${name}`; this.notes = []; this.seen = []; }
   note(m) { this.notes.push(`${new Date().toTimeString().slice(0, 8)} ${m}`); console.log(`    [${this.name}] ${m}`); }
   async start({ fresh = true, build = this.build || 'build' } = {}) {
     this.build = build;
     // Only the lab's own copies: whatever an earlier run left on this client's port.
-    execFileSync('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${18500 + this.n} -State Listen -ErrorAction SilentlyContinue | % { Get-Process -Id $_.OwningProcess } | ? Path -like '*\\nuvio-lab\\*' | Stop-Process -Force; exit 0`], { stdio: 'pipe' });
+    execFileSync('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${port(18500) + this.n} -State Listen -ErrorAction SilentlyContinue | % { Get-Process -Id $_.OwningProcess } | ? Path -like '*\\nuvio-lab\\*' | Stop-Process -Force; exit 0`], { stdio: 'pipe' });
     if (fresh) for (let i = 0; ; i++) try { fs.rmSync(this.dir, { recursive: true, force: true }); break; } catch (e) { if (i > 20) throw e; await sleep(500); }
     for (const d of ['Roaming', 'Local', 'prefs']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
-    const proxy = 18700 + this.n, door = i => `http://127.0.0.1:${18800 + this.n * 10 + i}`;
+    const proxy = port(18700) + this.n, door = i => `http://127.0.0.1:${port(18800) + this.n * 10 + i}`;
     // The account server and our backend through this person's own doors: Java never sends a local address to a proxy, and part of
     // the app ignores proxies, so until 2026-12-26 a slow or cut line did not touch them on Windows.
     fs.writeFileSync(`${this.dir}/swaps.txt`, fs.readFileSync(`${HOME}/swaps.txt`, 'utf8').replace('http://127.0.0.1:18400', door(1)).replace('http://127.0.0.1:18401', door(2)));
-    const env = { ...process.env, APPDATA: path.resolve(this.dir, 'Roaming'), LOCALAPPDATA: path.resolve(this.dir, 'Local'), NUVIO_LAB_PORT: String(18500 + this.n), NUVIO_LAB_PREFS: `${this.dir}/prefs`, NUVIO_LAB_SWAPS: `${this.dir}/swaps.txt`,
-      WEBVIEW2_USER_DATA_FOLDER: path.resolve(this.dir, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${18600 + this.n} --remote-allow-origins=*`, http_proxy: `http://127.0.0.1:${proxy}`, https_proxy: `http://127.0.0.1:${proxy}`,
+    const env = { ...process.env, APPDATA: path.resolve(this.dir, 'Roaming'), LOCALAPPDATA: path.resolve(this.dir, 'Local'), NUVIO_LAB_PORT: String(port(18500) + this.n), NUVIO_LAB_PREFS: `${this.dir}/prefs`, NUVIO_LAB_SWAPS: `${this.dir}/swaps.txt`,
+      WEBVIEW2_USER_DATA_FOLDER: path.resolve(this.dir, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port(18600) + this.n} --remote-allow-origins=*`, http_proxy: `http://127.0.0.1:${proxy}`, https_proxy: `http://127.0.0.1:${proxy}`,
       JAVA_TOOL_OPTIONS: `-javaagent:${HOME}/agent.jar -Djava.util.prefs.PreferencesFactory=lab.FilePreferencesFactory -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=${proxy} -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=${proxy} -Dhttp.nonProxyHosts=none` };
     this.proc = spawn(`${HOME}/${build}/Nuvio Z Debug/Nuvio Z Debug.exe`, [], { env, cwd: this.dir, detached: true, stdio: 'ignore' }); this.proc.unref(); fs.writeFileSync(`${this.dir}/pid`, String(this.proc.pid)); this.started = Date.now();
     await until('the window', async () => (await get(`${this.api}/windows`)).length, { t: 60000 });
-    await sleep(500); const [W, H] = (await knob('window')).split('x').map(Number), x = (this.n % 2) * 620, y = Math.floor(this.n / 2) * 380;
+    await sleep(500); const [W, H] = (await knob('window')).split('x').map(Number), x = (this.n % 2) * 620 + LANE * 60, y = Math.floor(this.n / 2) * 380 + LANE * 60;
     await this.agent(`/place?x=${x}&y=${y}&cw=${W}&ch=${H}`); this.watch(); return this;
   }
   attach() { this.proc = { pid: +fs.readFileSync(`${this.dir}/pid`, 'utf8') }; return this; }
@@ -65,7 +65,7 @@ export class Client {
   async key(k) { await this.agent(`/key?k=${k}`); await sleep(400); }
   // ---- the player's page
   async page(expr) {
-    const l = (await get(`http://127.0.0.1:${18600 + this.n}/json`, 3000).catch(() => [])).filter(t => /controls\.html/.test(t.url)); if (!l.length) return null;
+    const l = (await get(`http://127.0.0.1:${port(18600) + this.n}/json`, 3000).catch(() => [])).filter(t => /controls\.html/.test(t.url)); if (!l.length) return null;
     return new Promise((ok, no) => { const w = new WebSocket(l[0].webSocketDebuggerUrl), to = setTimeout(() => { w.close(); no(new Error('player page did not answer')); }, 4000);
       w.onopen = () => w.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true } }));
       w.onmessage = e => { clearTimeout(to); w.close(); const r = JSON.parse(e.data).result; r.exceptionDetails ? no(new Error(r.exceptionDetails.exception?.description)) : ok(r.result?.value ?? true); }; w.onerror = () => { clearTimeout(to); no(new Error('player page gone')); }; });

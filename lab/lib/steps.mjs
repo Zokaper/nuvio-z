@@ -1,5 +1,5 @@
 // Things a person does, used by the scenarios.
-import { execFileSync } from 'node:child_process'; import { sleep, until, person, normal, knob } from './client.mjs';
+import { execFileSync } from 'node:child_process'; import { sleep, until, person, normal, knob } from './client.mjs'; import { LANE } from './lane.mjs';
 export const sql = q => execFileSync('docker', ['exec', '-i', 'supabase_db_nuvio-z-backend', 'psql', '-U', 'postgres', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: q }).toString().trim();
 /** Everything working, nobody friends with anybody. */
 export async function clean(emails) {
@@ -10,7 +10,7 @@ export async function clean(emails) {
 /** Accounts known to Social, all friends with each other. */
 export async function befriend(...emails) {
   const ps = await Promise.all(emails.map(person));
-  sql(ps.map(p => `insert into public.z_identities(profile_id,nuvio_user_id,display_name) values ('${p.profile}','${p.id}','${p.name}') on conflict do nothing; insert into public.social_profiles(profile_id,handle) values ('${p.profile}','${p.name.toLowerCase()}') on conflict do nothing; insert into public.profile_preferences(profile_id,social_features_enabled) values ('${p.profile}',true) on conflict(profile_id) do update set social_features_enabled=true;`).join('\n')
+  sql(ps.map(p => `insert into public.z_identities(profile_id,nuvio_user_id,display_name) values ('${p.profile}','${p.id}','${p.name}') on conflict do nothing; insert into public.social_profiles(profile_id,handle) values ('${p.profile}','${p.name.toLowerCase()}${LANE || ''}') on conflict do nothing; insert into public.profile_preferences(profile_id,social_features_enabled) values ('${p.profile}',true) on conflict(profile_id) do update set social_features_enabled=true;`).join('\n')
     + ps.flatMap((a, i) => ps.slice(i + 1).map(b => { const [l, h] = [a.profile, b.profile].sort(); return `insert into public.friendships(profile_low_id,profile_high_id) values ('${l}','${h}') on conflict do nothing;`; })).join('\n'));
 }
 export async function enter(c, email) {

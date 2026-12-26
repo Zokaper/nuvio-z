@@ -1,7 +1,9 @@
 // A stand-in for the official Nuvio account server: any e-mail signs in, one profile each, and sync that remembers.
 // It signs with its own ES256 key, so our real z-session function accepts the tokens and Social runs for real.
-import http from 'node:http'; import crypto from 'node:crypto'; import { base } from './sources.mjs';
-const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+import http from 'node:http'; import crypto from 'node:crypto'; import fs from 'node:fs'; import { base } from './sources.mjs'; import { domain } from './lane.mjs';
+// One key for all lanes: our backend asks the first lane for it, whoever is signing in.
+const KEY = `${process.env.LAB_HOME}/key.pem`; if (!fs.existsSync(KEY)) fs.writeFileSync(KEY, crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }));
+const privateKey = crypto.createPrivateKey(fs.readFileSync(KEY)), publicKey = crypto.createPublicKey(privateKey);
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'lab', alg: 'ES256', use: 'sig' };
 const b64 = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 export const uuid = s => { const h = crypto.createHash('sha256').update(s).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
@@ -49,22 +51,24 @@ function rpc(u, name, a) {
   unknown[name] = (unknown[name] || 0) + 1; return null;
 }
 export const accounts = http.createServer((q, r) => {
+  // Our backend asks the first lane about everybody. A fault in this lane is for this lane's people only.
+  const guest = !!who(q) && !who(q).email.endsWith('@' + domain), jwks = q.url.includes('/jwks.json');
   let raw = ''; q.on('data', d => raw += d).on('end', () => setTimeout(() => {
     const url = new URL(q.url, 'http://x'), p = url.pathname; let a = {}; try { a = JSON.parse(raw); } catch {}
     const send = (o, c = 200) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
     calls.push(`${q.method} ${p}`); if (calls.length > 2000) calls.shift();
     if (p.endsWith('/jwks.json')) return send({ keys: [jwk] });
-    if (F.mode === 'hang') return; if (F.mode === '500') return send({ message: 'lab: broken on purpose' }, 500);
+    if (F.mode === 'hang' && !guest) return; if (F.mode === '500' && !guest) return send({ message: 'lab: broken on purpose' }, 500);
     if (p === '/auth/v1/token') {
       const email = url.searchParams.get('grant_type') === 'refresh_token' ? Buffer.from((a.refresh_token || '').split('.')[1] || '', 'base64url').toString() : a.email;
       return email && a.password !== 'wrong' ? send(session(person(email))) : send({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
     }
-    const u = who(q); if (!u || F.mode === '401') return send({ message: 'JWT expired' }, 401);
+    const u = who(q); if (!u || (F.mode === '401' && !guest)) return send({ message: 'JWT expired' }, 401);
     if (p === '/auth/v1/user') return send(userOf(u));
     if (p === '/auth/v1/logout') { r.writeHead(204); return r.end(); }
     if (p === '/rest/v1/profiles') { const id = (url.searchParams.get('id') || '').replace('eq.', ''); return send(!id || id === u.profile ? [profileRow(u)] : []); }
     if (p === '/rest/v1/addons') return send(ADDONS.map((x, i) => ({ ...x, enabled: true, sort_order: i, profile_id: 1 })));
     if (p.startsWith('/rest/v1/rpc/')) return send(rpc(u, p.slice(13), a));
     unknown[p] = (unknown[p] || 0) + 1; send(p.startsWith('/rest/') ? [] : {}, p.startsWith('/rest/') ? 200 : 404);
-  }, F.delay));
+  }, guest || jwks ? 0 : F.delay));
 });
