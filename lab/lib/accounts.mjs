@@ -17,6 +17,8 @@ export const person = email => {
   }
   return users.get(email);
 };
+/** What this person did on some other device before the test begins: rows as the app itself would have pushed them. */
+export const did = (email, { progress = [], watched = [], library = [] }) => { const u = person(email); sync(u, 'progress', r => r.progress_key, progress); sync(u, 'watched', watchedKey, watched); sync(u, 'library', r => `${r.content_type}:${r.content_id}`, library); };
 export const forget = email => users.delete(email);
 const token = u => {
   const now = Math.floor(Date.now() / 1000), head = b64({ alg: 'ES256', typ: 'JWT', kid: 'lab' });

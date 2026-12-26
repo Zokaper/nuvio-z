@@ -1,7 +1,7 @@
 // Everything the clients talk to, in one process:
 //   18200 sources + /ctl   18400 accounts   18401 our backend (real, local)   18700+n one "internet connection" per client
 import http from 'node:http'; import net from 'node:net'; import fs from 'node:fs';
-import os from 'node:os'; import { Transform } from 'node:stream'; import { lab, ctl, log, asked, expire, HOST, base } from './sources.mjs'; import { nets, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { createHash } from 'node:crypto'; import { port as at } from './lane.mjs'; import { accounts, F, person, forget, unknown, calls } from './accounts.mjs';
+import os from 'node:os'; import { Transform } from 'node:stream'; import { lab, ctl, log, asked, expire, HOST, base } from './sources.mjs'; import { nets, Z, knobs, presets, pinned, set, reset, list } from './knobs.mjs'; import { createHash } from 'node:crypto'; import { port as at } from './lane.mjs'; import { accounts, F, person, did, forget, unknown, calls } from './accounts.mjs';
 const HOME = process.env.LAB_HOME, SB = JSON.parse(fs.readFileSync(`${HOME}/supabase.json`)), KEY = SB.PUBLISHABLE_KEY || SB.ANON_KEY;
 const back = new URL(SB.API_URL), zSockets = new Set();
 process.on('uncaughtException', e => log('ERR', e.stack));
@@ -86,7 +86,7 @@ const main = http.createServer((q, r) => {
   if (u.pathname === '/net') { const S = nets[o.n]; if ('cut' in o) { S.cut = o.cut === '1'; if (S.cut) for (const s of S.open) s.destroy(); } log('NET', u.search); return send({ cut: S.cut, open: S.open.size }); }
   if (u.pathname === '/accounts') { if (o.mode) F.mode = o.mode; if (o.delay) F.delay = +o.delay; if (o.ttl) F.ttl = +o.ttl; log('ACCOUNTS', u.search); return send(F); }
   if (u.pathname === '/backend') { if (o.mode) Z.mode = o.mode; if (o.delay) Z.delay = +o.delay; if (o.drop) for (const s of zSockets) s.destroy(); log('BACKEND', u.search); return send({ ...Z, sockets: zSockets.size }); }
-  if (u.pathname === '/person') { if (o.forget) forget(o.email); const p = person(o.email); return send({ id: p.id, profile: p.profile, name: p.name, progress: [...p.progress.values()], watched: [...p.watched.values()], library: [...p.library.values()] }); }
+  if (u.pathname === '/person') { if (o.forget) forget(o.email); if (o.did) did(o.email, JSON.parse(o.did)); const p = person(o.email); return send({ id: p.id, profile: p.profile, name: p.name, progress: [...p.progress.values()], watched: [...p.watched.values()], library: [...p.library.values()] }); }
   if (u.pathname === '/iphone') { const done = () => send({ n: iphone, wifi: wifi() }); if (o.close) return closeDoors().then(done); if (!o.n) return done(); iphone = +o.n; return openDoors().then(done, e => send({ error: e.message })); }
   if (u.pathname === '/about') return send({ pid: process.pid, code: CODE });
   if (u.pathname === '/seen') return send({ unknown, calls: calls.slice(-50), files: asked.slice(-50) });

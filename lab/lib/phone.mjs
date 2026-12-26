@@ -9,8 +9,10 @@ export function devices() { return execFileSync(ADB, ['devices', '-l']).toString
 export async function device(which = 'auto', taken = []) {
   const free = () => devices().filter(d => !taken.includes(d.id)), locked = d => /mDreamingLockscreen=true|isKeyguardShowing=true/.test(execFileSync(ADB, ['-s', d.id, 'shell', 'dumpsys window']).toString());
   const real = which !== 'emulator' && free().find(d => !d.emulator); if (real && !locked(real)) return real; if (which === 'phone') throw new Error(real ? 'the phone is locked' : 'the phone is not connected');
-  if (!free().some(d => d.emulator)) { console.log('starting an emulator'); spawn(EMULATOR, ['-avd', process.env.LAB_AVD || 'S25plus', '-no-snapshot-save', '-no-audio', '-memory', '3072', '-read-only'], { detached: true, stdio: 'ignore' }).unref(); }
-  return until('the emulator', () => { const d = free().find(d => d.emulator); return d && execFileSync(ADB, ['-s', d.id, 'shell', 'getprop sys.boot_completed']).toString().trim() === '1' && d; }, { t: 180000, every: 3000 });
+  const cold = !free().some(d => d.emulator); if (cold) { console.log('starting an emulator'); spawn(EMULATOR, ['-avd', process.env.LAB_AVD || 'S25plus', '-no-snapshot-save', '-no-audio', '-memory', '3072', '-read-only'], { detached: true, stdio: 'ignore' }).unref(); }
+  const e = await until('the emulator', () => { const d = free().find(d => d.emulator); return d && execFileSync(ADB, ['-s', d.id, 'shell', 'getprop sys.boot_completed']).toString().trim() === '1' && d; }, { t: 180000, every: 3000 });
+  // For a minute or so after it starts it takes the whole PC, and then a Windows app next to it freezes twice as long as it would.
+  if (cold) await until('the emulator to calm down', () => +execFileSync(ADB, ['-s', e.id, 'shell', 'cat /proc/loadavg']).toString().split(' ')[0] < 3, { t: 150000, every: 5000 }).catch(() => console.log('the emulator is still busy; freezes on Windows may be its doing')); return e;
 }
 const unxml = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 export class Phone extends Client {

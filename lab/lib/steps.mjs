@@ -13,9 +13,22 @@ export async function befriend(...emails) {
   sql(ps.map(p => `insert into public.z_identities(profile_id,nuvio_user_id,display_name) values ('${p.profile}','${p.id}','${p.name}') on conflict do nothing; insert into public.social_profiles(profile_id,handle) values ('${p.profile}','${p.name.toLowerCase()}${LANE || ''}') on conflict do nothing; insert into public.profile_preferences(profile_id,social_features_enabled) values ('${p.profile}',true) on conflict(profile_id) do update set social_features_enabled=true;`).join('\n')
     + ps.flatMap((a, i) => ps.slice(i + 1).map(b => { const [l, h] = [a.profile, b.profile].sort(); return `insert into public.friendships(profile_low_id,profile_high_id) values ('${l}','${h}') on conflict do nothing;`; })).join('\n'));
 }
+/** Where a person already is when the test begins, as if they had used another device. Times in minutes, newest first in `at`.
+ *  before(ANA, { at: [['The Mentalist', 1, 3, 20]], seen: [['The Mentalist', 1, 1], ['The Mentalist', 1, 2]], saved: ['Inception'] }) */
+const TITLES = { 'The Mentalist': ['tt1196946', 'series'], 'Breaking Bad': ['tt0903747', 'series'], Inception: ['tt1375666', 'movie'] };
+export async function before(email, { at = [], seen = [], saved = [], length = 43 }) {
+  const now = Date.now(), id = t => { if (!TITLES[t]) throw new Error(`add "${t}" to TITLES in steps.mjs`); return { content_id: TITLES[t][0], content_type: TITLES[t][1] }; };
+  await person(`${email}&did=${encodeURIComponent(JSON.stringify({
+    progress: at.map(([t, season, episode, min], i) => { const c = id(t), film = c.content_type === 'movie'; return { ...c, video_id: film ? c.content_id : `${c.content_id}:${season}:${episode}`, ...(film ? {} : { season, episode }), position: min * 60000, duration: length * 60000, last_watched: now - (i + 1) * 3600000, progress_key: film ? c.content_id : `${c.content_id}_s${season}e${episode}` }; }),
+    watched: seen.map(([t, season, episode], i) => ({ ...id(t), title: t, season, episode, watched_at: now - (seen.length - i + at.length + 1) * 3600000 })),
+    library: saved.map(t => ({ ...id(t), name: t, poster_shape: 'POSTER', genres: [], added_at: now - 86400000 })) }))}`);
+}
+/** Opens a title from Continue Watching on Home. */
+export async function carryOn(c, title) { await c.see('Continue Watching', { t: 60000 }); await sleep(2500); await c.click(t => t.find(n => (n.name === title || n.desc === title) && n.cw > 150 && (c.phone || /focusable/.test(n.st))), { t: 60000, label: `${title} in Continue Watching` }); }
 export async function enter(c, email) {
   await c.signIn(email); let skipped = false, home = 0; // a new account is always welcomed, sometimes only once Home has been there for a while
   await until('Home', async () => { const t = await c.texts(); if (t.includes('Skip for now')) { await c.click('Skip for now'); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
+  await sleep(1500); // the sheet takes a second to go, and swallows what is pressed behind it until then
 }
 /** Search for a series and open its page. Films with the same name come first in the results, so look under the series heading. */
 export async function openShow(c, title) {

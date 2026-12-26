@@ -1,4 +1,4 @@
-import { sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs'; import { execFileSync } from 'node:child_process';
+import { sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode, before, carryOn } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs'; import { execFileSync } from 'node:child_process';
 const ANA = mail('ana'), near = (a, b, d) => Math.abs(a - b) <= d;
 const start = async (x, o) => { await clean([ANA]); const c = await x.client(); await watching(c, ANA, o); await c.send('scrubFinish', 600000); await sleep(4000); x.step('playing at 10:00'); return c; };
 export default [
@@ -27,6 +27,10 @@ export default [
     const show = await knob('show'), c = await start(x); await c.back(); await sleep(3000); const saved = (await person(ANA)).progress; x.check(saved.some(r => near(r.position / 1000, 605, 20)), `the account has the place (${saved.map(r => Math.round(r.position / 1000)).join()})`);
     c.stop(); await sleep(2500); x.step('app closed and opened again'); await c.start({ fresh: false }); await c.see('Continue Watching', { t: 60000 }); await sleep(4000); await c.click(t => t.find(n => (n.name === show || n.desc === show) && n.cw > 150 && (c.phone || /focusable/.test(n.st))), { t: 60000, label: 'The Mentalist in Continue Watching' });
     const p = await c.playing({ t: 60000 }); x.check(near(p.pos, 605, 20), `resumed at ${p.pos.toFixed(1)}s`); } },
+  { area: 'playback', name: 'other-device', about: 'Half an episode watched on another device: Continue Watching has it, and plays on from that minute.', async run(x) {
+    const show = await knob('show'); await clean([ANA]); await before(ANA, { at: [[show, 1, 3, 20]], seen: [[show, 1, 1], [show, 1, 2]] }); const c = await x.client(); await enter(c, ANA); await mode(c, await knob('playback'));
+    await carryOn(c, show); const p = await c.playing({ t: 60000 }); x.check(near(p.pos, 1200, 25), `plays on at ${p.pos.toFixed(1)}s`); x.check(/E3\b/.test(p.episode) || c.phone, `episode 3 (${p.episode || 'the phone does not say'})`);
+    await sleep(3000); await c.back(); await sleep(4000); const a = await person(ANA); x.check(a.watched.length === 2 && a.progress.length === 1 && a.progress[0].episode === 3, `the account still has 2 seen and 1 begun (${a.watched.length}, ${a.progress.map(r => `S${r.season}E${r.episode}`)})`); } },
   { area: 'playback', name: 'next-episode', about: 'The end of an episode leads to the next one, and only the finished one is marked watched.', async run(x) {
     const c = await start(x); await c.send('scrubFinish', 2560000); x.step('20 seconds before the end'); const p = await until('episode 2', async () => { const p = await c.player(); if (p?.pos > 2570) await c.send('playNextEpisode'); return p && /E2\b/.test(p.episode) && p.playing && p.pos > 0 && p; }, { t: 90000, every: 2000 });
     await sleep(6000); const w = (await person(ANA)).watched; x.check(w.some(r => r.episode === 1) && !w.some(r => r.episode === 2), `watched: ${w.map(r => `S${r.season}E${r.episode}`).join() || 'nothing'}`); } },

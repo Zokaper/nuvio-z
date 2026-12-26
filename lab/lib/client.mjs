@@ -17,7 +17,7 @@ export async function until(what, f, { t = 30000, every = 250 } = {}) {
 const PLAYER = `(()=>{const p=state.partyStatus||{};const err=(state.playbackErrorMessage||(state.playbackErrorActions||[]).length)?[state.playbackErrorTitle,state.playbackErrorMessage].join(' ~ '):'';return{playing:!!state.isPlaying,loading:!!state.isLoading,overlay:!!state.showOpeningOverlay,pos:state.positionMs/1000,dur:state.durationMs/1000,title:state.title,episode:state.episodeText||state.subtitle||'',pill:p.visible?[p.text,p.detail,p.actionLabel].filter(Boolean).join(' / '):'',problem:err,chapters:(state.chapters||[]).length,muted:!!state.isMuted}})()`;
 
 export class Client {
-  constructor(n, name) { this.n = n; this.name = name; this.api = `http://127.0.0.1:${port(18500) + n}`; this.dir = `${HOME}/clients/${LANE ? `lane${LANE}-` : ''}${name}`; this.notes = []; this.seen = []; }
+  constructor(n, name) { this.n = n; this.name = name; this.api = `http://127.0.0.1:${port(18500) + n}`; this.dir = `${HOME}/clients/${LANE ? `lane${LANE}-` : ''}${name}`; this.notes = []; this.seen = []; this.starts = []; }
   note(m) { this.notes.push(`${new Date().toTimeString().slice(0, 8)} ${m}`); console.log(`    [${this.name}] ${m}`); }
   async start({ fresh = true, build = this.build || 'build' } = {}) {
     this.build = build;
@@ -32,7 +32,7 @@ export class Client {
     const env = { ...process.env, APPDATA: path.resolve(this.dir, 'Roaming'), LOCALAPPDATA: path.resolve(this.dir, 'Local'), NUVIO_LAB_PORT: String(port(18500) + this.n), NUVIO_LAB_PREFS: `${this.dir}/prefs`, NUVIO_LAB_SWAPS: `${this.dir}/swaps.txt`,
       WEBVIEW2_USER_DATA_FOLDER: path.resolve(this.dir, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port(18600) + this.n} --remote-allow-origins=*`, http_proxy: `http://127.0.0.1:${proxy}`, https_proxy: `http://127.0.0.1:${proxy}`,
       JAVA_TOOL_OPTIONS: `-javaagent:${HOME}/agent.jar -Djava.util.prefs.PreferencesFactory=lab.FilePreferencesFactory -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=${proxy} -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=${proxy} -Dhttp.nonProxyHosts=none` };
-    this.proc = spawn(`${HOME}/${build}/Nuvio Z Debug/Nuvio Z Debug.exe`, [], { env, cwd: this.dir, detached: true, stdio: 'ignore' }); this.proc.unref(); fs.writeFileSync(`${this.dir}/pid`, String(this.proc.pid)); this.started = Date.now();
+    this.proc = spawn(`${HOME}/${build}/Nuvio Z Debug/Nuvio Z Debug.exe`, [], { env, cwd: this.dir, detached: true, stdio: 'ignore' }); this.proc.unref(); this.starts.push(Date.now()); fs.writeFileSync(`${this.dir}/pid`, String(this.proc.pid)); this.started = Date.now();
     await until('the window', async () => (await get(`${this.api}/windows`)).length, { t: 60000 });
     await sleep(500); const [W, H] = (await knob('window')).split('x').map(Number), x = (this.n % 2) * 620 + LANE * 60, y = Math.floor(this.n / 2) * 380 + LANE * 60;
     await this.agent(`/place?x=${x}&y=${y}&cw=${W}&ch=${H}`); this.watch(); return this;

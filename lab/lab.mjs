@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
-import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url';
 import { Client, HOME, pin, set, get, knob, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, quick } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale, stalePhone } from './lib/setup.mjs'; import { DEVICE, LANES } from './lib/lane.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
 const { LAB_ALLOW_STALE } = process.env;
 const [cmd, ...rest] = process.argv.slice(2), here = import.meta.dirname, flag = (n, d) => { const i = rest.indexOf('--' + n); return i < 0 ? d : rest.splice(i, 2)[1]; };
 const all = async () => { const r = []; for (const f of fs.readdirSync(`${here}/scenarios`).filter(f => f.endsWith('.mjs')).sort()) r.push(...(await import(pathToFileURL(`${here}/scenarios/${f}`))).default); return r; };
-const names = ['ana', 'ben', 'cyd', 'dia'], esc = s => String(s).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m]);
+const allScenarios = all, names = ['ana', 'ben', 'cyd', 'dia'], esc = s => String(s).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m]);
 
 /** What must never happen, whatever the scenario was doing. */
 function alarms(c, log) {
@@ -15,7 +15,8 @@ function alarms(c, log) {
   for (const m of log.matchAll(/^.*(Exception in thread|FATAL|Uncaught|OutOfMemoryError|EXCEPTION_ACCESS_VIOLATION|player page threw).*$/gm)) out.push('log: ' + m[0].slice(0, 220));
   let since = 0; const end = Date.now();
   for (const [i, e] of c.seen.entries()) { const stop = c.seen[i + 1]?.t ?? end; if (/spinner|loading screen/.test(e.k) && !/pill|problem/.test(e.k)) { since ||= e.t; if (stop - since > 45000) { out.push(`a spinner with no explanation for ${Math.round((stop - since) / 1000)}s`); since = Infinity; } } else since = 0; }
-  const slow = [...log.matchAll(/ui thread stalled (\d+)ms/g)].map(m => +m[1]).filter(x => x > 2000).slice(2); if (slow.length) out.push(`froze for over 2s, ${slow.length} time(s), worst ${Math.max(...slow)}ms`);
+  // Starting takes the app a few seconds of standing still, each time it is started; from then on every freeze counts.
+  const slow = [...log.matchAll(/^(\S+) (\S+) .*ui thread stalled (\d+)ms/gm)].filter(m => { const t = new Date(`${m[1]}T${m[2]}`).getTime(); return !c.starts.some(s => t >= s && t < s + 15000); }).map(m => +m[3]).filter(x => x > 2000); if (slow.length) out.push(`froze for over 2s, ${slow.length} time(s), worst ${Math.max(...slow)}ms`);
   return [...new Set(out)];
 }
 /** Whoever is meant by `open 1` and `do 1`, on the device that `set ben.on=...` or `--on` says. */
@@ -53,18 +54,24 @@ async function available(on) {
   if (on === 'iphone') { const i = await ready(), f = `${HOME}/ios/installed.json`, c = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)).commit : null; return i.version ? { build: `Debug ${i.version}${c ? `, ${c}` : ''}${c && stalePhone(c) ? ', OLDER THAN THE CODE' : ''}` } : { why: i.why }; }
   if (!fs.existsSync(APK)) return { why: 'there is no Android build. Run: node lab.mjs build phone' };
   const c = JSON.parse(fs.readFileSync(`${HOME}/phone/from.json`)).commit; if (stalePhone(c) && !LAB_ALLOW_STALE) return { why: `the code has changed since the Android build (${c}). Run: node lab.mjs build phone` };
-  try { const d = await device(on === 'android' ? 'auto' : on); return { build: `${c} on ${d.emulator ? 'an emulator' : d.model}` }; } catch (e) { return { why: e.message }; }
+  try { const d = await device(on === 'android' ? 'auto' : on); return { build: `${c} on ${d.emulator ? 'an emulator' : d.model}`, emulator: d.emulator }; } catch (e) { return { why: e.message }; }
 }
+/** Memory that Windows can still hand out, in GB: the smaller of what is free and what it may still promise. */
+const spare = () => { try { return +execFileSync('powershell', ['-NoProfile', '-Command', '$o=Get-CimInstance Win32_OperatingSystem; [math]::Min($o.FreePhysicalMemory,$o.FreeVirtualMemory)'], { stdio: 'pipe' }).toString().trim() / 1048576; } catch { return 99; } };
 /** The same command once per device, each in a lane of its own, all at the same time. Returns what each of them wrote down. */
-async function together(devices, dir) {
+async function together(devices, dir, people) {
   const can = {}; for (const d of devices) can[d] = await available(d);
   const go = devices.filter(d => can[d].build); for (const d of devices) console.log(can[d].build ? `${label[d]}: ${can[d].build}` : `${label[d]} IS LEFT OUT: ${can[d].why}`);
   if (go.length) await up(go.map(d => LANES[d]));
-  await Promise.all(go.map(d => new Promise(ok => {
+  // A Windows app takes up to 1.5 GB; with less than 4 GB to spare Windows starts closing things. What does not fit waits for another to finish.
+  const need = d => 1.5 * (d === 'windows' ? people : people - 1) + (can[d].emulator ? 1 : 0), busy = new Map(); let gb = spare() - 4;
+  const room = async d => { for (let told = false; busy.size && gb < need(d); told = true) { if (!told) console.log(`${label[d]} waits: not enough memory for all at once`); await Promise.race(busy.values()); } gb -= need(d); };
+  const start = d => new Promise(ok => {
     const args = process.argv.slice(2), i = args.indexOf('--on'); if (i > 0) args.splice(i, 2); fs.mkdirSync(`${dir}/${d}`, { recursive: true });
     const c = spawn(process.execPath, [`${here}/lab.mjs`, ...args], { env: { ...process.env, LAB_LANE: String(LANES[d]), LAB_DEVICE: d, LAB_DIR: `${dir}/${d}` }, stdio: ['ignore', 'pipe', 'pipe'] }), tag = `${d.padEnd(8)}| `; let rest = '';
-    const out = b => { const l = (rest + b).split('\n'); rest = l.pop(); for (const x of l) if (x.trim()) console.log(tag + x); }; c.stdout.on('data', out); c.stderr.on('data', out); c.on('exit', code => { if (rest.trim()) console.log(tag + rest); can[d].code = code; ok(); });
-  })));
+    const out = b => { const l = (rest + b).split('\n'); rest = l.pop(); for (const x of l) if (x.trim()) console.log(tag + x); }; c.stdout.on('data', out); c.stderr.on('data', out); c.on('exit', code => { if (rest.trim()) console.log(tag + rest); can[d].code = code; busy.delete(d); gb += need(d); ok(); });
+  });
+  for (const d of go) { await room(d); busy.set(d, start(d)); } await Promise.all(busy.values());
   for (const d of go) try { Object.assign(can[d], JSON.parse(fs.readFileSync(`${dir}/${d}/done.json`))); } catch { can[d].why = 'its run broke off, see above'; }
   return can;
 }
@@ -79,7 +86,7 @@ const done = x => { if (process.env.LAB_DIR) fs.writeFileSync(`${process.env.LAB
 const chosen = (list, want, area) => { for (const w of want) if (/=/.test(w) || !(w === 'all' || list.some(s => s.name.startsWith(w) || (area && s.area === w)))) { console.log(/=/.test(w) ? `"${w}" stands alone: knobs go in one --set, with commas between them` : `nothing here is called "${w}"`); return null; } return list.filter(s => want.some(w => w === 'all' ? !s.manual : (area && s.area === w) || s.name.startsWith(w))); };
 /** What each device found, then one verdict for all of them. */
 async function many(devices, kind, want) {
-  const dir = `${HOME}/runs/${stamp()}-${want.join('-').slice(0, 60)}`; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), can = await together(devices, dir), all = Object.entries(can).flatMap(([d, c]) => (c.rs || []).map(r => ({ ...r, device: label[d] }))), g = grid(can);
+  const dir = `${HOME}/runs/${stamp()}-${want.join('-').slice(0, 60)}`; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), people = Math.max(...chosen(await allScenarios(), want, true).map(s => s.people || 1)), can = await together(devices, dir, people), all = Object.entries(can).flatMap(([d, c]) => (c.rs || []).map(r => ({ ...r, device: label[d] }))), g = grid(can);
   const out = devices.filter(d => !can[d].rs), broke = devices.filter(d => can[d].rs?.length && (kind === 'test' ? can[d].fresh : can[d].rs.some(bad))), empty = devices.filter(d => can[d].rs && !can[d].rs.length), fine = devices.filter(d => ![...out, ...broke, ...empty].includes(d));
   const head = broke.length ? `NOT GOOD on ${and(broke.map(d => label[d]))}` : fine.length ? `GOOD on ${and(fine.map(d => label[d]))}` : 'NOTHING WAS TESTED';
   const text = [head, ...(broke.length && fine.length ? [`Good on ${and(fine.map(d => label[d]))}.`] : []), ...out.map(d => `NOT TESTED on ${label[d]}: ${can[d].why}`), ...empty.map(d => `NOT TESTED on ${label[d]}: nothing here can run there`), `${all.length} runs in ${Math.round((Date.now() - t0) / 60000)} min.`, ...devices.filter(d => can[d].rs).map(d => `${label[d]}: ${can[d].build}`), ...Object.entries(can).flatMap(([d, c]) => (c.notes || []).map(n => `- ${label[d]}: ${n}`))];
