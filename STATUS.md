@@ -1,10 +1,13 @@
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## The lab (2026-12-25)
 
 `lab/` runs real copies of the app against private servers and presses their buttons (`lab/README.md`). Windows, Android and, since
 today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuviozinstaller `claude/lab-iphone`, local only.
 
+- **`node lab.mjs run <tests> --on windows,android,iphone` runs the same tests on all three at the same time** (2026-12-26), each device with
+  its own fake servers and knobs (`lab/lib/lane.mjs`), and ends in one table. First run: `nothing-works` and `internet-drops` passed on Windows and
+  the Android emulator side by side. The iPhone in this setup has not run yet.
 - The iPhone takes part in `node lab.mjs test <feature>` by itself. It runs a published Debug build (129 now), not the code in the folder.
 - Its lab app and helper stop on 2027-01-01 (free Apple ID) and are installed again without the owner.
 - A phone-only failure used to be excused as "the old build has it too"; it counts now.
@@ -17,10 +20,13 @@ today, an iPhone on a cable (`lab/IPHONE.md`). The tool for the phone is on nuvi
 - **Found 2026-12-26 on Windows, fixed in both apps: a skip while the internet is gone finished the episode.** It said "You're offline", then
   jumped to the end about 20 s later, marked the episode watched and never came back. `PrematureEndOfStreamGuard` had two holes: mpv lets go of a false end for one
   report, still at the duration, and that passed for the viewer's place; and a skip pending for more than 30 s was no longer judged. Desktop
-  `ca9262268`. Windows: `internet-drops` 3 of 3, nothing marked watched. **Not yet run on Android or iPhone with this fix.**
+  `ca9262268`. Windows: `internet-drops` 3 of 3, nothing marked watched. Android emulator, same day: 2 of 2 full passes; the
+  S20+ was not connected. **Not yet run on the iPhone or a real Android phone with this fix.**
 - **What the lab said about lost or slow lines on Windows before 2026-12-26 proves little.** Its sources had a local address, which the app
   takes for a server in the house, and the account server and our backend went round the fake line. Sources are now `lab.127.0.0.1.nip.io`
   (`HOST` in `lab/lib/sources.mjs`) and each person has their own door to the servers. The Watch Together checks now need both videos to be playing.
+- Fixed 2026-12-26 in both apps: a source that failed was still labelled "Playing" in the Sources list. Seen right on Windows; that panel is shared.
+- The lab leaves pop-ups of the iPhone's own alone and stops; only its owner may answer them. Until 2026-12-26 it accepted every pop-up.
 - `internet-drops` is left out on iPhone: the lab can only stop its own servers there, not the phone's internet. Offline on iPhone is untested.
 
 ## Upstream sync (2026-12-24, unreleased)
