@@ -1,13 +1,14 @@
 // A stand-in for Trakt, one user per lane. Remembers what the app told it, and what a scenario says was watched elsewhere.
 // It answers behind the account server's door, which is where the lab's builds go for https://api.trakt.tv.
 export const TR = { mode: 'ok', polls: 0, calls: [], shows: [], movies: [], playback: [], watchlist: [], touched: new Date().toISOString() };
-export const resetTrakt = () => Object.assign(TR, { polls: 0, calls: [], shows: [], movies: [], playback: [], watchlist: [], touched: new Date().toISOString() });
+export const resetTrakt = () => Object.assign(TR, { polls: 0, state: '', calls: [], shows: [], movies: [], playback: [], watchlist: [], touched: new Date().toISOString() });
 export const isTrakt = p => /^\/(oauth|sync|scrobble|users|shows|movies|search|lists|calendars|recommendations)(\/|$)/.test(p);
 /** What was done on another device: { playback: [...], shows: [...] } in Trakt's own shapes. */
 export const traktDid = o => { Object.assign(TR, o); TR.touched = new Date().toISOString(); };
 export function trakt(q, p, a, send) {
   if (TR.mode === 'hang') return; if (/^\d+$/.test(TR.mode)) return send({}, +TR.mode);
   const token = { access_token: 'lab-trakt', refresh_token: 'lab-refresh', token_type: 'bearer', expires_in: 7776000, created_at: Math.floor(Date.now() / 1000), scope: 'public' };
+  if (p === '/oauth/authorize') { TR.state = new URL(q.url, 'http://x').searchParams.get('state') || ''; return send({ lab: 'The person said yes. The lab hands the answer to the app itself.' }); } // phones ask in the browser
   if (p === '/oauth/device/code') { TR.polls = 0; return send({ device_code: 'labdevice', user_code: 'LAB12345', verification_url: 'https://trakt.tv/activate', expires_in: 600, interval: 1 }); }
   if (p === '/oauth/device/token') return ++TR.polls < 3 ? send({}, 400) : send(token); // the viewer types the code on Trakt's page meanwhile
   if (p === '/oauth/token') return send(token); if (p === '/oauth/revoke') return send({});

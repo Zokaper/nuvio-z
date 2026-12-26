@@ -61,7 +61,7 @@ export class Client {
     const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st?.includes('showing'))) : () => this.find(what, o), label = o.label || what;
     let n = await until(`"${label}" on ${this.name}'s screen`, pick, o); const mid = () => `w=${n.w}&x=${Math.round(n.x + n.cw / 2)}&y=${Math.round(n.y + n.ch / 2)}`;
     const win = (await this.agent('/windows'))[n.w];
-    for (let i = 0; i < 25 && n.y + n.ch / 2 > win.y + win.ch - 30; i++) { await this.agent(`/wheel?w=${n.w}&x=${win.x + Math.round(win.cw * 0.6)}&y=${win.y + Math.round(win.ch * 0.6)}&n=2`); await sleep(350); n = (await pick()) || n; }
+    for (let i = 0; i < 25 && n.y + n.ch / 2 > win.y + win.ch - 30; i++) { await this.agent(`/wheel?w=${n.w}&x=${Math.round(Math.min(win.x + win.cw - 40, Math.max(win.x + 120, n.x + n.cw / 2)))}&y=${win.y + Math.round(win.ch * 0.6)}&n=2`); await sleep(350); n = (await pick()) || n; }
     // Point first and look again: the side bar unfolds under the pointer, and pages slide in.
     await this.agent('/hover?' + mid()); await sleep(350);
     for (let i = 0; i < 20; i++) { const was = `${n.x},${n.y}`; n = (await pick()) || n; if (`${n.x},${n.y}` === was) break; await this.agent('/hover?' + mid()); await sleep(300); } // rows move while a page fills

@@ -22,7 +22,7 @@ function alarms(c, log) {
 /** Whoever is meant by `open 1` and `do 1`, on the device that `set ben.on=...` or `--on` says. */
 const person = async n => { const on = await knob(`${names[n]}.on`); return on === 'windows' ? new Client(n, names[n]) : on === 'iphone' ? new IPhone(n, names[n]) : new Phone(n, names[n], await device(on === 'android' ? 'auto' : on)); };
 /** Who holds the device under test. With two people it is the friend, and Ana stays on Windows: both sides get tried. */
-const cast = (s, on) => on === 'windows' ? {} : { [s.people > 1 ? 'ben.on' : 'ana.on']: on };
+const cast = (s, on) => on === 'windows' ? {} : { [s.people > 1 && s.star !== 'ana' ? 'ben.on' : 'ana.on']: on };
 /** Why this scenario cannot run on this device, if it cannot. */
 const unfit = (s, on) => on === 'windows' ? null : s.windows ? 'only exists on Windows' : s.without?.includes(on === 'iphone' ? 'iphone' : 'android') ? `the lab cannot do this on ${on === 'iphone' ? 'an iPhone' : 'Android'}` : null;
 const parse = t => Object.fromEntries((t || '').split(/,(?=[a-z.-]+(?:=|,|$))/).filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, 1] : [p.slice(0, i), p.slice(i + 1)]; }));

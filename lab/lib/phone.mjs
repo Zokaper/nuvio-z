@@ -41,11 +41,13 @@ export class Phone extends Client {
   }
   async find(what, { nth = 0 } = {}) { return super.find(what, { nth }); }
   async click(what, o = {}) {
-    const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st?.includes('showing'))) : () => this.find(what, o), label = o.label || what, [W, H] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
+    const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st?.includes('showing'))) : () => this.find(what, o), label = o.label || what, [W, H] = this.sh('dumpsys window displays').match(/ cur=(\d+)x(\d+)/).slice(1).map(Number); // as it is held now
     let n, tries = 0; await until(`"${label}" on ${this.name}'s phone`, async () => { n = await pick(); if (!n && o.scroll !== false && ++tries > 2 && tries < 14) this.sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.4} 250`); return n; }, { every: 500, ...o });
     this.sh(`input tap ${Math.round(n.x + n.cw / 2)} ${Math.round(n.y + n.ch / 2)}`); this.note(`tapped "${label}"`); await sleep(o.after ?? 800); return n;
   }
-  async type(text, into, o = {}) { if (into) await this.click(into, { after: 500, ...o }); this.sh('input keycombination 113 29'); this.sh(`input text '${text.replaceAll(' ', '%s')}'`); await sleep(400); if (/mInputShown=true/.test(this.sh('dumpsys input_method'))) { this.sh('input keyevent 4'); await sleep(500); } } // the keyboard covers half the page
+  async type(text, into, o = {}) { if (into) await this.click(into, { after: 500, ...o }); this.sh('input keycombination 113 29'); const gone = text.match(/^\x08*/)[0].length; if (gone) this.sh(`input keyevent ${'67 '.repeat(gone)}`); this.sh(`input text '${text.slice(gone).replaceAll(' ', '%s')}'`); await sleep(400); if (/mInputShown=true/.test(this.sh('dumpsys input_method'))) { this.sh('input keyevent 4'); await sleep(500); } } // the keyboard covers half the page
+  /** What a browser does with a link back to the app, for the lab app only. */
+  answer(url) { this.sh(`am start -a android.intent.action.VIEW -d '${url}' -p ${APP}`); }
   async key(k) { this.sh(`input keyevent ${{ ENTER: 66, ESCAPE: 4, SPACE: 62 }[k] || k}`); await sleep(400); }
   /** The player, from what the app tells Android about it. */
   async player() {

@@ -1,16 +1,16 @@
-import { sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode, before, carryOn } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs'; import { execFileSync } from 'node:child_process';
+import { sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode, play, before, carryOn } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs'; import { execFileSync } from 'node:child_process';
 const ANA = mail('ana'), near = (a, b, d) => Math.abs(a - b) <= d;
 const start = async (x, o) => { await clean([ANA]); const c = await x.client(); await watching(c, ANA, o); await c.send('scrubFinish', 600000); await sleep(4000); x.step('playing at 10:00'); return c; };
 export default [
   { area: 'playback', name: 'dead-link-skip', without: ['best-source-dead', 'best-source-slow'], about: 'Every link dies while paused; play and skip must carry on from the same second.', async run(x) {
-    const c = await start(x); await c.send('toggle'); await sleep(1500); await act('expire'); x.step('all links expired'); await sleep(await knob('pause.seconds') * 1000);
-    await c.send('toggle'); let p = await c.at(603, { t: 45000 }); x.check(near(p.pos, 606, 8), `still at the same place (${p.pos.toFixed(1)}s)`);
+    const c = await start(x); await c.send('toggle'); await sleep(1500); const was = (await c.player())?.pos ?? 606; await act('expire'); x.step('all links expired'); await sleep(await knob('pause.seconds') * 1000);
+    await c.send('toggle'); let p = await c.at(603, { t: 45000 }); x.check(p.pos > was - 3 && p.pos < was + 10, `still at the same place (paused at ${was.toFixed(1)}s, now ${p.pos.toFixed(1)}s)`);
     await c.send('scrubFinish', 1500000); p = await c.at(1500, { within: 12 }); x.check(true, `the skip landed (${p.pos.toFixed(1)}s)`); } },
   { area: 'playback', name: 'source-goes-silent', without: ['best-source-dead', 'best-source-slow'], about: 'The source stops sending in the middle; another must take over at the same place.', async run(x) {
     const c = await start(x); await set({ 'a.mode': 'freeze' }); x.step('source A silent'); await c.send('scrubFinish', 1200000);
     const p = await c.at(1200, { t: 90000 }); x.check(true, `carried on at ${p.pos.toFixed(1)}s`); } },
   { area: 'playback', name: 'nothing-works', without: ['best-source-dead', 'best-source-slow'], about: 'No source works; the viewer is told, and Try again works once they are back.', async run(x) {
-    await clean([ANA]); const c = await x.client(); await enter(c, ANA); await mode(c, await knob('playback')); await openShow(c, await knob('show')); await set({ 'a.mode': 'refuse', 'b.mode': 'refuse', 'c.mode': 'refuse', 'd.mode': 'refuse' }); await c.click(/^(Play|Resume)/);
+    await clean([ANA]); const c = await x.client(); await enter(c, ANA); await mode(c, await knob('playback')); await openShow(c, await knob('show')); await set({ 'a.mode': 'refuse', 'b.mode': 'refuse', 'c.mode': 'refuse', 'd.mode': 'refuse' }); await play(c);
     const said = () => c.texts().then(t => t.find(s => /won.t play|will not play|none of|couldn.t play|didn.t play|Try again/i.test(s))); const m = await until('a message that nothing will play', async () => (await said()) || (await c.player())?.problem, { t: 90000 }); x.step(`told: ${m}`);
     await set({ 'a.mode': 'ok', 'b.mode': 'ok', 'c.mode': 'ok', 'd.mode': 'ok' }); // The message stands in the app or in the player, and the player may still be closing: press the one that is there.
     await until('Try again pressed', async () => { if (await c.has(/^Try again/i)) { await c.click(/^Try again/i); return true; } return c.page(`(b=>b?(b.click(),true):false)([...document.querySelectorAll('button')].find(b=>/try again/i.test(b.textContent)&&b.offsetParent))`).catch(() => false); }, { t: 15000 });

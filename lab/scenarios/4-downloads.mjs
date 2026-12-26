@@ -1,4 +1,4 @@
-import fs from 'node:fs'; import { HOME, get, sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, openShow, mode } from '../lib/steps.mjs'; import { mail, port } from '../lib/lane.mjs';
+import fs from 'node:fs'; import { HOME, get, sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, openShow, mode, leave } from '../lib/steps.mjs'; import { mail, port } from '../lib/lane.mjs';
 const ANA = mail('ana'), SIZE = fs.statSync(`${HOME}/media/B.mkv`).size, near = (a, b, d) => Math.abs(a - b) <= d;
 /** What the file server was asked for since `t`. */
 const asked = async t => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files.filter(f => f.at >= t);
@@ -10,7 +10,7 @@ async function begin(x, speed, more = {}) {
 }
 /** Done, as the viewer sees it on the Downloads page, and byte for byte where the lab can look. */
 async function finished(x, c, t = 240000) {
-  if (c.ios || c.phone) { if (!await c.has('Downloads')) await c.key('ESCAPE'); await sleep(700); if (!await c.has('Downloads')) { await c.click('Library'); await sleep(1000); } } else if (await c.has('Back')) await c.click('Back'); await c.click('Downloads');
+  if (c.ios || c.phone) { if (!await c.has('Downloads')) await leave(c); await sleep(900); if (!await c.has('Downloads')) { await c.click('Library'); await sleep(1000); } } else if (await c.has('Back')) await c.click('Back'); await c.click('Downloads');
   await until('the download to be done', async () => { const w = await c.texts(); if (w.includes('Needs you')) throw Object.assign(new Error(`it asks the viewer: ${w.slice(w.indexOf('Needs you'), w.indexOf('Needs you') + 9).join(', ')}`), { final: true }); return w.includes('On this device') && !w.some(s => /^(Downloading|Queued|Waiting|Paused|Finding a source)/.test(s)); }, { t, every: 1500 });
   const f = await c.files(); if (f) x.check(f.length === 1 && f[0].bytes === SIZE, `one file, complete (${f.map(f => `${f.name} ${f.bytes}`).join(', ') || 'none'} of ${SIZE})`); else x.check(true, 'shown as downloaded');
 }

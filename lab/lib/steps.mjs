@@ -32,7 +32,7 @@ export async function enter(c, email) {
 }
 /** Search for a series and open its page. Films with the same name come first in the results, so look under the series heading. */
 export async function openShow(c, title) {
-  await c.click('Search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' });
+  await c.click('Search'); if (c.phone && await c.has('Clear search')) await c.click('Clear search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' });
   await sleep(2500);
   const open = () => c.click(t => { const h = t.find(x => /^Popular • Series$/.test(x.name || '')); return h && t.find(x => (x.name === title || x.desc === title) && x.ch > 100 && x.y > h.y); }, { label: `the series ${title}` });
   // Results keep sliding in; a press that hit nothing is pressed again, as anybody would.
@@ -42,9 +42,14 @@ export async function openShow(c, title) {
 /** Instant, Streamlined or Classic, chosen in Settings as a person would. */
 export async function mode(c, name) { await c.click(c.ios ? 'Profile' : 'Settings'); await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await c.click('Home'); }
 /** A client signed in, in the given playback mode, playing the first episode of a show. */
+/** Play or Resume; Streamlined then asks for a quality, and gets the first one. */
+export async function play(c) {
+  await c.click(/^(Play|Resume)/); if (await knob('playback') !== 'Streamlined') return;
+  await c.see(/^Choose playback quality/, { t: 30000 }); await sleep(1200); await c.click(t => t.find(n => n.cw > 20 && /\((Max|Mid|Min)\)|^\d+p · .*GB|^BEST AVAILABLE/.test(`${n.name || ''} ${n.desc || ''}`)), { label: 'the first quality' });
+}
 export async function watching(c, email, { how, show } = {}) {
   how ??= await knob('playback'); show ??= await knob('show');
-  await enter(c, email); if (how !== 'Classic') await mode(c, how); await openShow(c, show); await c.click(/^(Play|Resume)/); return c.playing();
+  await enter(c, email); if (how !== 'Classic') await mode(c, how); await openShow(c, show); await play(c); return c.playing();
 }
 /** The place on both screens, read at the same moment. */
 export const gap = async (a, b) => { const [p, q] = await Promise.all([a.player(), b.player()]); return p && q ? Math.abs(p.pos - q.pos) : Infinity; };
@@ -58,6 +63,8 @@ export async function page(c, ...names) {
   await c.click(c.ios ? 'Profile' : 'Settings'); await sleep(800); if (!c.phone && UNDER[names[0]]) await c.click(UNDER[names[0]]);
   // The iPhone's tab opens on the page it was left on; pressing the tab again goes one page up.
   for (let i = 0; c.ios && i < 6 && !(await c.tree()).some(n => /^Switch Profile/.test(n.name || '')); i++) { await c.click('Profile', { scroll: false }); await sleep(900); }
+  // Android's too, with an arrow on the page to go up.
+  for (let i = 0; c.phone && !c.ios && i < 6 && await c.has('Back'); i++) { await c.click('Back', { scroll: false }); await sleep(900); }
   for (const n of names) { await c.click(new RegExp(`^${n}(,|$)`), { row: true }); await sleep(700); }
 }
 /** Back to where the tabs are, from any page. */
@@ -68,7 +75,7 @@ export async function leave(c) { if (c.ios) return c.click(/^(BackButton|Search|
 export async function more(c, word) { if (!await c.has(word)) { await c.click('More actions'); await sleep(700); } await c.click(word); await sleep(1200); }
 /** Search for a film and open its page. */
 export async function openFilm(c, title) {
-  await c.click('Search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' }); await sleep(2500);
+  await c.click('Search'); if (c.phone && await c.has('Clear search')) await c.click('Clear search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' }); await sleep(2500);
   const open = () => c.click(t => { const h = t.find(x => /^Popular • Movies$/.test(x.name || '')); return h && t.find(x => (x.name === title || x.desc === title) && x.ch > 100 && x.y > h.y); }, { label: `the film ${title}` });
   await open(); if (!await c.see(/^(Play|Resume)/, { t: 8000 }).catch(() => null)) await open(); await c.see(/^(Play|Resume)/, { t: 20000 }); await sleep(800);
 }

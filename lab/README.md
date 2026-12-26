@@ -74,7 +74,7 @@ export default [{ area: 'social', people: 2, name: 'my-feature', about: 'One sen
 
 A test can start partway in, as if the person had used another device: `await before(mail('ana'), { at: [['The Mentalist', 1, 3, 20]], seen: [['The Mentalist', 1, 1]], saved: ['Inception'] })` before they sign in, and then `carryOn(a, 'The Mentalist')`.
 
-`area` groups them (`test social`), `people: 2` lets the two-person conditions apply, `without: ['...']` leaves out a condition that makes no sense, `manual: true` keeps it out of `all`. Steps are in `lib/steps.mjs`, everything a client can do in `lib/client.mjs`. Whatever the scenario does, a run also fails on: a crash or exception in the log, a spinner over 45 seconds with no words, the app freezing, the app gone.
+`area` groups them (`test social`), `people: 2` lets the two-person conditions apply, `without: ['...']` leaves out a condition that makes no sense, `manual: true` keeps it out of `all`, `star: 'ana'` puts Ana instead of the friend on the phone being tested. Steps are in `lib/steps.mjs`, everything a client can do in `lib/client.mjs`. Whatever the scenario does, a run also fails on: a crash or exception in the log, a spinner over 45 seconds with no words, the app freezing, the app gone.
 
 ## Pieces
 

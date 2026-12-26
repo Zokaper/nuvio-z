@@ -49,6 +49,8 @@ export class IPhone extends Client {
     walk((await this.s('GET', '/source?format=json')).value); return out;
   }
   async find(what, { nth = 0 } = {}) { return super.find(what, { nth }); }
+  /** An iPhone has no such keys. Escape is the back button, Return is on the keyboard. */
+  async key(k) { if (k === 'ESCAPE') await this.click(/^Back(Button)?$/, { t: 2500, scroll: false }).catch(() => {}); else if (k === 'ENTER') await this.s('POST', '/wda/keys', { value: ['\n'] }); else throw new Error(`the iPhone has no key "${k}"`); }
   async keyboard() { return (await this.tree()).some(n => n.role === 'Key' && n.st.includes('showing')); }
   async press(x, y) { await this.s('POST', '/wda/tap', { x, y }); }
   /** Moves a list by exactly this much: the finger rests before it lifts, so the list does not coast on past the row. */
