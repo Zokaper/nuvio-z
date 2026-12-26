@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
-import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url';
 import { Client, HOME, pin, set, get, knob, lines, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, badLines, aim, fits } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale, stalePhone } from './lib/setup.mjs'; import { DEVICE } from './lib/lane.mjs'; import { began } from './lib/steps.mjs'; import { parts, isPair, known, hands, laneOf } from './lib/pairs.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
@@ -12,6 +12,9 @@ const [cmd, ...rest] = process.argv.slice(2), here = import.meta.dirname, flag =
 const all = async () => { const r = []; for (const f of fs.readdirSync(`${here}/scenarios`).filter(f => f.endsWith('.mjs')).sort()) r.push(...(await import(pathToFileURL(`${here}/scenarios/${f}`))).default); return r; };
 const allScenarios = all, names = ['ana', 'ben', 'cyd', 'dia'], esc = s => String(s).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m]);
 
+// How busy the PC is, twice a second. A freeze while it had nothing left to give says nothing about the app: it is told, not counted.
+const load = []; if (process.env.LAB_DIR || process.argv[2] === 'run') { let was = os.cpus(); setInterval(() => { const now = os.cpus(); let idle = 0, sum = 0; now.forEach((c, i) => { for (const k in c.times) { const d = c.times[k] - was[i].times[k]; sum += d; if (k === 'idle') idle += d; } }); was = now; if (sum > 0) load.push([Date.now(), 1 - idle / sum]); if (load.length > 4000) load.splice(0, 1000); }, 500).unref(); }
+const busy = (from, to) => Math.max(0, ...load.filter(([t]) => t >= from - 500 && t <= to + 700).map(x => x[1])) >= 0.85;
 /** What must never happen, whatever the scenario was doing. */
 function alarms(c, log) {
   const out = [];
@@ -19,7 +22,7 @@ function alarms(c, log) {
   let since = 0; const end = Date.now();
   for (const [i, e] of c.seen.entries()) { const stop = c.seen[i + 1]?.t ?? end; if (/spinner|loading screen/.test(e.k) && !/pill|problem/.test(e.k)) { since ||= e.t; if (stop - since > 45000) { out.push(`a spinner with no explanation for ${Math.round((stop - since) / 1000)}s`); since = Infinity; } } else since = 0; }
   // Starting takes the app a few seconds of standing still, each time it is started; from then on every freeze counts.
-  const slow = [...log.matchAll(/^(\S+) (\S+) .*ui thread stalled (\d+)ms/gm)].filter(m => { const t = new Date(`${m[1]}T${m[2]}`).getTime(); return !c.starts.some(s => t >= s && t < s + 15000); }).map(m => +m[3]).filter(x => x > 2000); if (slow.length) out.push(`froze for over 2s, ${slow.length} time(s), worst ${Math.max(...slow)}ms`);
+  const slow = [...log.matchAll(/^(\S+) (\S+) .*ui thread stalled (\d+)ms/gm)].filter(m => { const t = new Date(`${m[1]}T${m[2]}`).getTime(); return !c.starts.some(s => t >= s && t < s + 15000); }).map(m => [new Date(`${m[1]}T${m[2]}`).getTime(), +m[3]]).filter(x => x[1] > 2000), own = slow.filter(([t, ms]) => !busy(t - ms, t)).map(x => x[1]); if (own.length) out.push(`froze for over 2s, ${own.length} time(s), worst ${Math.max(...own)}ms`); c.excused = slow.length - own.length;
   return [...new Set(out)];
 }
 /** Whoever is meant by `open 1` and `do 1`, on the device that `set ben.on=...` or `--on` says. */
@@ -40,7 +43,7 @@ async function once(s, dir, seed, turned = '', build = 'build', held = {}) {
   for (const c of clients) {
     if (!(await c.alive().catch(() => false))) result.alarms.push(`${c.name}: the app is gone or not answering`);
     try { await c.shot(`${dir}/${c.name}.png`); } catch {}
-    let log = ''; try { log = c.log; } catch (e) { result.alarms.push(`the lab: no log from ${c.name}: ${String(e.message).split('\n')[0].slice(0, 150)}`); } fs.writeFileSync(`${dir}/${c.name}.log`, log); result.alarms.push(...alarms(c, log).map(a => `${c.name}: ${a}`));
+    let log = ''; try { log = c.log; } catch (e) { result.alarms.push(`the lab: no log from ${c.name}: ${String(e.message).split('\n')[0].slice(0, 150)}`); } fs.writeFileSync(`${dir}/${c.name}.log`, log); result.alarms.push(...alarms(c, log).map(a => `${c.name}: ${a}`)); if (c.excused) { result.excused = (result.excused || 0) + c.excused; steps.push([Date.now(), `${c.name} froze for over 2s ${c.excused} time(s) while the PC was at its limit: not counted`]); }
     if (error) try { fs.writeFileSync(`${dir}/${c.name}.screen.txt`, (await c.texts()).join('\n')); } catch {}
     try { c.stop(); } catch (e) { slip(e); }
   }
@@ -95,7 +98,7 @@ const show = g => g.map(r => r.map((c, i) => c.padEnd(i ? Math.max(18, g[0][i].l
 const done = x => { if (process.env.LAB_DIR) fs.writeFileSync(`${process.env.LAB_DIR}/done.json`, JSON.stringify(x)); };
 const chosen = (list, want, area) => { for (const w of want) if (/=/.test(w) || !(w === 'all' || list.some(s => s.name.startsWith(w) || (area && s.area === w)))) { console.log(/=/.test(w) ? `"${w}" stands alone: knobs go in one --set, with commas between them` : `nothing here is called "${w}"`); return null; } return list.filter(s => want.some(w => w === 'all' ? !s.manual : (area && s.area === w) || s.name.startsWith(w))); };
 /** Which conditions were tried and which bad connections were not, per device. */
-const conditionsTold = (kind, on, can) => kind !== 'test' ? ['Tried on a good connection only, unless --set says otherwise: `test` is what tries the bad ones.'] : on.flatMap(d => [`${label[d]}: tried on ${can[d].tried?.join(', ') || 'nothing'}`, ...(can[d].missing?.length ? [`${label[d]}: NOT TRIED on ${can[d].missing.join(', ')}`] : []), ...(can[d].out?.length ? [`${label[d]}: left out by hand: ${can[d].out.join(', ')}`] : [])]);
+const conditionsTold = (kind, on, can) => kind !== 'test' ? ['Tried on a good connection only, unless --set says otherwise: `test` is what tries the bad ones.'] : on.flatMap(d => [`${label[d]}: tried on ${can[d].tried?.join(', ') || 'nothing'}`, ...(can[d].missing?.length ? [`${label[d]}: NOT TRIED on ${can[d].missing.join(', ')}`] : []), ...(can[d].out?.length ? [`${label[d]}: left out by hand: ${can[d].out.join(', ')}`] : []), ...(can[d].excused ? [`${label[d]}: ${can[d].excused} freezes of over 2 s were not counted, because the PC was at its limit`] : [])]);
 /** What each device found, then one verdict for all of them. */
 async function many(devices, kind, want) {
   const dir = `${HOME}/runs/${stamp()}-${want.join('-').slice(0, 60)}`; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), people = Math.max(...chosen(await allScenarios(), want, true).map(s => s.people || 1)), can = await together(devices, dir, people), all = Object.entries(can).flatMap(([d, c]) => (c.rs || []).map(r => ({ ...r, device: label[d] }))), g = grid(can);
@@ -110,24 +113,28 @@ async function many(devices, kind, want) {
 /** Is this feature good on this device? Its scenarios on a good line and on every bad one; with --full in every condition, and then
  *  one pass over everything else to see that nothing broke. */
 async function test(want) {
-  const full = rest.includes('--full'), only = flag('in'), out = (flag('skip') || '').split(',').filter(Boolean), seed = +flag('seed', Date.now() % 100000), times = +flag('times', 1), on = DEVICE, list = await all(), named = chosen(list, want, true), mine = named.filter(s => !out.includes(s.name)), dir = process.env.LAB_DIR;
+  const full = rest.includes('--full'), only = flag('in'), out = (flag('skip') || '').split(',').filter(Boolean), seed = +flag('seed', Date.now() % 100000), times = +flag('times', 1), goOn = flag('go-on'), on = DEVICE, list = await all(), named = chosen(list, want, true), mine = named.filter(s => !out.includes(s.name)), dir = process.env.LAB_DIR;
   const which = only ? only.split(',') : full ? Object.keys(conditions) : rest.includes('--quick') ? ['normal'] : ['normal', ...badLines], plan = [], skipped = mine.filter(s => unfit(s, on)).map(s => ({ name: s.name, why: unfit(s, on) }));
   for (const n of which) { const c = conditions[n]; if (!c) throw new Error(`no condition "${n}": ${Object.keys(conditions).join(', ')}`);
     for (const s of mine) if (!unfit(s, on) && fits(n, s)) for (let i = 0; i < times; i++) plan.push([s, n, c, seed + i]); }
   if (full && !only) for (const s of list.filter(s => !named.includes(s) && !s.manual && !unfit(s, on))) plan.push([s, 'normal', conditions.normal, seed, true]);
   const tried = which.filter(n => plan.some(p => p[1] === n && !p[4])), missing = badLines.filter(n => !which.includes(n) && mine.some(s => !unfit(s, on) && fits(n, s)));
+  // --go-on <runs folder>: what was settled there stays, the rest is tried (again). Settled: passed, or three tries whose failures all have a reason of the app's own.
+  const before = {}, from = goOn && `${HOME}/runs/${goOn}/${on}`; if (from && fs.existsSync(from)) for (const n of fs.readdirSync(from)) { const f = `${from}/${n}/result.json`; if (!fs.existsSync(f)) continue; const r = JSON.parse(fs.readFileSync(f)); if (/old build/.test(r.turned)) continue; r.condition = r.turned; (before[`${r.name}, ${r.condition}`] ||= []).push(r); }
+  const settled = p => { const l = before[`${p[0].name}, ${p[1]}`]; if (!l) return null; const wrong = l.filter(bad); return !wrong.length || (l.length === 3 && wrong.every(r => r.error && r.error !== 'fetch failed')) ? l : null; };
   const rs = [], base = on === 'windows' && !rest.includes('--no-old') && fs.existsSync(`${HOME}/base/Nuvio Z Debug`), findings = []; console.log(`${plan.length} runs`);
   const go = async ([s, n, c, sd, other], which) => { await pin({ ...cast(s, on), ...aim(c.knobs, s) }); console.log(`\n${s.name}, ${n}: ${c.about}${which ? ' (the old build)' : ''}`); const r = await once(s, `${dir}/${rs.length + 1}-${s.name}-${n}${which ? '-old' : ''}`, sd, `${n}${which ? ', old build' : ''}`, which || 'build', aim(c.knobs, s)); Object.assign(r, { condition: n, other, build: which }); return r; };
   for (const p of plan) {
     // Already known to fail here; and what always fails on a good line says nothing new on a bad one.
     const known = findings.find(f => f.name === p[0].name && (f.condition === p[1] || (f.condition === 'normal' && f.n === 3))); if (known) { if (known.condition !== p[1]) (known.untried ||= new Set()).add(p[1]); continue; }
+    const old = settled(p); if (old) { rs.push(...old); const w = old.filter(bad); if (w.length) findings.push({ name: p[0].name, condition: p[1], why: [w[0].error, ...w[0].alarms].filter(Boolean).join('; '), n: w.length, before: null, other: p[4] }); continue; }
     const r = await go(p); rs.push(r); if (!bad(r)) continue;
     let n = 1; for (let i = 0; i < 2; i++) { const again = await go(p); rs.push(again); n += bad(again) ? 1 : 0; } // same seed: always, or only sometimes?
     let before = null; if (base) { before = 0; for (let i = 0; i < (n === 3 ? 1 : 3) && !before; i++) before = bad(await go(p, 'base')) ? 1 : 0; } // a phone has one build only, so there is nothing to compare with
     findings.push({ name: r.name, condition: r.condition, why: [r.error, ...r.alarms].filter(Boolean).join('; '), n, before, other: r.other });
   }
-  await pin({}); const fresh = findings.filter(f => !f.before).length;
-  done({ rs, skipped, fresh, tried, missing, out: named.filter(s => out.includes(s.name)).map(s => s.name), notes: findings.map(f => `${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}${f.untried ? ` (so not tried on: ${[...f.untried].join(', ')})` : ''}. ${f.why}`) }); return fresh ? 1 : 0;
+  await pin({}); const fresh = findings.filter(f => !f.before).length, excused = rs.reduce((n, r) => n + (r.excused || 0), 0);
+  done({ rs, skipped, fresh, tried, missing, excused, out: named.filter(s => out.includes(s.name)).map(s => s.name), notes: findings.map(f => `${f.name}, ${f.condition}: failed ${f.n} of 3${f.before === null ? '' : f.before ? ', and the old build fails too' : ', and the old build does not'}${f.other ? ' (not part of this feature)' : ''}${f.untried ? ` (so not tried on: ${[...f.untried].join(', ')})` : ''}. ${f.why}`) }); return fresh ? 1 : 0;
 }
 /** The named scenarios, as often and with the knobs asked for. */
 async function run(pick) {
@@ -143,7 +150,7 @@ const devices = (t, d) => { const l = (t || d).split(','), odd = l.filter(x => !
 if (cmd === 'up') { await up(); await leave(0);
 } else if (cmd === 'build') { rest[0] === 'phone' ? buildPhone() : build(rest[0]); await leave(0);
 } else if (cmd === 'test') { // on every device unless --on names some
-  const on = devices(flag('on'), 'windows,android,iphone'), want = rest.filter((r, i) => !r.startsWith('--') && !['--in', '--seed', '--skip', '--times'].includes(rest[i - 1])), list = await all();
+  const on = devices(flag('on'), 'windows,android,iphone'), want = rest.filter((r, i) => !r.startsWith('--') && !['--in', '--seed', '--skip', '--times', '--go-on'].includes(rest[i - 1])), list = await all();
   if (!on || !want.length || !chosen(list, want, true)) { console.log('Nothing tests this yet? Write scenarios/<feature>.mjs first (README.md shows how), then run this again.'); await leave(2); }
   await leave(process.env.LAB_DIR ? await test(want) : await many(on, 'test', want));
 } else if (cmd === 'run') { // here, or with --on on several devices at once
@@ -156,4 +163,4 @@ if (cmd === 'up') { await up(); await leave(0);
 } else if (cmd === 'do') { // do <client> <method> [args...] : e.g. do 0 click "Get started"
   const c = (await person(+rest[0])).attach(), v = await c[rest[1]](...rest.slice(2).map(a => /^\/.*\/$/.test(a) ? new RegExp(a.slice(1, -1)) : a)); if (v !== undefined) console.log(typeof v === 'string' ? v : JSON.stringify(v)); await leave(0);
 } else if (cmd === 'close') { for (const [i, n] of names.entries()) try { (await person(i)).attach().stop(); } catch {} await leave(0);
-} else { console.log('up      build   build phone\ntest <feature|area|all> [--on windows,android,iphone]      on a good line and on every bad one, all devices at once; android+iphone = Android hosts, iPhone joins\n     --quick good line only   --full every condition and everything else   --in slow-line,far-friend   --skip <test,test>   --times 3   --no-old\nrun [names|area|all] [--on windows,android,iphone] [--times 20] [--seed 7] [--set ben.ping=300,far-friend] [--sweep ben.ping=0,150,600]\nknobs   set ben.ping=300 a.mode=freeze   open <n> [email]   do <n> <method> ...   close\n'); for (const s of await all().catch(e => (console.log(e.message), []))) console.log(`  ${s.name.padEnd(26)} ${s.about}`); }
+} else { console.log('up      build   build phone\ntest <feature|area|all> [--on windows,android,iphone]      on a good line and on every bad one, all devices at once; android+iphone = Android hosts, iPhone joins\n     --quick good line only   --full every condition and everything else   --in slow-line,far-friend   --skip <test,test>   --times 3   --no-old   --go-on <runs folder>\nrun [names|area|all] [--on windows,android,iphone] [--times 20] [--seed 7] [--set ben.ping=300,far-friend] [--sweep ben.ping=0,150,600]\nknobs   set ben.ping=300 a.mode=freeze   open <n> [email]   do <n> <method> ...   close\n'); for (const s of await all().catch(e => (console.log(e.message), []))) console.log(`  ${s.name.padEnd(26)} ${s.about}`); }

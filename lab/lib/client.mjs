@@ -6,7 +6,8 @@ export const get = async (u, t = 20000) => { const r = await fetch(u, { signal: 
 const S = `http://127.0.0.1:${port(18200)}`;
 export const sources = q => get(`${S}/ctl?${q}`), backend = q => get(`${S}/backend?${q}`), accounts = q => get(`${S}/accounts?${q}`), person = e => get(`${S}/person?email=${e}`);
 const query = o => Object.entries(o).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
-const tell = async u => { const r = await get(S + u); if (r.error) throw new Error(r.error); return r; };
+// Now and then a connection to the lab's own server is closed just as it is used again. That is no reason to fail a test.
+const tell = async (u, tries = 3) => { let r; try { r = await get(S + u); } catch (e) { if (tries > 1 && e.message === 'fetch failed') { await sleep(400); return tell(u, tries - 1); } throw e; } if (r.error) throw new Error(r.error); return r; };
 /** Turn knobs: set({ 'ben.ping': 400 }). pin() does it for a whole run. knob() reads one. act() expires links or drops the backend's connections. */
 export const set = o => tell('/set?' + query(o)), pin = o => tell('/pin?' + query(o)), normal = () => tell('/knobs?reset=1'), act = a => tell('/do?action=' + a);
 /** What went over each person's line since the run began. */

@@ -24,6 +24,8 @@ That sentence is the whole request. What the agent does:
 
 A failure is run three times with the same seed, so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts. So does every failure on a phone, which has only one build.
 
+A freeze counts only when the PC had room to spare; the verdict says how many were left out because it had not. Before a long run, look at Task Manager: on 2026-12-26 a forgotten file search kept a core busy for twelve hours and made the app freeze. A run that was cut off goes on with `--go-on <its folder in runs>`: what passed, or failed for a reason of the app's own three times over, is not done again. Only with the same builds.
+
 The verdict says which platforms were tried. Repeat that when you report it: what was not tried is not tested.
 
 ## One change, the right tests, every device at once
