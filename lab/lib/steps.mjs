@@ -56,6 +56,8 @@ export const live = (c, name) => c.phone ? `${name} is watching` : new RegExp(`^
 const UNDER = { Account: /^Profile & social/, Social: /^Profile & social/, Integrations: /^Content & services/, 'Switch Profile': /^Profile & social/, 'Run Initial Setup again': /^Setup & about/ };
 export async function page(c, ...names) {
   await c.click(c.ios ? 'Profile' : 'Settings'); await sleep(800); if (!c.phone && UNDER[names[0]]) await c.click(UNDER[names[0]]);
+  // The iPhone's tab opens on the page it was left on; pressing the tab again goes one page up.
+  for (let i = 0; c.ios && i < 6 && !(await c.tree()).some(n => /^Switch Profile/.test(n.name || '')); i++) { await c.click('Profile', { scroll: false }); await sleep(900); }
   for (const n of names) { await c.click(new RegExp(`^${n}(,|$)`), { row: true }); await sleep(700); }
 }
 /** Back to where the tabs are, from any page. */

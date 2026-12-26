@@ -86,8 +86,19 @@ A test can start partway in, as if the person had used another device: `await be
 | 18700+ | one internet connection per person, where ping, speed, loss and cuts happen |
 | 18500+, 18600+ | the agent inside each app, and its player page |
 
-Files live in `%LOCALAPPDATA%\nuvio-lab`: `build`, `base`, `media`, `clients`, and `runs` with every report. Four short test films with a clock in the picture must be in `media` (`A.mkv`, `B.mkv`, `CH.mkv`, `CUT.mkv`).
+Files live in `%LOCALAPPDATA%\nuvio-lab`: `build`, `base`, `public`, `media`, `clients`, and `runs` with every report. Five short test films with a clock in the picture must be in `media` (`A.mkv`, `B.mkv`, `CH.mkv`, `CUT.mkv`, and `MULTI.mkv` with several sound tracks and subtitles). `public` is the Windows version people have now, for `update-public`: download the release's MSI, compare its checksum, and unpack it without installing (`msiexec /a <msi> /qn TARGETDIR=<folder>`) so that `public\Nuvio Z\Nuvio Z.exe` exists. Renew it after every release.
+
+## What the tests cover
+
+| Area | |
+| --- | --- |
+| `playback` | sources that die, stall, freeze or refuse; losing the internet; the next episode; coming back later, also on another device |
+| `social` | friends, recommendations, Watch Together with two and three people, inviting, asking, leaving, Social off |
+| `downloads` | sizes, offline, cut off, dead links, closing the app halfway |
+| `titles`, `tracks` | Library, marking watched, search; sound, subtitles, sources and episodes picked by hand |
+| `accounts`, `starting` | sign-in, two people on one device, profiles and PIN, the setup wizard; opening offline or with the server down, updating from the public version |
+| `trakt` | against a stand-in for Trakt. Not on the iPhone: its builds come from GitHub, and those have no Trakt key |
 
 ## Not covered yet
 
-TV and Mac. Trakt and other tracking. Downloads on iPhone, of whole seasons, and from debrid. More than one profile. Casting, HDR and anything that has to be seen moving to be judged.
+TV and Mac. Simkl and MDBList. Downloads of whole seasons and from debrid. An iPhone losing the internet altogether (only the lab's servers can be cut off there). Updating on a phone. Casting, HDR and anything that has to be seen moving to be judged.

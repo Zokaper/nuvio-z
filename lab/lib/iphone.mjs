@@ -51,9 +51,15 @@ export class IPhone extends Client {
   async find(what, { nth = 0 } = {}) { return super.find(what, { nth }); }
   async keyboard() { return (await this.tree()).some(n => n.role === 'Key' && n.st.includes('showing')); }
   async press(x, y) { await this.s('POST', '/wda/tap', { x, y }); }
+  /** Moves a list by exactly this much: the finger rests before it lifts, so the list does not coast on past the row. */
+  async slide(W, H, by) {
+    by = Math.max(-H * 0.3, Math.min(H * 0.3, by)); const x = Math.round(W / 2), from = Math.round(H * 0.5 + by / 2), to = Math.round(H * 0.5 - by / 2);
+    await this.s('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, x, y: from }, { type: 'pointerDown', button: 0 }, { type: 'pointerMove', duration: 500, x, y: to }, { type: 'pause', duration: 400 }, { type: 'pointerUp', button: 0 }] }] }); await sleep(700);
+  }
   async click(what, o = {}) {
     const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st.includes('showing'))) : () => this.find(what, o), label = o.label || what, { width: W, height: H } = (await this.s('GET', '/window/size')).value; let n, tries = 0;
-    await this.clear(); await until(`"${label}" on ${this.name}'s iPhone`, async () => { n = await pick(); if (n && o.row) { const m = n.y + n.ch / 2, off = m - H * 0.5; if (m > H * 0.87 || m < H * 0.17) { /* a row behind the tabs or the title: bring it to the middle, a tap would hit what is over it */ await this.s('POST', '/wda/dragfromtoforduration', { fromX: W / 2, fromY: H * 0.5, toX: W / 2, toY: H * 0.5 - Math.max(-H * 0.2, Math.min(H * 0.2, off)), duration: 0.05 }); await sleep(1500); n = null; return null; } } if (!n) await this.popup(); if (n || o.scroll === false) return n; if (++tries === 2 && await this.keyboard()) await this.s('POST', '/wda/keys', { value: ['\n'] }); else if (tries > 2 && tries < 14) await this.s('POST', '/wda/dragfromtoforduration', { fromX: W / 2, fromY: H * 0.7, toX: W / 2, toY: H * 0.4, duration: 0.05 }); return n; }, { every: 500, ...o });
+    await this.clear(); await until(`"${label}" on ${this.name}'s iPhone`, async () => { n = await pick(); if (n && o.row) { const m = n.y + n.ch / 2, off = m - H * 0.5; if (m > H * 0.87 || m < H * 0.17) { /* a row behind the tabs or the title: bring it to the middle, a tap would hit what is over it */ await this.slide(W, H, off); n = null; return null; } } if (!n) await this.popup(); if (n || o.scroll === false) return n; if (++tries === 2 && await this.keyboard()) await this.s('POST', '/wda/keys', { value: ['\n'] }); else if (tries > 2 && tries < 14) if (o.row) await this.slide(W, H, H * 0.3); else await this.s('POST', '/wda/dragfromtoforduration', { fromX: W / 2, fromY: H * 0.7, toX: W / 2, toY: H * 0.4, duration: 0.05 }); return n; }, { every: 500, ...o });
+    if (typeof what === 'function') for (let i = 0; i < 6; i++) { const was = n.y; await sleep(600); n = (await pick()) || n; if (n.y === was) break; } // rows move while a page fills
     await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.note(`tapped "${label}"`); await sleep(o.after ?? 800); return n;
   }
   async type(text, into, o = {}) { if (into) await this.click(into, { after: 700, ...o }); await this.s('POST', '/wda/keys', { value: [...text] }); await sleep(400); await this.s('POST', '/wda/keyboard/dismiss', {}).catch(() => {}); await sleep(400); }
@@ -78,15 +84,18 @@ export class IPhone extends Client {
   length(words) { const m = words.map(w => w.match(/\/ (?:(\d+):)?(\d+):(\d+)$/)).find(Boolean); return m ? (+(m[1] || 0)) * 3600 + m[2] * 60 + +m[3] : 0; }
   /** Brings the player's buttons up and returns one of them. */
   buttons(...names) {
-    return until(`the player's ${names[0]}`, async () => { const all = await this.tree(), n = all.find(n => names.includes(n.name) && n.cw > 0); if (!n && !all.some(n => n.name === 'Playback position')) { await this.press(Math.round(all[0].cw / 2), Math.round(all[0].ch * 0.2)); await sleep(350); } return n && { ...n, words: all.map(n => n.name) }; }, { t: 20000, every: 300 });
+    return until(`the player's ${names[0]}`, async () => { const all = await this.tree(), n = all.find(n => names.includes(n.name) && n.cw > 0); if (!n && !all.some(n => n.name === 'Playback position')) { await this.press(Math.round(all[0].cw * 0.72), Math.round(all[0].ch * 0.36)); /* clear of the party's label at the top */ await sleep(350); } return n && { ...n, words: all.map(n => n.name) }; }, { t: 20000, every: 300 });
   }
   async send(cmd, v = 0) {
     this.note(`player: ${cmd} ${v || ''}`); if (cmd === 'back') return this.back(); const tap = n => this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.last = null;
     if (cmd === 'toggle') return tap(await this.buttons('Pause', 'Play')); if (cmd === 'playNextEpisode') return tap(await this.buttons('Next Episode'));
     if (cmd !== 'scrubFinish') throw new Error(`the iPhone cannot "${cmd}" yet`);
-    const n = await this.buttons('Playback position'), dur = this.length(n.words) * 1000; if (!dur) throw new Error('the player shows no length'); const edge = n.cw * 0.015; await this.press(Math.round((n.x + edge + (n.cw - 2 * edge) * v / dur) * 100) / 100, Math.round(n.y + n.ch / 2));
+    for (let i = 0; i < 3; i++) { // the buttons can fade just before the tap, which then only brings them back
+      const n = await this.buttons('Playback position'), dur = this.length(n.words) * 1000; if (!dur) throw new Error('the player shows no length'); const edge = n.cw * 0.015; await this.press(Math.round((n.x + edge + (n.cw - 2 * edge) * v / dur) * 100) / 100, Math.round(n.y + n.ch / 2));
+      if (Math.abs(+n.value - v) < 60000 || await until('it', async () => { const p = await this.player(); return !p || p.loading || Math.abs(p.pos * 1000 - v) < 60000; }, { t: 3000 }).then(() => true, () => false)) break;
+    }
   }
-  async back() { const n = await this.buttons('Close player'); await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); await until('the player to close', async () => !(await this.player()), { t: 10000 }); await sleep(600); }
+  async back() { for (let i = 0; i < 3; i++) { const n = await this.buttons('Close player'); await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); if (await until('it', async () => !(await this.player()), { t: 4000 }).then(() => true, () => false)) break; /* the buttons can fade just before the tap */ } await until('the player to close', async () => !(await this.player()), { t: 10000 }); await sleep(600); }
   async net(up) { this.note(up ? 'lab reachable' : 'lab cut off'); return set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); } // the lab's servers only; the phone's own Wi-Fi stays on
   async files() { return null; }
   async shot(file) { await this.clear(); fs.writeFileSync(file, await this.png()); }

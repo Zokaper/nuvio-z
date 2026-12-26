@@ -1,14 +1,14 @@
 import { sleep, until, set, act, trakt, person } from '../lib/client.mjs'; import { clean, enter, mode, openShow, page, home, carryOn } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs';
-const ANA = mail('ana');
+const ANA = mail('ana'); // no iPhone: its builds come from GitHub, without a Trakt key
 const told = async re => (await trakt()).calls.filter(k => re.test(k.path));
 async function connected(x, o) { await clean([ANA]); if (o) await trakt(o); const c = await x.client(); await enter(c, ANA); await mode(c, 'Instant'); await page(c, 'Integrations', 'Tracking'); await sleep(800); if (!await c.has('Connect Trakt')) await c.click(/^Trakt/); await c.click('Connect Trakt'); await c.see(/LAB12345|LAB-?12345/, { t: 20000 }).then(() => x.check(true, 'shows the code to type')); await c.see(/^Connected as/, { t: 30000 }); x.check(true, 'connected'); await home(c); return c; }
 export default [
-  { area: 'trakt', name: 'trakt-watching', about: 'Connect Trakt, watch an episode to its end: Trakt hears the start and the finish, once each.', async run(x) {
+  { area: 'trakt', name: 'trakt-watching', without: ['iphone'], about: 'Connect Trakt, watch an episode to its end: Trakt hears the start and the finish, once each.', async run(x) {
     const c = await connected(x); await openShow(c, 'The Mentalist'); await c.click(/^(Play|Resume)/); await c.playing(); await until('Trakt to hear the start', async () => (await told(/scrobble.start/)).length, { t: 20000 }); x.check(true, 'heard the start'); await c.send('scrubFinish', 2560000); await sleep(25000); await c.back().catch(() => {}); await sleep(5000);
     const s = (await told(/scrobble.stop/)).filter(k => k.body.progress >= 80 && k.body.episode?.number === 1), h = await told(/sync.history$/); x.check(s.length + h.length >= 1, `heard the finish (${s.length} by scrobble, ${h.length} by history)`); x.check(s.length <= 1, `and only once (${s.length})`); } },
-  { area: 'trakt', name: 'trakt-other-device', about: 'Half an episode watched elsewhere, known to Trakt only: once Trakt is the source, Continue Watching has it.', async run(x) {
+  { area: 'trakt', name: 'trakt-other-device', without: ['iphone'], about: 'Half an episode watched elsewhere, known to Trakt only: once Trakt is the source, Continue Watching has it.', async run(x) {
     const at = new Date(Date.now() - 3600000).toISOString(), show = { title: 'The Mentalist', year: 2008, ids: { trakt: 5305, slug: 'the-mentalist', imdb: 'tt1196946', tmdb: 5920 } }; const c = await connected(x, { playback: [{ id: 1, progress: 46.5, paused_at: at, type: 'episode', show, episode: { season: 1, number: 3, title: 'Red Tide', ids: { trakt: 3 } } }] });
     await home(c); await c.see('Continue Watching', { t: 45000 }); x.check(true, 'Continue Watching is there'); await carryOn(c, 'The Mentalist'); const p = await c.playing(); x.check(Math.abs(p.pos - 1200) < 60, `plays on at ${p.pos.toFixed(0)}s of 2580`); } },
-  { area: 'trakt', name: 'trakt-down', about: 'Trakt is down: watching is not bothered by it, and the account still has the place.', async run(x) {
+  { area: 'trakt', name: 'trakt-down', without: ['iphone'], about: 'Trakt is down: watching is not bothered by it, and the account still has the place.', async run(x) {
     const c = await connected(x); await set({ 'trakt.mode': '500' }); await openShow(c, 'The Mentalist'); await c.click(/^(Play|Resume)/); await c.playing(); await c.send('scrubFinish', 1200000); await c.at(1200); await c.back(); await until('the account to have the place', async () => (await person(ANA)).progress.some(r => Math.abs(r.position / 1000 - 1205) < 25), { t: 30000 }); x.check(true, 'the place is saved'); await c.see(/^Resume/, { t: 15000 }); x.check(true, 'and offered'); } },
 ];

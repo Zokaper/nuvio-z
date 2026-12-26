@@ -18,7 +18,7 @@ const unxml = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).rep
 export class Phone extends Client {
   constructor(n, name, dev) { super(n, name); this.dev = dev; this.phone = true; }
   adb(...a) { return execFileSync(ADB, ['-s', this.dev.id, ...a], { maxBuffer: 1e8, stdio: 'pipe' }); }
-  sh(c) { return this.adb('shell', c).toString(); }
+  sh(c) { return this.adb('shell', c).toString().replaceAll('\r', ''); } // some phones end their lines with \r\n
   async start({ fresh = true } = {}) {
     if (!fs.existsSync(APK)) throw new Error('no phone build. Run: node lab.mjs build phone');
     fs.mkdirSync(this.dir, { recursive: true }); const stamp = String(fs.statSync(APK).mtimeMs), mark = `${HOME}/phone/on-${this.dev.id.replace(/\W/g, '_')}`;
@@ -68,7 +68,7 @@ export class Phone extends Client {
     if (cmd === 'scrubFinish') { const total = (await this.texts()).map(t => t.match(/\/ (?:(\d+):)?(\d+):(\d+)$/)).find(Boolean), dur = ((+(total[1] || 0)) * 3600 + total[2] * 60 + +total[3]) * 1000, inset = n.cw * 0.0145; this.sh(`input tap ${Math.round(n.x + inset + (n.cw - 2 * inset) * v / dur)} ${Math.round(n.y + n.ch / 2)}`); await sleep(400); if (was) press('play'); }
     else this.sh(`input tap ${n.x + n.cw / 2} ${n.y + n.ch / 2}`);
   }
-  async back() { this.sh('input keyevent 4'); await sleep(600); if (await this.player()) this.sh('input keyevent 4'); await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
+  async back() { this.sh('input keyevent 4'); if (await until('it', async () => !(await this.player()), { t: 3500 }).then(() => false, () => true)) this.sh('input keyevent 4'); /* a second one too soon also leaves the title's page */ await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); 
     if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
     else this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }

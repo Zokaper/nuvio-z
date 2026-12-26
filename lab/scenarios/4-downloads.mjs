@@ -10,7 +10,7 @@ async function begin(x, speed, more = {}) {
 }
 /** Done, as the viewer sees it on the Downloads page, and byte for byte where the lab can look. */
 async function finished(x, c, t = 240000) {
-  if (c.ios || c.phone) { if (!await c.has('Downloads')) await c.key('ESCAPE'); } else if (await c.has('Back')) await c.click('Back'); await c.click('Downloads');
+  if (c.ios || c.phone) { if (!await c.has('Downloads')) await c.key('ESCAPE'); await sleep(700); if (!await c.has('Downloads')) { await c.click('Library'); await sleep(1000); } } else if (await c.has('Back')) await c.click('Back'); await c.click('Downloads');
   await until('the download to be done', async () => { const w = await c.texts(); if (w.includes('Needs you')) throw Object.assign(new Error(`it asks the viewer: ${w.slice(w.indexOf('Needs you'), w.indexOf('Needs you') + 9).join(', ')}`), { final: true }); return w.includes('On this device') && !w.some(s => /^(Downloading|Queued|Waiting|Paused|Finding a source)/.test(s)); }, { t, every: 1500 });
   const f = await c.files(); if (f) x.check(f.length === 1 && f[0].bytes === SIZE, `one file, complete (${f.map(f => `${f.name} ${f.bytes}`).join(', ') || 'none'} of ${SIZE})`); else x.check(true, 'shown as downloaded');
 }
@@ -25,5 +25,5 @@ export default [
   { area: 'downloads', name: 'download-dead-link', about: 'Every link dies halfway: it gets a new one and goes on.', async run(x) {
     const { c } = await begin(x); await sleep(8000); await act('expire'); const t = Date.now(); x.step('all links expired'); await finished(x, c); const r = (await asked(t)).map(a => +(a.range.match(/\d+/)?.[0] || 0)); x.check(r.some(n => n > 1e6), `went on instead of starting over (from ${r.map(n => `${Math.round(n / 1e6)} MB`).join(', ')})`); } },
   { area: 'downloads', name: 'download-reopen', about: 'The app is closed halfway and opened again: the download is still there and gets done.', async run(x) {
-    const { c } = await begin(x); await sleep(8000); c.stop(); x.step('app closed'); await sleep(3000); await c.start({ fresh: false }); x.step('opened again'); await c.see('Downloads', { t: 60000 }); await sleep(4000); await finished(x, c); } },
+    const { c } = await begin(x); await sleep(8000); c.stop(); x.step('app closed'); await sleep(3000); await c.start({ fresh: false }); x.step('opened again'); await c.see('Library', { t: 60000 }); await sleep(4000); await finished(x, c); } },
 ];
