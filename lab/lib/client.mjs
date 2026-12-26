@@ -34,14 +34,17 @@ export class Client {
     const env = { ...process.env, APPDATA: path.resolve(this.dir, 'Roaming'), LOCALAPPDATA: path.resolve(this.dir, 'Local'), NUVIO_LAB_PORT: String(port(18500) + this.n), NUVIO_LAB_PREFS: `${this.dir}/prefs`, NUVIO_LAB_SWAPS: `${this.dir}/swaps.txt`,
       WEBVIEW2_USER_DATA_FOLDER: path.resolve(this.dir, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port(18600) + this.n} --remote-allow-origins=*`, http_proxy: `http://127.0.0.1:${proxy}`, https_proxy: `http://127.0.0.1:${proxy}`,
       JAVA_TOOL_OPTIONS: `-javaagent:${HOME}/agent.jar -Djava.util.prefs.PreferencesFactory=lab.FilePreferencesFactory -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=${proxy} -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=${proxy} -Dhttp.nonProxyHosts=none` };
-    this.proc = spawn(`${HOME}/${build}/Nuvio Z Debug/Nuvio Z Debug.exe`, [], { env, cwd: this.dir, detached: true, stdio: 'ignore' }); this.proc.unref(); this.starts.push(Date.now()); fs.writeFileSync(`${this.dir}/pid`, String(this.proc.pid)); this.started = Date.now();
+    const exe = build === 'public' ? `${HOME}/public/Nuvio Z/Nuvio Z.exe` : `${HOME}/${build}/Nuvio Z Debug/Nuvio Z Debug.exe`; // the public one: its installer unpacked, see README
+    this.proc = spawn(exe, [], { env, cwd: this.dir, detached: true, stdio: 'ignore' }); this.proc.unref(); this.starts.push(Date.now()); fs.writeFileSync(`${this.dir}/pid`, String(this.proc.pid)); this.started = Date.now();
     await until('the window', async () => (await get(`${this.api}/windows`)).length, { t: 60000 });
     await sleep(500); const [W, H] = (await knob('window')).split('x').map(Number), x = (this.n % 2) * 620 + LANE * 60, y = Math.floor(this.n / 2) * 380 + LANE * 60;
     await this.agent(`/place?x=${x}&y=${y}&cw=${W}&ch=${H}`); this.watch(); return this;
   }
+  /** From the public version to ours, as its updater would: same person, same files. The two only keep them under different names. */
+  async update() { this.stop(); await sleep(3000); fs.renameSync(`${this.dir}/Roaming/Nuvio Z`, `${this.dir}/Roaming/Nuvio Z Debug`); return this.start({ fresh: false, build: 'build' }); }
   attach() { this.proc = { pid: +fs.readFileSync(`${this.dir}/pid`, 'utf8') }; return this; }
   agent(q, t) { return get(this.api + q, t); }
-  get log() { const d = `${this.dir}/Roaming/Nuvio Z Debug/logs`; if (!fs.existsSync(d)) return ''; return fs.readdirSync(d).filter(f => f.endsWith('.log')).sort().map(f => fs.readFileSync(`${d}/${f}`, 'utf8')).join('\n'); }
+  get log() { const d = `${this.dir}/Roaming/${this.build === 'public' ? 'Nuvio Z' : 'Nuvio Z Debug'}/logs`; if (!fs.existsSync(d)) return ''; return fs.readdirSync(d).filter(f => f.endsWith('.log')).sort().map(f => fs.readFileSync(`${d}/${f}`, 'utf8')).join('\n'); }
   async alive() { try { await this.agent('/health', 8000); return true; } catch { return false; } }
   // ---- the app's screens
   // Pages behind the open one stay in the tree, "showing" but not "visible". What is really on screen comes first.

@@ -23,7 +23,8 @@ export async function rows(c, panel) {
   return all.filter(n => (c.ios ? n.role === 'push button' : /clickable/.test(n.st)) && n.ch < p.H / k * 0.5).map(n => ({ ...n, name: words(n), lit: at((n.x + 9) * k, (n.y + n.ch / 2) * k) > 200 })).filter(n => n.name);
 }
 /** A phone shows only the first rows of a long list: drag the last one up. */
-async function scroll(c, l) { const n = l.filter(r => /^Lab|^\d|Episode|S\d/.test(r.name)).at(-1) || l.at(-1), [x, y] = mid(n), to = Math.max(20, y - n.ch * 1.5); if (c.ios) await c.s('POST', '/wda/dragfromtoforduration', { fromX: x, fromY: y, toX: x, toY: to, duration: 0.05 }); else c.sh(`input swipe ${x} ${y} ${x} ${Math.round(to)} 400`); await sleep(900); }
+async function scroll(c, l, back) { if (back) { const [x, y] = mid(l[0]), to = y + l[0].ch * 3; if (c.ios) await c.s('POST', '/wda/dragfromtoforduration', { fromX: x, fromY: y, toX: x, toY: to, duration: 0.05 }); else c.sh(`input swipe ${x} ${y} ${x} ${Math.round(to)} 400`); return sleep(900); }
+  const n = l.filter(r => /^Lab|^\d|Episode|S\d/.test(r.name)).at(-1) || l.at(-1), [x, y] = mid(n), to = Math.max(20, y - n.ch * 1.5); if (c.ios) await c.s('POST', '/wda/dragfromtoforduration', { fromX: x, fromY: y, toX: x, toY: to, duration: 0.05 }); else c.sh(`input swipe ${x} ${y} ${x} ${Math.round(to)} 400`); await sleep(900); }
 async function close(c, panel) {
   if (!c.phone) { await c.page('closePlayerModal();1').catch(() => {}); return sleep(400); }
   if (c.ios) { const x = (await c.tree()).find(n => n.name === 'Close' && n.role === 'push button' && n.cw > 0); if (x) await tap(c, x); else if (await panelOpen(c, panel)) { const w = (await c.tree())[0]; await c.press(Math.round(w.cw * 0.93), Math.round(w.ch * 0.42)); } return sleep(700); }
@@ -33,7 +34,7 @@ const panelOpen = async (c, panel) => { const t = await c.texts(); return { Subt
 /** Opens a list, taps rows in turn, closes it. A list that closes by itself after a choice is fine. */
 export async function choose(c, panel, ...what) {
   await open(c, panel); for (const w of what) {
-    let k = 0; const n = await until(`${w} in ${panel}`, async () => { const l = await rows(c, panel), hit = l?.find(r => w.test(r.name)); if (!hit && c.phone && ++k > 1 && l?.length) await scroll(c, l); return hit; }, { t: 25000, every: 700 });
+    let k = 0; const n = await until(`${w} in ${panel}`, async () => { const l = await rows(c, panel), hit = l?.find(r => w.test(r.name)); if (!hit && c.phone && ++k > 1 && l?.length) await scroll(c, l, k > 6 || String(w).includes('None')); return hit; }, { t: 25000, every: 700 });
     if (c.phone) await tap(c, n); else await c.page(`[...document.getElementById('${WIN[panel][1]}').querySelectorAll('button')].filter(b=>b.offsetParent)[${n.i}].click();1`);
     c.note(`${panel}: ${n.name.slice(0, 60)}`); await sleep(900); }
   await close(c, panel);

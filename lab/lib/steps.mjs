@@ -53,10 +53,10 @@ export const together = async (a, b) => { const [p, q] = await Promise.all([a.pl
 /** The words on a friend's live card: one label on Windows, separate lines on a phone. */
 export const live = (c, name) => c.phone ? `${name} is watching` : new RegExp(`^LIVE, ${name[0]}, ${name} is`);
 /** Opens a page of Settings: page(c, 'Account'). Windows sorts them under headings, the phones have one list. */
-const UNDER = { Account: /^Profile & social/, Social: /^Profile & social/, Trakt: /^Content & services/, 'Switch Profile': /^Profile & social/, 'Run Initial Setup again': /^Setup & about/ };
+const UNDER = { Account: /^Profile & social/, Social: /^Profile & social/, Integrations: /^Content & services/, 'Switch Profile': /^Profile & social/, 'Run Initial Setup again': /^Setup & about/ };
 export async function page(c, ...names) {
   await c.click(c.ios ? 'Profile' : 'Settings'); await sleep(800); if (!c.phone && UNDER[names[0]]) await c.click(UNDER[names[0]]);
-  for (const n of names) { await c.click(new RegExp(`^${n}(,|$)`)); await sleep(700); }
+  for (const n of names) { await c.click(new RegExp(`^${n}(,|$)`), { row: true }); await sleep(700); }
 }
 /** Back to where the tabs are, from any page. */
 export async function home(c) { for (let i = 0; i < 6; i++) { if (await c.has('Library') && await c.has('Home')) break; const b = await c.find(/^(Back|BackButton)$/); if (b) await c.click(/^(Back|BackButton)$/, { t: 3000 }).catch(() => {}); else await c.key('ESCAPE'); await sleep(700); } await c.click('Home'); await sleep(800); }
