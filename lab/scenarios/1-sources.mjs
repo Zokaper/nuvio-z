@@ -19,7 +19,8 @@ export default [
     const c = await start(x); await c.net(false); await c.send('scrubFinish', 900000); const gone = Date.now();
     const told = await until('the viewer to be told that there is no internet', async () => { const p = await c.player().catch(() => null); return /you.re offline/i.test(`${p?.pill || ''} ${(await c.texts()).join(' ')}`); }, { t: 35000, every: 1500 }).catch(() => false);
     x.check(told, `says that the internet is gone (${Math.round((Date.now() - gone) / 1000)}s)`);
-    await sleep(Math.max(0, await knob('outage.seconds') * 1000 - (Date.now() - gone))); await c.net(true);
+    await sleep(Math.max(0, await knob('outage.seconds') * 1000 - (Date.now() - gone)));
+    x.check(/you.re offline/i.test(`${(await c.player().catch(() => null))?.pill || ''} ${(await c.texts()).join(' ')}`), 'still says so at the end'); if (c.phone) await c.shot(`${c.dir}/offline.png`); await c.net(true);
     const p = await c.at(900); x.check(true, `carried on at ${p.pos.toFixed(1)}s`); await sleep(6000);
     const w = (await person(ANA)).watched; x.check(!w.length, `nothing marked watched${w.length ? `, but ${JSON.stringify(w).slice(0, 120)}` : ''}`); } },
   { area: 'playback', name: 'come-back-later', about: 'Watch, close the app, open it again: same episode, same place, and saved to the account.', async run(x) {

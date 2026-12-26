@@ -49,7 +49,12 @@ export class Phone extends Client {
   async player() {
     const t = this.sh('dumpsys media_session; cat /proc/uptime'), up = +t.trim().split('\n').pop().split(' ')[0] * 1000, i = t.indexOf(`package=${APP}`); if (i < 0) return null;
     const b = t.slice(i, i + 3000), s = b.match(/state=(?:\w+\()?(\d)\)?.*?position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/) || b.match(/state=\w+\((\d)\), position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/); if (!s || '01'.includes(s[1])) return null;
-    const playing = s[1] === '3'; return { playing, loading: s[1] === '6', overlay: false, pos: (+s[2] + (playing ? Math.max(0, up - +s[4]) * +s[3] : 0)) / 1000, title: b.match(/description=(.*)/)?.[1] || '', episode: b.match(/description=(.*)/)?.[1] || '', pill: '', problem: '', muted: true };
+    const playing = s[1] === '3'; if (s[1] !== '6') this.stuck = 0; else await this.explain(); return { playing, loading: s[1] === '6', overlay: false, pos: (+s[2] + (playing ? Math.max(0, up - +s[4]) * +s[3] : 0)) / 1000, title: b.match(/description=(.*)/)?.[1] || '', episode: b.match(/description=(.*)/)?.[1] || '', pill: s[1] === '6' ? this.words || '' : '', problem: '', muted: true };
+  }
+  /** What the screen says about a spinner. Android's own report has no words, so read the page: after 8 seconds, then every 8. */
+  async explain() {
+    const now = Date.now(); if (!this.stuck) { this.stuck = now; this.words = ''; } if (now - this.stuck < 8000 || now - (this.read || 0) < 8000) return; this.read = now;
+    this.words = (await this.texts().catch(() => [])).filter(t => /offline|waiting|connect|buffering|switching|trying|another source|slow/i.test(t)).join(' / ').slice(0, 200);
   }
   async page() { throw new Error('only Windows has a player page'); }
   async send(cmd, v = 0) {
@@ -62,7 +67,9 @@ export class Phone extends Client {
     else this.sh(`input tap ${n.x + n.cw / 2} ${n.y + n.ch / 2}`);
   }
   async back() { this.sh('input keyevent 4'); await sleep(600); if (await this.player()) this.sh('input keyevent 4'); await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
-  async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }
+  async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); 
+    if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
+    else this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }
   async shot(file) { fs.writeFileSync(file, this.adb('exec-out', 'screencap', '-p')); }
-  stop() { clearInterval(this.timer); try { this.sh(`cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false; am force-stop ${APP}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [18200, 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
+  stop() { clearInterval(this.timer); try { this.sh(`${this.dev.emulator ? 'svc wifi enable; svc data enable' : `cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false`}; am force-stop ${APP}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [18200, 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
 }

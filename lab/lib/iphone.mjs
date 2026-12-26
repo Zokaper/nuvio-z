@@ -25,15 +25,23 @@ export class IPhone extends Client {
   async start({ fresh = true } = {}) {
     fs.mkdirSync(this.dir, { recursive: true }); await get(`http://127.0.0.1:18200/iphone?n=${this.n}`); await helper();
     this.app = installed()['com.nuvio.app.z.lab']?.id; if (!this.app) throw new Error('no lab app on the iPhone. See IPHONE.md');
-    if ((await call('GET', '/wda/locked')).value) throw new Error('the iPhone is locked');
+    if ((await call('GET', '/wda/locked')).value) throw new Error('the iPhone is locked'); await this.clear();
     await call('POST', '/session', { capabilities: { alwaysMatch: {} } }).then(r => { session = r.sessionId; }); await this.s('POST', '/wda/apps/terminate', { bundleId: this.app }); await sleep(600); if (fresh) bridge('wipe', this.app);
     session = (await call('POST', '/session', { capabilities: { alwaysMatch: { bundleId: this.app, shouldWaitForQuiescence: false, forceAppLaunch: true, shouldTerminateApp: true } } })).sessionId;
-    fs.writeFileSync(`${HOME}/iphone.session.json`, JSON.stringify([wda, session, this.app])); await this.s('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 60, defaultAlertAction: 'accept' } });
+    fs.writeFileSync(`${HOME}/iphone.session.json`, JSON.stringify([wda, session, this.app])); await this.s('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 60, defaultAlertAction: '' } });
     this.started = Date.now(); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(1500); return this;
   }
   attach() { [wda, session, this.app] = JSON.parse(fs.readFileSync(`${HOME}/iphone.session.json`, 'utf8')); return this; }
   get log() { try { return bridge('log', this.app); } catch { return ''; } }
-  async alive() { return (await this.s('POST', '/wda/apps/state', { bundleId: this.app })).value >= 2; }
+  async alive() { return !!this.started && (await this.s('POST', '/wda/apps/state', { bundleId: this.app })).value >= 2; }
+  /** iOS's own pop-ups. Those about our app are allowed; anything else belongs to the phone's owner: never answered, never written down. */
+  async popup() {
+    const text = await call('GET', '/alert/text').then(r => r.value).catch(() => null); if (typeof text !== 'string' || !text) return false;
+    if (/Nuvio Z/.test(text)) { this.note('allowed a pop-up about the app'); await this.s('POST', '/alert/accept', {}).catch(() => {}); return true; }
+    this.foreign = Date.now(); return this.foreign;
+  }
+  /** Stops the run when a pop-up of the phone's own is in the way. */
+  async clear() { this.foreign = 0; await this.popup(); if (this.foreign) throw new Error("a pop-up of the iPhone's own is in the way; only its owner may answer it"); }
   async tree() {
     const out = [], walk = n => { const r = n.rect || {}, role = (n.type || '').replace('XCUIElementType', ''); out.push({ w: 0, name: n.label || (role === 'StaticText' ? n.value : '') || '', desc: n.name || n.rawIdentifier || '', value: n.value, x: r.x, y: r.y, cw: r.width, ch: r.height, role: /Text(Field|View)/.test(role) ? 'text' : role === 'Button' ? 'push button' : role, st: (n.isVisible === '1' || n.isVisible === true ? 'showing' : '') + (/Text(Field|View)/.test(role) ? ',editable' : '') }); for (const c of n.children || []) walk(c); };
     walk((await this.s('GET', '/source?format=json')).value); return out;
@@ -43,7 +51,7 @@ export class IPhone extends Client {
   async press(x, y) { await this.s('POST', '/wda/tap', { x, y }); }
   async click(what, o = {}) {
     const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st.includes('showing'))) : () => this.find(what, o), label = o.label || what, { width: W, height: H } = (await this.s('GET', '/window/size')).value; let n, tries = 0;
-    await until(`"${label}" on ${this.name}'s iPhone`, async () => { n = await pick(); if (n || o.scroll === false) return n; if (++tries === 2 && await this.keyboard()) await this.s('POST', '/wda/keys', { value: ['\n'] }); else if (tries > 2 && tries < 14) await this.s('POST', '/wda/dragfromtoforduration', { fromX: W / 2, fromY: H * 0.7, toX: W / 2, toY: H * 0.4, duration: 0.05 }); return n; }, { every: 500, ...o });
+    await this.clear(); await until(`"${label}" on ${this.name}'s iPhone`, async () => { n = await pick(); if (!n) await this.popup(); if (n || o.scroll === false) return n; if (++tries === 2 && await this.keyboard()) await this.s('POST', '/wda/keys', { value: ['\n'] }); else if (tries > 2 && tries < 14) await this.s('POST', '/wda/dragfromtoforduration', { fromX: W / 2, fromY: H * 0.7, toX: W / 2, toY: H * 0.4, duration: 0.05 }); return n; }, { every: 500, ...o });
     await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); this.note(`tapped "${label}"`); await sleep(o.after ?? 800); return n;
   }
   async type(text, into, o = {}) { if (into) await this.click(into, { after: 700, ...o }); await this.s('POST', '/wda/keys', { value: [...text] }); await sleep(400); await this.s('POST', '/wda/keyboard/dismiss', {}).catch(() => {}); await sleep(400); }
@@ -76,6 +84,6 @@ export class IPhone extends Client {
   }
   async back() { const n = await this.buttons('Close player'); await this.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); await until('the player to close', async () => !(await this.player()), { t: 10000 }); await sleep(600); }
   async net(up) { this.note(up ? 'lab reachable' : 'lab cut off'); return set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); } // the lab's servers only; the phone's own Wi-Fi stays on
-  async shot(file) { fs.writeFileSync(file, await this.png()); }
+  async shot(file) { await this.clear(); fs.writeFileSync(file, await this.png()); }
   stop() { clearInterval(this.timer); const s = session; session = null; this.last = null; if (s) try { execFileSync('curl', ['-s', '-m', '15', '-X', 'POST', '-H', 'content-type: application/json', '-d', JSON.stringify({ bundleId: this.app }), `${wda}/session/${s}/wda/apps/terminate`], { stdio: 'pipe' }); } catch {} } // waits, so the next run does not meet this one
 }

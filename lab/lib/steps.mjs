@@ -14,8 +14,8 @@ export async function befriend(...emails) {
     + ps.flatMap((a, i) => ps.slice(i + 1).map(b => { const [l, h] = [a.profile, b.profile].sort(); return `insert into public.friendships(profile_low_id,profile_high_id) values ('${l}','${h}') on conflict do nothing;`; })).join('\n'));
 }
 export async function enter(c, email) {
-  await c.signIn(email);
-  await until('Home', async () => { const t = await c.texts(); if (t.includes('Skip for now')) { await c.click('Skip for now'); return false; } return (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); }, { t: 60000, every: 700 });
+  await c.signIn(email); let skipped = false, home = 0; // a new account is always welcomed, sometimes only once Home has been there for a while
+  await until('Home', async () => { const t = await c.texts(); if (t.includes('Skip for now')) { await c.click('Skip for now'); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
 }
 /** Search for a series and open its page. Films with the same name come first in the results, so look under the series heading. */
 export async function openShow(c, title) {
