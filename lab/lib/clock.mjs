@@ -3,7 +3,7 @@
 import zlib from 'node:zlib';
 const COLS = 10, ROWS = 14, AT = [3, 4, 6, 7, 9, 10, 12, 13, 14]; // where the digits are among the fifteen
 /** The top `rows` lines of a PNG as brightness (8 bits a channel, not interlaced: what an iPhone gives). */
-function picture(png, share) {
+export function picture(png, share) {
   const W = png.readUInt32BE(16), H = png.readUInt32BE(20), n = { 2: 3, 6: 4 }[png[25]]; if (png[24] !== 8 || !n || png[28]) throw new Error('a kind of PNG the clock reader does not know');
   const parts = []; for (let i = 8; i < png.length;) { const l = png.readUInt32BE(i); if (png.toString('latin1', i + 4, i + 8) === 'IDAT') parts.push(png.subarray(i + 8, i + 8 + l)); i += l + 12; }
   const raw = zlib.inflateSync(Buffer.concat(parts)), row = W * n, rows = Math.ceil(H * share), out = Buffer.alloc(row * rows);

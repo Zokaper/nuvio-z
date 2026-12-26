@@ -9,6 +9,8 @@ const query = o => Object.entries(o).map(([k, v]) => `${encodeURIComponent(k)}=$
 const tell = async u => { const r = await get(S + u); if (r.error) throw new Error(r.error); return r; };
 /** Turn knobs: set({ 'ben.ping': 400 }). pin() does it for a whole run. knob() reads one. act() expires links or drops the backend's connections. */
 export const set = o => tell('/set?' + query(o)), pin = o => tell('/pin?' + query(o)), normal = () => tell('/knobs?reset=1'), act = a => tell('/do?action=' + a);
+/** Our stand-in for Trakt: what it was told, and trakt({ playback: [...] }) for what another device did. */
+export const trakt = o => tell('/trakt' + (o ? `?did=${encodeURIComponent(JSON.stringify(o))}` : ''));
 export const all = async () => (await tell('/knobs')).knobs, knob = async n => { const k = (await all()).find(k => k.name === n); if (!k) throw new Error(`no knob "${n}"`); return k.value; };
 export async function until(what, f, { t = 30000, every = 250 } = {}) {
   const end = Date.now() + t; let last;
@@ -77,7 +79,7 @@ export class Client {
   /** Playing, and at this place: a moment after a press the player still reports the old one. Then checks that it really moves. */
   async at(sec, { within = 15, t = 60000 } = {}) {
     const ok = async () => { const p = await this.player(); return p && p.playing && !p.loading && p.pos >= sec - 3 && p.pos <= sec + within && p; };
-    const p = await until(`${this.name} to be playing at ${sec}s`, ok, { t }); await sleep(2000); const q = await this.player(); if (!q || q.pos <= p.pos) throw new Error(`stuck at ${p.pos.toFixed(1)}s`); return q;
+    const p = await until(`${this.name} to be playing at ${sec}s`, ok, { t }); await sleep(2000); let q = await this.player(); for (let i = 0; this.phone && i < 4 && !(q?.pos > p.pos); i++) { await sleep(1500); q = await this.player(); } /* a phone's place is read from its picture, and that reading can miss */ if (!q || q.pos <= p.pos) throw new Error(`stuck at ${p.pos.toFixed(1)}s`); return q;
   }
   async back() { await this.send('back'); await until('the player to close', async () => !(await this.player()), { t: 10000 }); await sleep(800); }
   // Records every change the viewer would notice.

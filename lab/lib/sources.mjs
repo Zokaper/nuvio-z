@@ -6,7 +6,7 @@ const M = n => { const p = `${HOME}/media/${n}`; return { p, size: fs.statSync(p
 export const G = { sizes: 'true', cut: false, block: false, slowReal: 0, addon: 'ok', addonDelay: 300, order: ['a', 'b', 'c', 'd'], subs: 'good,late,early,drift,wrong', subMode: 'ok' };
 // shape: q = ?token&expires, p = token in the path, r = fixed address that redirects to a path one
 const mk = (id, media, shape, res, group, gb) => ({ id, media, shape, res, group, gb, mode: 'ok', bps: 0, trunc: 0, gen: 1, delay: 0 });
-export const SRC = { a: mk('a', 'A.mkv', 'p', '1080p', 'AAA', 2.0), b: mk('b', 'B.mkv', 'p', '1080p', 'BBB', 1.3), c: mk('c', 'B.mkv', 'q', '720p', 'CCC', 1.1), d: mk('d', 'B.mkv', 'r', '720p', 'DDD', 1.0), y: mk('y', 'CH.mkv', 'p', '1080p', 'YYY', 2.2), x: mk('x', 'CUT.mkv', 'p', '1080p', 'XXX', 1.3) };
+export const SRC = { a: mk('a', 'A.mkv', 'p', '1080p', 'AAA', 2.0), b: mk('b', 'B.mkv', 'p', '1080p', 'BBB', 1.3), c: mk('c', 'B.mkv', 'q', '720p', 'CCC', 1.1), d: mk('d', 'B.mkv', 'r', '720p', 'DDD', 1.0), y: mk('y', 'CH.mkv', 'p', '1080p', 'YYY', 2.2), x: mk('x', 'CUT.mkv', 'p', '1080p', 'XXX', 1.3), m: mk('m', 'MULTI.mkv', 'p', '1080p', 'MMM', 1.35) };
 const open = new Map(); // socket -> src id
 const all = new Set();
 const track = s => { if (all.has(s)) return; all.add(s); s.on('close', () => all.delete(s)); s.on('error', () => s.destroy()); };
@@ -95,7 +95,7 @@ export function ctl(u, r) {
   if (o.addonDelay) G.addonDelay = +o.addonDelay; if (o.order) G.order = [...o.order]; if ('slowReal' in o) G.slowReal = +o.slowReal;
   if ('block' in o) G.block = o.block === '1';
   
-  if (o.reset) { for (const x of Object.values(SRC)) Object.assign(x, { mode: 'ok', bps: 0, trunc: 0, delay: 0, shape: { a: 'p', b: 'p', c: 'q', d: 'r', x: 'p', y: 'p' }[x.id] }); Object.assign(G, { cut: false, block: false, addon: 'ok', addonDelay: 300, order: ['a', 'b', 'c', 'd'], subMode: 'ok', subs: 'good,late,early,drift,wrong' }); SRC.a.shape = SRC.b.shape = 'p'; }
+  if (o.reset) { for (const x of Object.values(SRC)) Object.assign(x, { mode: 'ok', bps: 0, trunc: 0, delay: 0, shape: { a: 'p', b: 'p', c: 'q', d: 'r', x: 'p', y: 'p', m: 'p' }[x.id] }); Object.assign(G, { cut: false, block: false, addon: 'ok', addonDelay: 300, order: ['a', 'b', 'c', 'd'], subMode: 'ok', subs: 'good,late,early,drift,wrong' }); SRC.a.shape = SRC.b.shape = 'p'; }
   log('CTL', u.search); json(r, { G, SRC: Object.values(SRC).map(x => `${x.id}:${x.shape}:${x.mode}:g${x.gen}:bps${x.bps}:tr${x.trunc}`), open: [...open.values()] });
 }
 

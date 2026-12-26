@@ -13,7 +13,7 @@ function agent() {
 export async function up(lanes = [LANE]) {
   for (const f of ['A.mkv', 'B.mkv', 'CH.mkv', 'CUT.mkv']) if (!fs.existsSync(`${HOME}/media/${f}`)) throw new Error(`missing test film ${HOME}/media/${f}`);
   agent(); // Whole constants of the build, and what they become: the two servers, and the start-with-Windows key so no test touches the real one.
-  fs.writeFileSync(`${HOME}/swaps.txt`, [['https://api.nuvio.tv', 'http://127.0.0.1:18400'], ['https://api.zokaper.cc', 'http://127.0.0.1:18401'], ['Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'Software\\NuvioLab\\Run']].map(l => l.join('\t')).join('\n'));
+  fs.writeFileSync(`${HOME}/swaps.txt`, [['https://api.nuvio.tv', 'http://127.0.0.1:18400'], ['https://api.zokaper.cc', 'http://127.0.0.1:18401'], ['https://api.trakt.tv', 'http://127.0.0.1:18400'], ['Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'Software\\NuvioLab\\Run']].map(l => l.join('\t')).join('\n'));
   fs.writeFileSync(`${HOME}/functions.env`, 'NUVIO_OFFICIAL_URL=http://host.docker.internal:18400\nNUVIO_OFFICIAL_ANON_KEY=lab\n');
   if (!await ok(() => run('docker', ['info']))) { console.log('starting Docker'); back('C:/Program Files/Docker/Docker/Docker Desktop.exe', [], 'docker.log'); await until('Docker', () => ok(() => run('docker', ['info'])), { t: 180000, every: 3000 }); }
   if (!await ok(() => run('docker', ['exec', 'supabase_db_nuvio-z-backend', 'pg_isready']))) { console.log('starting the private backend'); run('supabase', ['start'], { cwd: BACKEND, shell: true }); }
@@ -26,7 +26,7 @@ export async function up(lanes = [LANE]) {
 }
 /** The fake servers of one lane, started again when their code has changed since. */
 async function servers(lane) {
-  const at = `http://127.0.0.1:${port(18200, lane)}`, about = () => get(at + '/about', 3000).catch(() => null), code = createHash('sha1').update(['server', 'sources', 'accounts', 'knobs', 'lane'].map(f => fs.readFileSync(`${here}/lib/${f}.mjs`, 'utf8').replaceAll('\r', '')).join()).digest('hex');
+  const at = `http://127.0.0.1:${port(18200, lane)}`, about = () => get(at + '/about', 3000).catch(() => null), code = createHash('sha1').update(['server', 'sources', 'accounts', 'knobs', 'lane', 'trakt'].map(f => fs.readFileSync(`${here}/lib/${f}.mjs`, 'utf8').replaceAll('\r', '')).join()).digest('hex');
   if ((await about())?.code === code) return;
   run('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${port(18200, lane)} -State Listen -ErrorAction SilentlyContinue | % { Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)" } | ? { $_.CommandLine -match 'lab.lib.server\.mjs' } | % { Stop-Process -Id $_.ProcessId -Force }; exit 0`]); await sleep(500);
   console.log(`starting the fake servers${lane ? ` of lane ${lane}` : ''}`); const env = { ...process.env, LAB_HOME: HOME, LAB_LANE: String(lane) }; delete env.LAB_DEVICE;
@@ -43,7 +43,7 @@ export function buildPhone() {
   const t0 = Date.now();
   const main = process.env.LAB_MOBILE || path.resolve(here, '..'), tree = path.join(path.dirname(main), 'lab-mobile'), g = (...a) => run('git', ['-C', main, ...a]).trim(), commit = g('rev-parse', 'HEAD');
   if (!fs.existsSync(tree)) g('worktree', 'add', '--detach', tree, commit); else { run('git', ['-C', tree, 'checkout', '-q', '--', 'androidApp/build.gradle.kts']); run('git', ['-C', tree, 'checkout', '-q', '--detach', commit]); }
-  fs.writeFileSync(path.join(tree, 'local.properties'), [`sdk.dir=${process.env.LOCALAPPDATA.replaceAll('\\', '/')}/Android/Sdk`, 'NUVIO_SUPABASE_URL=http://127.0.0.1:18400', 'NUVIO_SUPABASE_ANON_KEY=lab', 'NUVIO_Z_BACKEND_URL=http://127.0.0.1:18401', 'NUVIO_Z_SUPABASE_PUBLISHABLE_KEY=lab'].join('\n'));
+  fs.writeFileSync(path.join(tree, 'local.properties'), [`sdk.dir=${process.env.LOCALAPPDATA.replaceAll('\\', '/')}/Android/Sdk`, 'NUVIO_SUPABASE_URL=http://127.0.0.1:18400', 'NUVIO_SUPABASE_ANON_KEY=lab', 'NUVIO_Z_BACKEND_URL=http://127.0.0.1:18401', 'NUVIO_Z_SUPABASE_PUBLISHABLE_KEY=lab', 'TRAKT_CLIENT_ID=lab', 'TRAKT_CLIENT_SECRET=lab', 'TRAKT_REDIRECT_URI=nuvio://auth/trakt'].join('\n'));
   const f = path.join(tree, 'androidApp/build.gradle.kts'), t = fs.readFileSync(f, 'utf8'); if (!t.includes('"com.nuvio.app.z.debug"')) throw new Error('the app id moved in androidApp/build.gradle.kts'); fs.writeFileSync(f, t.replace('applicationId.set("com.nuvio.app.z.debug")', 'applicationId.set("com.nuvio.app.z.lab")'));
   execFileSync('.\\gradlew.bat', [':androidApp:assembleFullDebug', ...memory(), '--no-daemon', '--console=plain', '-q'], { cwd: tree, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: 'C:/Program Files/Android/Android Studio/jbr', ANDROID_HOME: `${process.env.LOCALAPPDATA}/Android/Sdk` } }); closeCompiler(t0);
   const out = path.join(tree, 'androidApp/build/outputs/apk/full/debug'), apk = fs.readdirSync(out).find(f => f.endsWith('.apk')); fs.mkdirSync(`${HOME}/phone`, { recursive: true }); fs.copyFileSync(path.join(out, apk), `${HOME}/phone/nuvio-lab.apk`); fs.writeFileSync(`${HOME}/phone/from.json`, JSON.stringify({ commit: commit.slice(0, 9) })); console.log(`phone build ready: ${commit.slice(0, 9)}`);
@@ -52,7 +52,9 @@ export function buildPhone() {
 export function build(keep) {
   const t0 = Date.now();
   const at = { commit: git('rev-parse', '--short', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), changes: changes(), when: new Date().toString().slice(0, 21) }; console.log(`building ${DESKTOP} (${at.commit})`);
-  execFileSync('.\\gradlew.bat', [':composeApp:createReleaseDistributable', ...memory(), '--no-daemon', '--console=plain', '-q'], { cwd: DESKTOP, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: jdk(), NUVIO_DESKTOP_DEBUG_CHANNEL: 'true' } }); closeCompiler(t0);
+  // Without a key the app hides Trakt. This one is made up and only our stand-in accepts it; the file goes back as it was.
+  const keys = path.join(DESKTOP, 'local.properties'), was = fs.readFileSync(keys); if (!/^TRAKT_CLIENT_ID=./m.test(was)) fs.appendFileSync(keys, '\nTRAKT_CLIENT_ID=lab\nTRAKT_CLIENT_SECRET=lab\n');
+  try { execFileSync('.\\gradlew.bat', [':composeApp:createReleaseDistributable', ...memory(), '--no-daemon', '--console=plain', '-q'], { cwd: DESKTOP, shell: true, stdio: 'inherit', env: { ...process.env, JAVA_HOME: jdk(), NUVIO_DESKTOP_DEBUG_CHANNEL: 'true' } }); } finally { fs.writeFileSync(keys, was); closeCompiler(t0); }
   const made = path.join(DESKTOP, 'composeApp/build/compose/binaries/main-release/app/Nuvio Z Debug'); if (!fs.existsSync(made)) throw new Error('the build made no app');
   if (keep !== '--keep-old' && fs.existsSync(`${HOME}/build`)) { fs.rmSync(`${HOME}/base`, { recursive: true, force: true }); fs.renameSync(`${HOME}/build`, `${HOME}/base`); }
   fs.rmSync(`${HOME}/build`, { recursive: true, force: true }); fs.cpSync(made, `${HOME}/build/Nuvio Z Debug`, { recursive: true }); fs.writeFileSync(`${HOME}/build/from.json`, JSON.stringify(at)); console.log(`ready: ${built()}`);

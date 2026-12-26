@@ -27,7 +27,7 @@ export async function before(email, { at = [], seen = [], saved = [], length = 4
 export async function carryOn(c, title) { await c.see('Continue Watching', { t: 60000 }); await sleep(2500); await c.click(t => t.find(n => (n.name === title || n.desc === title) && n.cw > 150 && (c.phone || /focusable/.test(n.st))), { t: 60000, label: `${title} in Continue Watching` }); }
 export async function enter(c, email) {
   await c.signIn(email); let skipped = false, home = 0; // a new account is always welcomed, sometimes only once Home has been there for a while
-  await until('Home', async () => { const t = await c.texts(); if (t.includes('Skip for now')) { await c.click('Skip for now'); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
+  await until('Home', async () => { const t = await c.texts(); const no = ['Skip for now', 'Not now'].find(w => t.includes(w)); /* a new account, or an old one on a new device */ if (no) { await c.click(no); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
   await sleep(1500); // the sheet takes a second to go, and swallows what is pressed behind it until then
 }
 /** Search for a series and open its page. Films with the same name come first in the results, so look under the series heading. */
@@ -52,3 +52,21 @@ export const gap = async (a, b) => { const [p, q] = await Promise.all([a.player(
 export const together = async (a, b) => { const [p, q] = await Promise.all([a.player(), b.player()]); return p?.playing && q?.playing && !p.loading && !q.loading ? Math.abs(p.pos - q.pos) : Infinity; };
 /** The words on a friend's live card: one label on Windows, separate lines on a phone. */
 export const live = (c, name) => c.phone ? `${name} is watching` : new RegExp(`^LIVE, ${name[0]}, ${name} is`);
+/** Opens a page of Settings: page(c, 'Account'). Windows sorts them under headings, the phones have one list. */
+const UNDER = { Account: /^Profile & social/, Social: /^Profile & social/, Trakt: /^Content & services/, 'Switch Profile': /^Profile & social/, 'Run Initial Setup again': /^Setup & about/ };
+export async function page(c, ...names) {
+  await c.click(c.ios ? 'Profile' : 'Settings'); await sleep(800); if (!c.phone && UNDER[names[0]]) await c.click(UNDER[names[0]]);
+  for (const n of names) { await c.click(new RegExp(`^${n}(,|$)`)); await sleep(700); }
+}
+/** Back to where the tabs are, from any page. */
+export async function home(c) { for (let i = 0; i < 6; i++) { if (await c.has('Library') && await c.has('Home')) break; const b = await c.find(/^(Back|BackButton)$/); if (b) await c.click(/^(Back|BackButton)$/, { t: 3000 }).catch(() => {}); else await c.key('ESCAPE'); await sleep(700); } await c.click('Home'); await sleep(800); }
+/** Leaves a title's page for the page before it. */
+export async function leave(c) { if (c.ios) return c.click(/^(BackButton|Search|Library|Home)$/, { scroll: false }); if (c.phone) return c.key('ESCAPE'); return c.click('Back'); }
+/** A button of a title's page that sits behind the three dots. */
+export async function more(c, word) { if (!await c.has(word)) { await c.click('More actions'); await sleep(700); } await c.click(word); await sleep(1200); }
+/** Search for a film and open its page. */
+export async function openFilm(c, title) {
+  await c.click('Search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' }); await sleep(2500);
+  const open = () => c.click(t => { const h = t.find(x => /^Popular • Movies$/.test(x.name || '')); return h && t.find(x => (x.name === title || x.desc === title) && x.ch > 100 && x.y > h.y); }, { label: `the film ${title}` });
+  await open(); if (!await c.see(/^(Play|Resume)/, { t: 8000 }).catch(() => null)) await open(); await c.see(/^(Play|Resume)/, { t: 20000 }); await sleep(800);
+}

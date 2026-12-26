@@ -1,6 +1,6 @@
 // Every setting of the lab, in one list. Add a line here and it exists everywhere: `lab set`, `run --set`, `run --sweep`,
 // x.set() in a scenario, and the page at http://127.0.0.1:18200/. A knob either turns something (`turn`) or is just read by scenarios.
-import { SRC, G, dropSource } from './sources.mjs'; import { F } from './accounts.mjs';
+import { SRC, G, dropSource } from './sources.mjs'; import { F } from './accounts.mjs'; import { TR } from './trakt.mjs';
 export const NAMES = ['ana', 'ben', 'cyd', 'dia'];
 export const nets = {}, Z = { mode: 'ok', delay: 0, jitter: 0 }, knobs = {}, pinned = {};
 const SOURCE_MODES = ['ok', 'freeze', 'refuse', 'hang', 'hangbody', '403', '404', '500', '503', 'html', 'empty', 'garbage', 'loop'];
@@ -21,7 +21,7 @@ for (const k of ['a', 'b', 'c', 'd']) {
   add(`${k}.speed`, 0, 'megabits per second (0 = no limit)', v => { s.bps = v * 125000; });
   add(`${k}.delay`, 0, 'ms before it answers', v => { s.delay = v; });
 }
-add('sources.order', 'abcd', 'which sources the add-on lists, best first (y has chapters, x is another cut)', v => { G.order = [...v]; });
+add('sources.order', 'abcd', 'which sources the add-on lists, best first (y has chapters, x is another cut, m has Japanese and English sound and five subtitles)', v => { G.order = [...v]; });
 add('sources.subtitles', 'good,late,early,drift,wrong', 'subtitle files it offers', v => { G.subs = v; });
 add('sources.sizes', 'true', 'the size it states for each file: the real one, or rounded to 0.1 GB, which is up to 3% off', v => { G.sizes = v; }, ['true', 'rounded']);
 add('addon.mode', 'ok', 'the add-on itself', v => { G.addon = v; }, ['ok', 'hang', 'empty', '500']);
@@ -31,6 +31,8 @@ add('backend.delay', 0, 'ms added to each request', v => { Z.delay = v; });
 add('account.mode', 'ok', 'the Nuvio account server', v => { F.mode = v; }, ['ok', '500', 'hang', '401']);
 add('account.delay', 0, 'ms added to each request', v => { F.delay = v; });
 add('account.token', 3600, 'seconds a sign-in stays valid before it must be renewed', v => { F.ttl = v; });
+add('sources.subtitle-mode', 'ok', 'what its subtitle files do when they are asked for', v => { G.subMode = v; }, ['ok', '404', '500', 'hang']);
+add('trakt.mode', 'ok', 'Trakt', v => { TR.mode = v; }, ['ok', '500', 'hang', '401']);
 // Read by scenarios.
 add('playback', 'Instant', 'playback mode the clients use', null, ['Instant', 'Streamlined', 'Classic']);
 add('show', 'The Mentalist', 'series they open');
