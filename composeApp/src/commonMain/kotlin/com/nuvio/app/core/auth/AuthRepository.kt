@@ -39,6 +39,8 @@ object AuthRepository {
     private val coordinator = AuthSessionCoordinator(SupabaseAuthSessionPort) { message -> log.i { message } }
     val state = coordinator.state
     val error = coordinator.error
+    /** See [AuthSessionCoordinator.signingOut]. */
+    val signingOut = coordinator.signingOut
 
     fun initialize() = synchronized(lifecycleLock) {
         if (initialized) return

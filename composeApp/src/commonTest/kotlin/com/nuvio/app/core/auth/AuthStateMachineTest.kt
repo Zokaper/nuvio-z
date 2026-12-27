@@ -321,6 +321,23 @@ class AuthStateMachineTest {
         assertEquals(AppGateTransitionDecision.ShowAuth, decision)
     }
 
+    /** 2026-12-26: "Sign out" went in again with the profile being removed, and the setup wizard opened. */
+    @Test
+    fun signingOutNeverGoesInWithTheLeavingProfiles() {
+        fun decide(isSigningOut: Boolean, profiles: List<NuvioProfile>) = AuthStateMachine.decideAppGateTransition(
+            currentGateScreen = "Main",
+            authState = AuthState.Unauthenticated,
+            cachedProfiles = profiles,
+            isOnline = true,
+            isSigningOut = isSigningOut,
+        )
+        val leaving = listOf(NuvioProfile(id = "p1", name = "Main Profile", profileIndex = 1))
+        assertEquals(AppGateTransitionDecision.StayOnCurrent, decide(isSigningOut = true, leaving))
+        assertEquals(AppGateTransitionDecision.ShowAuth, decide(isSigningOut = true, emptyList()))
+        // A login lost by itself still keeps the cached profiles usable.
+        assertTrue(decide(isSigningOut = false, leaving) is AppGateTransitionDecision.EnterProfileGate)
+    }
+
     @Test
     fun blankUserIdSignOnFailsExplicitly() {
         val initial = AuthStateMachine.onInitialize(savedAnonId = null)

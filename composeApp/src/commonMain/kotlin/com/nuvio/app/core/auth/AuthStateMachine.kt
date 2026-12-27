@@ -529,7 +529,12 @@ internal object AuthStateMachine {
         authState: AuthState,
         cachedProfiles: List<NuvioProfile>,
         isOnline: Boolean,
+        isSigningOut: Boolean = false,
     ): AppGateTransitionDecision {
+        // The profiles still here are the ones being removed. Going in with them opened the setup wizard.
+        if (isSigningOut && authState is AuthState.Unauthenticated && cachedProfiles.isNotEmpty()) {
+            return AppGateTransitionDecision.StayOnCurrent
+        }
         val hasCachedProfileAccess = cachedProfiles.isNotEmpty() && authState !is AuthState.Authenticated
         val allowCachedProfileAccess = hasCachedProfileAccess && (!isOnline || currentGateScreen != "Auth")
 

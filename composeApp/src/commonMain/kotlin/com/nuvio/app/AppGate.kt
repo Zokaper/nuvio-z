@@ -693,7 +693,8 @@ internal fun AppGate(
     // Here, not in `MainAppContent`, because this gate owns the runtime on every platform (on iOS
     // the content instances do not). An explicit sign-out never gets here: it wipes the cached
     // profiles and the gate leaves `Main` for `Auth` inside the delay.
-    val signedOutOnMain = authState is AuthState.Unauthenticated && gateScreen == AppGateScreen.Main.name
+    val signingOut by AuthRepository.signingOut.collectAsStateWithLifecycle()
+    val signedOutOnMain = authState is AuthState.Unauthenticated && !signingOut && gateScreen == AppGateScreen.Main.name
     LaunchedEffect(ownsAppRuntime, signedOutOnMain) {
         if (!ownsAppRuntime || !signedOutOnMain) return@LaunchedEffect
         delay(1_500)
@@ -705,7 +706,7 @@ internal fun AppGate(
         )
     }
 
-    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles) {
+    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles, signingOut) {
         val currentAuth = authState
         val cachedProfiles = profileState.profiles
         val authDesc = safeAuthStateDescription(currentAuth)
@@ -716,6 +717,7 @@ internal fun AppGate(
             authState = currentAuth,
             cachedProfiles = cachedProfiles,
             isOnline = networkStatusUiState.condition == NetworkCondition.Online,
+            isSigningOut = signingOut,
         )
 
         when (decision) {

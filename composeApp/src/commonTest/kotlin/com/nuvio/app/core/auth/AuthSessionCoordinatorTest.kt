@@ -93,6 +93,21 @@ class AuthSessionCoordinatorTest {
         assertEquals(1, port.wipes)
     }
 
+    @Test fun signingOutLastsUntilTheAccountsDataIsGone() = runTest {
+        val port = Port().also { it.session = session("A") }
+        val auth = AuthSessionCoordinator(port).also { it.initialize(); it.authenticated(port.session!!) }
+        val finish = CompletableDeferred<Unit>()
+        port.signOutHook = { finish.await() }
+        val logout = launch { auth.signOut("failure") }
+        runCurrent()
+        assertEquals(AuthState.Unauthenticated, auth.state.value)
+        assertEquals(0, port.wipes)
+        assertTrue(auth.signingOut.value)
+        finish.complete(Unit); logout.join()
+        assertEquals(1, port.wipes)
+        assertEquals(false, auth.signingOut.value)
+    }
+
     @Test fun staleRefreshFailureChecksCurrentCapturedTokenWithoutUsingOldCause() = runTest {
         val port = Port()
         val auth = AuthSessionCoordinator(port).also { it.initialize() }

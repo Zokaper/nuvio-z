@@ -61,6 +61,14 @@ internal class AuthSessionCoordinator(
     private val mutableError = MutableStateFlow<String?>(null)
     val error = mutableError.asStateFlow()
 
+    private val mutableSigningOut = MutableStateFlow(false)
+
+    /**
+     * True from the tap on "Sign out" until this account's data is gone. [state] says signed out right away, so
+     * whoever acts on that alone still finds the profiles of the account that is leaving.
+     */
+    val signingOut = mutableSigningOut.asStateFlow()
+
     fun initialize() = synchronized(lock) {
         machine = AuthStateMachine.onInitialize(port.loadAnonymousId(), machine.currentEpoch + 1)
         acceptedSession = null
@@ -201,6 +209,15 @@ internal class AuthSessionCoordinator(
 
     suspend fun signOut(failureMessage: String, serverSwitch: Boolean = false): Result<Unit> {
         val epoch = begin { InFlightAuthIntent.SignOut(it) }
+        mutableSigningOut.value = true
+        try {
+            return signOutAs(epoch, failureMessage, serverSwitch)
+        } finally {
+            mutableSigningOut.value = false
+        }
+    }
+
+    private suspend fun signOutAs(epoch: Long, failureMessage: String, serverSwitch: Boolean): Result<Unit> {
         synchronized(lock) {
             if (owns(epoch)) {
                 acceptedSession = null
