@@ -287,6 +287,8 @@ private class NativeTaskContext(
     var reportedFirstBytes: Boolean = false,
     /** When the last byte arrived; any `didWriteData`, unthrottled. Probe only. */
     var lastByteAtEpochMs: Long = 0L,
+    /** The furthest this link got. The refusal of a dead link counts as the task's bytes too, all seven of them. */
+    var furthestBytes: Long = 0L,
 )
 
 /** What became of a finished piece. */
@@ -834,6 +836,7 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
         }
         val now = DownloadsClock.nowEpochMs()
         context.lastByteAtEpochMs = now
+        context.furthestBytes = maxOf(context.furthestBytes, written)
         snapshotConcurrency("progress")
         if (now - context.lastProgressAtEpochMs >= NATIVE_PROGRESS_INTERVAL_MS ||
             (total != null && written >= total)
@@ -876,7 +879,7 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
             "bytes" to downloadTask.countOfBytesReceived,
         )
         if (statusCode !in 200..299) {
-            val lost = context.lastProgressBytes - (metadata.piece?.start ?: 0L)
+            val lost = context.furthestBytes - (metadata.piece?.start ?: 0L)
             IosPieceTransfer.pieceBytesAfterLoss(lost)?.let { pieceBytesById[metadata.downloadId] = it }
             finalized("http_status", "http" to statusCode, "lost" to lost)
             context.fail(failureReasonForHttpStatus(statusCode), runBlocking {
