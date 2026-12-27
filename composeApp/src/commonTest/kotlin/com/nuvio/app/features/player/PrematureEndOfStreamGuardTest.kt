@@ -236,6 +236,44 @@ class PrematureEndOfStreamGuardTest {
     }
 
     @Test
+    fun theOldFilesEndIsNotTheEndOfTheNewLink() {
+        // iPhone, 2026-12-27: six minutes in, the link broke; the engine still stood at the old file's end when the
+        // new link took over, before its controller was back, and the episode was marked watched.
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate("https://host/one", playing(359_851L), nowMs = 0L, seeks = seeks)
+        val fail = assertIs<Decision.Fail>(guard.evaluate("https://host/one", ended(durationMs), nowMs = 250L, seeks = seeks))
+        assertEquals(359_851L, fail.positionMs)
+
+        assertEquals(Decision.Suppress, guard.evaluate("https://host/two", ended(durationMs), nowMs = 700L, seeks = null))
+        assertEquals(0L, guard.placeMs)
+        // Letting go of it, it can stand there without calling it the end.
+        assertEquals(Decision.Suppress, guard.evaluate("https://host/two", playing(durationMs - 40L), nowMs = 950L, seeks = null))
+        assertEquals(Decision.Pass, guard.evaluate("https://host/two", loading(0L), nowMs = 1_200L, seeks = seeks))
+        assertEquals(Decision.Pass, guard.evaluate("https://host/two", playing(359_851L), nowMs = 1_450L, seeks = seeks))
+        guard.evaluate("https://host/two", playing(durationMs - 5_000L), nowMs = 2_800_000L, seeks = seeks)
+        assertEquals(Decision.Pass, guard.evaluate("https://host/two", ended(durationMs), nowMs = 2_805_000L, seeks = seeks))
+    }
+
+    @Test
+    fun aFinishedEpisodeSaysNothingAboutTheNextOne() {
+        val guard = PrematureEndOfStreamGuard()
+        guard.evaluate("https://host/e1", playing(durationMs - 1_000L), nowMs = 0L, seeks = PlayerSeekLog())
+        assertEquals(Decision.Pass, guard.evaluate("https://host/e1", ended(durationMs), nowMs = 1_000L, seeks = PlayerSeekLog()))
+        assertEquals(Decision.Suppress, guard.evaluate("https://host/e2", ended(durationMs), nowMs = 1_250L, seeks = null))
+    }
+
+    @Test
+    fun aFalseEndStaysFalseWhenThePlayerIsClosed() {
+        // The second sighting: back was pressed, the controller was gone, and with it the seeks the end was judged by.
+        val guard = PrematureEndOfStreamGuard()
+        guard.evaluate(source, playing(600_186L), nowMs = 0L, seeks = PlayerSeekLog())
+        assertIs<Decision.Fail>(guard.evaluate(source, ended(durationMs), nowMs = 250L, seeks = PlayerSeekLog()))
+        assertEquals(Decision.Suppress, guard.evaluate(source, ended(durationMs), nowMs = 750L, seeks = null))
+        assertEquals(600_186L, guard.placeMs)
+    }
+
+    @Test
     fun watchingTheLastSecondsIsLeftAlone() {
         val guard = PrematureEndOfStreamGuard()
         val seeks = PlayerSeekLog()

@@ -25,6 +25,12 @@ import kotlin.time.TimeSource
  * such an end it can say for one report that it is neither loading nor ended, still at the duration; taken for
  * the viewer's place, that made the next end look real (2026-12-26), so it is held back like the end itself.
  *
+ * **A new link does not clear the old file's end by itself.** For a report or two the engine still stands at the
+ * end of the file it is letting go of, and the player has no controller to ask for its seeks. Judged as the new
+ * link's own, that end looked real and marked episodes watched after ten minutes (iPhone, 2026-12-27). So the end
+ * the last link stood at is held back until the engine reports anything else, and an engine known to keep its
+ * seeks is judged like one while its controller is away.
+ *
  * An end far short of the duration is therefore treated as a failure: the snapshot is masked
  * (still loading, not ended) so nothing downstream marks the item complete, a bounded number of
  * seeks back to the last position re-open the stream, and when those run out the caller fails
@@ -79,6 +85,11 @@ internal class PrematureEndOfStreamGuard(
     private var mayHavePlayedMs = 0L
     private var wentUnseen = false
 
+    /** The end the file before this one was left at, until the engine has let go of it. */
+    private var leftoverEnd: PlayerPlaybackSnapshot? = null
+    private var lastReport: PlayerPlaybackSnapshot? = null
+    private var knowsSeeks = false
+
     /** Where the viewer is, whatever the engine claims while an end is being held back. */
     var placeMs = 0L
         private set
@@ -89,7 +100,16 @@ internal class PrematureEndOfStreamGuard(
         nowMs: Long,
         seeks: PlayerSeekLog? = null,
     ): Decision {
-        if (sourceKey != this.sourceKey) reset(sourceKey, seeks?.last)
+        if (sourceKey != this.sourceKey) {
+            leftoverEnd = lastReport?.takeIf { this.sourceKey != null && it.isAtTheEnd() } ?: leftoverEnd
+            reset(sourceKey, seeks?.last)
+        }
+        lastReport = snapshot
+        leftoverEnd?.let { end ->
+            if (snapshot.isAtTheEnd() && abs(snapshot.durationMs - end.durationMs) <= SAME_END_MS) return Decision.Suppress
+            leftoverEnd = null
+        }
+        if (seeks != null) knowsSeeks = true
         notePassingTime(snapshot, nowMs)
         val seek = seeks?.last
         if (seek != null && seek !== seenSeek) {
@@ -100,7 +120,7 @@ internal class PrematureEndOfStreamGuard(
         }
 
         if (!snapshot.isEnded) {
-            if (seeks != null && !isShortOfTheEnd(snapshot) && jumpedToTheEnd(snapshot)) {
+            if (knowsSeeks && !isShortOfTheEnd(snapshot) && jumpedToTheEnd(snapshot)) {
                 placeMs = intendedMs() ?: snapshot.positionMs
                 return Decision.Suppress
             }
@@ -120,9 +140,9 @@ internal class PrematureEndOfStreamGuard(
             return Decision.Pass
         }
 
-        val jumped = seeks != null && jumpedToTheEnd(snapshot)
+        val jumped = knowsSeeks && jumpedToTheEnd(snapshot)
         // Reading a file on this device cannot be cut short, and a player that keeps no seeks reports its own errors.
-        val isCutTail = !jumped && !isPremature(snapshot) && seeks != null && isShortOfTheEnd(snapshot) &&
+        val isCutTail = !jumped && !isPremature(snapshot) && knowsSeeks && isShortOfTheEnd(snapshot) &&
             !LocalPlaybackPolicy.isLocalSource(sourceKey) && !tailCuts.isSameEnd(snapshot, sourceKey)
         if (!jumped && !isPremature(snapshot) && !isCutTail) return Decision.Pass
         val isLost = jumped || !seekHasLanded
@@ -217,6 +237,7 @@ internal class PrematureEndOfStreamGuard(
         recoveryStartedAtMs = null
         failed = false
         wasActive = true
+        knowsSeeks = false
     }
 
     companion object {
@@ -249,6 +270,10 @@ internal class PrematureEndOfStreamGuard(
                 snapshot.positionMs < snapshot.durationMs * COMPLETION_FRACTION
 
         private const val END_SLACK_MS = 10_000L
+        private const val SAME_END_MS = 1_000L
+
+        private fun PlayerPlaybackSnapshot.isAtTheEnd(): Boolean =
+            durationMs >= MIN_REAL_DURATION_MS && positionMs >= durationMs - END_SLACK_MS
 
         private fun isShortOfTheEnd(snapshot: PlayerPlaybackSnapshot): Boolean =
             snapshot.durationMs >= MIN_REAL_DURATION_MS && snapshot.positionMs < snapshot.durationMs - END_SLACK_MS

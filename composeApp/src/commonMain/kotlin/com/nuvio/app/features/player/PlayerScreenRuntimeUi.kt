@@ -1592,6 +1592,10 @@ internal fun PlayerScreenRuntime.requestBack() {
     // which pops the player and re-enters the stream route, and the surface must survive that
     // untouched. An explicit back is the one teardown that is unambiguously the user leaving.
     PlaybackLoadingController.closeAfterHandOff(reason = "player_user_back")
+    // Both outlive the player they work for: with it gone they called a good source dead, and the problem page
+    // opened over whatever the viewer had gone on to.
+    credentialRefreshJob?.cancel()
+    connectionCheckJob?.cancel()
     flushWatchProgress()
     val exitingController = playerLifecycleController
     args.onBack { afterRelease, releaseFailed ->
