@@ -141,4 +141,12 @@ class PlayerNextEpisodeTransitionTest {
         assertEquals(PlayerNextEpisodeFailureReason.EMPTY_RESULTS, empty.reason)
         assertEquals(PlayerNextEpisodeFailureReason.NO_SAFE_CANDIDATE, unsafe.reason)
     }
+
+    @Test
+    fun aPickedEpisodeOutlivesTheListTheAppCloses() {
+        val picked = PlayerNextEpisodeTransitionPolicy.begin(0L, "s1e1", "s1e3", PlayerNextEpisodeOrigin.MANUAL)
+        assertTrue(picked.outlivesItsList(closedByTheApp = true))
+        assertFalse(picked.outlivesItsList(closedByTheApp = false), "the viewer went back")
+        assertFalse(PlayerNextEpisodeTransition.Idle.outlivesItsList(closedByTheApp = true))
+    }
 }

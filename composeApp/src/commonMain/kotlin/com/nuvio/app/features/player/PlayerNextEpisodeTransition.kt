@@ -41,6 +41,10 @@ internal data class PlayerNextEpisodeTransition(
     fun isRequest(requestId: Long, targetVideoId: String): Boolean =
         this.requestId == requestId && this.targetVideoId == targetVideoId && isActive
 
+    /** The Windows page reports its list as closed even when the app closed it because an episode was picked. */
+    fun outlivesItsList(closedByTheApp: Boolean): Boolean =
+        closedByTheApp && origin == PlayerNextEpisodeOrigin.MANUAL && phase == PlayerNextEpisodePhase.RESOLVING
+
     fun shouldCountDown(): Boolean = origin == PlayerNextEpisodeOrigin.AUTOMATIC
 
     fun canAcceptManualTap(): Boolean = when {
