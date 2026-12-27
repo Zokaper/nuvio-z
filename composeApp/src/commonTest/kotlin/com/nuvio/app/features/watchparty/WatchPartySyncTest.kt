@@ -547,6 +547,26 @@ class WatchPartyBarrierTest {
         )
     }
 
+    /** The "playing" that follows a "buffering" is lost with the host's line; the film must not stop for it. */
+    @Test fun aHostWhoseOwnLineIsDownHoldsForNobody() {
+        val stalled = GuestBufferingWatch().observe("guest", WatchPartyStatus.buffering, partyNowMs = 0)
+        val held = stalled.advance(WatchPartyGuestBufferingGraceMs)
+        assertEquals(listOf("guest"), held.whileHearing(true).holdingProfiles)
+        assertEquals(emptyList(), held.whileHearing(false).holdingProfiles)
+        assertEquals(
+            emptyList(),
+            stalled.whileHearing(false).advance(WatchPartyGuestBufferingGraceMs).holdingProfiles,
+        )
+        // Back on the line, a guest who really is empty says so again.
+        assertEquals(
+            listOf("guest"),
+            held.whileHearing(false)
+                .observe("guest", WatchPartyStatus.buffering, partyNowMs = 5_000)
+                .advance(5_000 + WatchPartyGuestBufferingGraceMs)
+                .holdingProfiles,
+        )
+    }
+
     /** A member who goes on stalling keeps the instant they started, not the instant last seen. */
     @Test fun aContinuingStallKeepsItsStartingInstant() {
         val watch = GuestBufferingWatch()

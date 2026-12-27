@@ -561,6 +561,15 @@ data class GuestBufferingWatch(
         return if (absent.isEmpty()) this else absent.fold(this) { watch, profileId -> watch.forget(profileId) }
     }
 
+    /**
+     * Forgets who was buffering while the host's own line is down.
+     *
+     * A member's "playing" cannot arrive then, so an old "buffering" would stop the host's film for somebody who
+     * is fine. Members keep reporting, so one who really is empty is held again as soon as the line is back.
+     */
+    fun whileHearing(hearsMembers: Boolean): GuestBufferingWatch =
+        if (hearsMembers) this else resetKeepingStartupGrace()
+
     /** Extends (never shortens) the start-up grace of [profileIds] to [untilPartyMs]. */
     fun graceStartup(profileIds: Collection<String>, untilPartyMs: Long): GuestBufferingWatch {
         if (profileIds.isEmpty()) return this

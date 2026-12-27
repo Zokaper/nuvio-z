@@ -324,6 +324,11 @@ internal object WatchPartySync : PartyRealtimeTransport {
 
     fun holdingProfiles(): List<String> = advanceBufferWatch()
 
+    /** Whether what members say can reach this client right now. */
+    private fun hearsMembers(): Boolean =
+        ZSupabaseProvider.client.realtime.status.value == Realtime.Status.CONNECTED &&
+            peerChannel?.status?.value == RealtimeChannel.Status.SUBSCRIBED
+
     /**
      * Re-reads the stall watch on a clock, and republishes only when it actually moved.
      *
@@ -338,6 +343,11 @@ internal object WatchPartySync : PartyRealtimeTransport {
     ): List<String> {
         // Membership first: a member who has gone must stop being held before anything is decided.
         present?.let { bufferWatch = bufferWatch.retainOnly(it) }
+        val heard = bufferWatch.whileHearing(hearsMembers())
+        if (heard != bufferWatch) {
+            log.i { "own line is down: no longer holding for ${bufferWatch.holdingProfiles.joinToString { it.shortId() }.ifEmpty { "anyone" }}" }
+            bufferWatch = heard
+        }
         if (startingUp.isNotEmpty()) {
             bufferWatch = bufferWatch.graceStartup(startingUp, partyNowMs() + WatchPartyStartupStallGraceMs)
         }
