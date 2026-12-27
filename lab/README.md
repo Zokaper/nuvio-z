@@ -42,7 +42,7 @@ node lab.mjs test social --on windows,iphone --quick                        an a
 node lab.mjs run party --on iphone                                          one device
 ```
 
-**Tests begin signed in.** Signing in, the welcome page and choosing Instant took a third of every test, so the lab does that once per build and person, keeps what the app had stored (`lib/saved.mjs`), and puts it back at the start of each test. `--set start=fresh` signs in every time; `wrong-password`, `setup-wizard`, the public version and short sign-ins always do. Not on the iPhone yet: the tool can only remove its files so far.
+**Tests begin signed in.** Signing in, the welcome page and choosing Instant took a third of every test, so the lab does that once per build and person, keeps what the app had stored (`lib/saved.mjs`), and puts it back at the start of each test. `--set start=fresh` signs in every time; `wrong-password`, `setup-wizard`, the public version and short sign-ins always do. On the iPhone `lab_iphone.exe keep` and `put` copy the files over the cable.
 
 `run` is one pass on a good line, for while you write or repair something; `test` is what counts. Never use `run` for a verdict: on 2026-12-26 a whole day of testing went by on perfect connections that way.
 

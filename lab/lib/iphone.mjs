@@ -29,12 +29,12 @@ export class IPhone extends Client {
   async s(method, path, body) {
     if (/^\/(wda\/(tap|keys)|actions)$/.test(path)) { const front = (await call('GET', '/wda/activeAppInfo')).value?.bundleId; if (this.app && front !== this.app) { fs.writeFileSync(HANDS_OFF, new Date().toISOString()); throw new Error('the iPhone shows something else than the lab app (a notification was opened?). Nothing was pressed, and nothing more will be until its owner has looked'); } }
     return call(method, `/session/${session}${path}`, body); }
-  async start({ fresh = true } = {}) { if (fs.existsSync(HANDS_OFF)) throw new Error('hands off the iPhone until its owner has looked');
+  async start({ fresh = true, saved } = {}) { if (fs.existsSync(HANDS_OFF)) throw new Error('hands off the iPhone until its owner has looked');
     fs.mkdirSync(this.dir, { recursive: true }); for (const l of new Set(Object.values(LANES))) if (l !== LANE) await get(`http://127.0.0.1:${port(18200, l)}/iphone?close=1`, 3000).catch(() => {});
     const d = await get(`http://127.0.0.1:${port(18200)}/iphone?n=${this.n}`); if (d.error) throw new Error(d.error); await helper();
     this.app = installed()['com.nuvio.app.z.lab']?.id; if (!this.app) throw new Error('no lab app on the iPhone. See IPHONE.md');
     if ((await call('GET', '/wda/locked')).value) throw new Error('the iPhone is locked'); await this.clear();
-    await call('POST', '/session', { capabilities: { alwaysMatch: {} } }).then(r => { session = r.sessionId; }); await this.s('POST', '/wda/apps/terminate', { bundleId: this.app }); await sleep(600); if (fresh) bridge('wipe', this.app);
+    await call('POST', '/session', { capabilities: { alwaysMatch: {} } }).then(r => { session = r.sessionId; }); await this.s('POST', '/wda/apps/terminate', { bundleId: this.app }); await sleep(600); if (fresh) { bridge('wipe', this.app); if (saved) saved(this); }
     session = (await call('POST', '/session', { capabilities: { alwaysMatch: { bundleId: this.app, shouldWaitForQuiescence: false, forceAppLaunch: true, shouldTerminateApp: true } } })).sessionId;
     fs.writeFileSync(`${HOME}/iphone.session.json`, JSON.stringify([wda, session, this.app])); await this.s('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 60, defaultAlertAction: '' } });
     this.started = Date.now(); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(1500); return this;

@@ -4,7 +4,7 @@ A real iPhone on a cable to this PC. No Mac is needed for any of it.
 
 | Piece | What it does | State |
 | --- | --- | --- |
-| `lab_iphone.exe` | signs, installs, wipes and starts things on the phone; `syslog` shows what the phone thinks. Source: nuviozinstaller branch `claude/lab-iphone`, `core/examples/lab_iphone.rs`; copy the built exe to `%LOCALAPPDATA%\nuvio-lab` (rename the old one first, it may be running) | works |
+| `lab_iphone.exe` | signs, installs, wipes and starts things on the phone, keeps what the lab app has stored and puts it back (`keep`, `put`); `syslog` shows what the phone thinks. Source: nuviozinstaller branch `claude/lab-iphone`, `core/examples/lab_iphone.rs`; copy the built exe to `%LOCALAPPDATA%\nuvio-lab` (rename the old one first, it may be running) | works |
 | helper app | Appium's WebDriverAgent, presses the buttons and reads the screen. `wrap` turns their zip into `wda\helper.ipa` | works |
 | lab app | a published iPhone Debug with the two server addresses swapped for this PC's (equally long, so no rebuild): `lab-app` makes `ios\lab.ipa`, id `com.nuvio.app.z.lab` | works, made from the unpublished build of `3b03ecb20` |
 | `lib/iphone.mjs` | the same words as `Client`. The player is read from its buttons, and from the clock in the test film's picture while they are hidden (`lib/clock.mjs`) | works |
