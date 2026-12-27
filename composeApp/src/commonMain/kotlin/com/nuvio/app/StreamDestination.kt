@@ -121,6 +121,7 @@ import com.nuvio.app.features.watchparty.PartySourceDescriptorV2
 import com.nuvio.app.features.watchparty.toPartySourceDescriptor
 import com.nuvio.app.features.watchparty.PartyRealizationDecision
 import com.nuvio.app.features.watchparty.decidePartyRealization
+import com.nuvio.app.features.watchparty.isPartyStandIn
 import com.nuvio.app.features.watchparty.PartySourceRealizer
 import com.nuvio.app.features.watchparty.WatchPartyRepository
 import com.nuvio.app.features.watchparty.partyLaunchStillLive
@@ -228,6 +229,7 @@ internal fun buildP2pPlayerLaunch(
     playbackAttempt = autoPickAttempt,
     expectedRuntimeMinutes = launch.runtimeMinutes,
     partySourceDescriptor = stream.toPartySourceDescriptor(),
+    partyStandIn = isPartyStandIn(launch.partyContext?.targetFingerprint, stream.toPartySourceDescriptor()),
 )
 
 @Composable
@@ -1049,7 +1051,7 @@ internal fun StreamDestination(
                 qualitySheetDismissed = true
                 autoPlaybackStarting = true
                 partyRealizationKey?.let(PartySourceRealizer::resolving)
-                StreamsRepository.seedAutoPlayCandidates(decision.candidates.map { it.stream })
+                StreamsRepository.seedAutoPlayCandidates(decision.chain.map { it.stream })
             }
         }
     }
@@ -1460,6 +1462,7 @@ internal fun StreamDestination(
             playbackAttempt = autoPickAttempt,
             expectedRuntimeMinutes = launch.runtimeMinutes,
             partySourceDescriptor = safePartySource,
+            partyStandIn = isPartyStandIn(partyResolutionContext?.targetFingerprint, safePartySource),
         )
         if (playerSettings.playbackMode == PlaybackMode.INSTANT) {
             val openedFacts = playbackCandidates

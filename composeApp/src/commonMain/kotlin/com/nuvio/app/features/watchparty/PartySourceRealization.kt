@@ -67,8 +67,20 @@ sealed interface PartyRealizationDecision {
      */
     data object FallbackRequired : PartyRealizationDecision
 
-    /** The strict matcher found the host's release; these candidates may be resolved, in order. */
-    data class Resolve(val candidates: List<PlaybackSourceCandidate>) : PartyRealizationDecision
+    /**
+     * The strict matcher found the host's release; these candidates may be resolved, in order.
+     *
+     * [alternates] are other files of the same content, for when none of [candidates] will play. A member whose
+     * copy of the host's release was dead stood outside with three working sources behind it (2026-12-26).
+     */
+    data class Resolve(
+        val candidates: List<PlaybackSourceCandidate>,
+        val alternates: List<PlaybackSourceCandidate> = emptyList(),
+    ) : PartyRealizationDecision {
+        /** The order to open them in. The chain holds three, so room is kept for an alternate. */
+        val chain: List<PlaybackSourceCandidate>
+            get() = if (alternates.isEmpty()) candidates else candidates.take(MAX_EXACT_IN_CHAIN) + alternates
+    }
 }
 
 /**
@@ -86,8 +98,10 @@ fun decidePartyRealization(
     tiered == null ||
         tiered.tier == PartySourceMatchTier.None ||
         tiered.candidates.isEmpty() -> PartyRealizationDecision.FallbackRequired
-    else -> PartyRealizationDecision.Resolve(tiered.candidates.map { it.value })
+    else -> PartyRealizationDecision.Resolve(tiered.candidates.map { it.value }, tiered.alternates.map { it.value })
 }
+
+private const val MAX_EXACT_IN_CHAIN = 2
 
 /**
  * The readiness a member is genuinely in, derived from the work the realizer is actually doing.

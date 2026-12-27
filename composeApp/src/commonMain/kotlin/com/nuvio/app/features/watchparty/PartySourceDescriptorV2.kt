@@ -95,6 +95,8 @@ data class TieredPartySources<T>(
     val tier: PartySourceMatchTier,
     val candidates: List<PartySourceCandidate<T>>,
     val fallback: PartySourceCandidate<T>? = null,
+    /** Z: other files of the same content, best first. For when the host's release is here and will not play. */
+    val alternates: List<PartySourceCandidate<T>> = emptyList(),
 )
 
 private val PartyOriginIdRegex = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -159,8 +161,9 @@ fun <T> tierPartySourceCandidates(
         PartySourceMatchTier.ExactRelease,
         PartySourceMatchTier.EquivalentMedia,
     ).firstOrNull { !grouped[it].isNullOrEmpty() }
-    val fallback = grouped[PartySourceMatchTier.Fallback]
-        ?.maxWithOrNull(compareBy<PartySourceCandidate<T>> { it.normalRank }.thenBy { it.descriptor.releaseFingerprint })
+    val byRank = compareByDescending<PartySourceCandidate<T>> { it.normalRank }
+        .thenByDescending { it.descriptor.releaseFingerprint }
+    val fallback = grouped[PartySourceMatchTier.Fallback]?.minWithOrNull(byRank)
     return if (strongest == null) {
         TieredPartySources(PartySourceMatchTier.None, emptyList(), fallback)
     } else {
@@ -170,6 +173,10 @@ fun <T> tierPartySourceCandidates(
                 .distinctBy { it.descriptor }
                 .sortedWith(compareByDescending<PartySourceCandidate<T>> { it.normalRank }.thenBy { it.descriptor.releaseFingerprint }),
             fallback = fallback,
+            // What comes closest to the host's file first, then the member's own order.
+            alternates = PartySourceMatchTier.entries
+                .filter { it != PartySourceMatchTier.None && it.ordinal > strongest.ordinal }
+                .flatMap { tier -> grouped[tier].orEmpty().distinctBy { it.descriptor }.sortedWith(byRank) },
         )
     }
 }

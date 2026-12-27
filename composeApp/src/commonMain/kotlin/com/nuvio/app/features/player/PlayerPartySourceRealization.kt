@@ -15,7 +15,7 @@ import com.nuvio.app.features.watchparty.matchesPlayback
 internal fun initialPartySourceChoice(args: PlayerScreenArgs) = partyLocalSourceChoiceForLaunch(
     WatchPartyRepository.uiState.value.party,
     args.parentMetaId, args.videoId, args.partySourceDescriptor,
-    userSelectedSource = !args.automaticSourceSelection,
+    userSelectedSource = !args.automaticSourceSelection || args.partyStandIn,
 )
 
 internal fun PlayerScreenRuntime.recordLocalPartySourceChoice(stream: StreamItem, videoId: String = playbackSession.videoId) {
@@ -123,6 +123,7 @@ internal fun PlayerScreenRuntime.retainCurrentPartySource(party: WatchPartyState
         sourceFacts = activeSourceFacts,
         stream = activeStream,
         autoPickedWithFailureChain = activeSourceAutoPicked,
+        partyStandIn = partyLocalSourceChoice?.appliesTo(party, activePartySourceDescriptor) == true,
     )
     val retained = PartySourceRealizer.reusable(key)
     if (retained != null && retained.sourceUrl == launch.sourceUrl && retained.videoId == launch.videoId &&

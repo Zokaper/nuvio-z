@@ -68,6 +68,8 @@ data class PlayerLaunch(
      * band the user is reading does not change its mind about the file at the route change.
      */
     val sourceFacts: com.nuvio.app.features.downloads.SourceFacts? = null,
+    /** Z: opened in place of the party host's release, which would not play. The party keeps this member on it. */
+    val partyStandIn: Boolean = false,
     /** The route's attempt counter, so "attempt 2 of 3" survives the hand-off. */
     val playbackAttempt: Int = 1,
     /**

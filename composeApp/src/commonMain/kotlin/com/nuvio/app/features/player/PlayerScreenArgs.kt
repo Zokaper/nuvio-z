@@ -77,6 +77,8 @@ internal data class PlayerScreenArgs(
      * Gates "Prefer built-in subtitles", which must leave a hand-picked source alone.
      */
     val automaticSourceSelection: Boolean = false,
+    /** `PlayerLaunch.partyStandIn`. */
+    val partyStandIn: Boolean = false,
     val subtitleExtras: SubtitleRequestExtras? = null,
     val launchId: Long? = null,
     val sourceFilename: String? = null,

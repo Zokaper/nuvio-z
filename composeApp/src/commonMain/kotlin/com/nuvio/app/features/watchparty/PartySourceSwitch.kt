@@ -53,6 +53,10 @@ val PartyExactMatchTiers = setOf(
     PartySourceMatchTier.EquivalentMedia,
 )
 
+/** Whether a member resolving the party's source ended up on another file of the same content. */
+fun isPartyStandIn(target: PartySourceDescriptorV2?, opened: PartySourceDescriptorV2?): Boolean =
+    target != null && opened != null && partySourceMatchTier(target, opened) !in PartyExactMatchTiers
+
 /**
  * Whether this member may move the party to a different source.
  *

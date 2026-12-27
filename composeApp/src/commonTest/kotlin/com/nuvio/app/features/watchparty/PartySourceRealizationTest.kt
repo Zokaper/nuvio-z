@@ -55,6 +55,26 @@ class PartySourceRealizationTest {
         assertTrue(resolve.candidates.all { it.stream.name == match.stream.name })
     }
 
+    /** 2026-12-26: the host's release was here and dead, and the friend stayed outside with three others listed. */
+    @Test fun otherFilesFollowTheHostReleaseInCaseItIsDead() {
+        val decision = decidePartyRealization(
+            catalogueSettled = true,
+            tiered = tierPartyPlaybackSources(
+                host = descriptor(hostRelease),
+                candidates = listOf(candidate("Something.Else.2026.720p.mkv"), candidate(hostRelease)),
+                normalOrder = emptyList(),
+                selection = selection(),
+            ),
+        )
+        val resolve = assertIs<PartyRealizationDecision.Resolve>(decision)
+        assertEquals(candidate(hostRelease).stream.name, resolve.chain.first().stream.name)
+        assertEquals(candidate("Something.Else.2026.720p.mkv").stream.name, resolve.chain.last().stream.name)
+        assertEquals(2, resolve.chain.size)
+        // The party must leave the friend on it, not send them back to the dead one.
+        assertTrue(isPartyStandIn(descriptor(hostRelease), descriptor("Something.Else.2026.720p.mkv")))
+        assertEquals(false, isPartyStandIn(descriptor(hostRelease), descriptor(hostRelease)))
+    }
+
     @Test fun aSettledCatalogueWithoutTheHostReleaseRequiresFallbackRatherThanOpeningOne() {
         val decision = decidePartyRealization(
             catalogueSettled = true,
