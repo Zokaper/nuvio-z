@@ -28,5 +28,6 @@
     <string name="subtitle_sync_stat_coverage">Matched lines</string>
     <string name="subtitle_sync_stat_user_delay">Your delay</string>
     <string name="player_subtitles_turned_on">Subtitles on</string>
+    <string name="player_subtitles_not_loaded">Couldn't load these subtitles. Try others.</string>
     <string name="player_subtitles_turned_off">Subtitles off</string>
 </resources>

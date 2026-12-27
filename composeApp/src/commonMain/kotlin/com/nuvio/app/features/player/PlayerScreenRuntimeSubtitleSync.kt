@@ -1,15 +1,21 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.network.askAgainIfBroken
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.autosync.AutoSyncOverride
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_subtitles_not_loaded
 import nuvio.composeapp.generated.resources.player_subtitles_turned_off
 import nuvio.composeapp.generated.resources.player_subtitles_turned_on
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+
+private val subtitleFileLog = co.touchlab.kermit.Logger.withTag("PlaybackStartup")
 
 internal sealed interface SubtitleBeforeToggleOff {
     data class Internal(val index: Int) : SubtitleBeforeToggleOff
@@ -64,7 +70,52 @@ internal fun PlayerScreenRuntime.selectBuiltInSubtitleByUser(index: Int) {
     if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
 }
 
+/** Whether the subtitle file is there to be fetched, with or without the headers of the film's own source. */
+internal suspend fun subtitleFileCanBeFetched(
+    headers: Map<String, String>,
+    status: suspend (Map<String, String>) -> Int,
+): Boolean = listOf(headers, emptyMap()).distinct().any { tried ->
+    try {
+        askAgainIfBroken("subtitle file") { status(tried) } in 200..299
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Throwable) {
+        false
+    }
+}
+
+/**
+ * Says so when the picked subtitle file cannot be had, and goes back to what was on before.
+ *
+ * No engine reports it: the film went on without subtitles, with the dead file shown as chosen.
+ */
+private fun PlayerScreenRuntime.checkPickedSubtitle(
+    addon: AddonSubtitle,
+    previousIndex: Int,
+    previousPreference: PersistedPlayerTrackPreference?,
+) {
+    if (!addon.url.startsWith("http", ignoreCase = true)) return
+    val headers = sanitizePlaybackHeaders(activeSourceHeaders)
+    scope.launch {
+        if (subtitleFileCanBeFetched(headers) { httpRequestRaw("GET", addon.url, it, "").status }) return@launch
+        // Something else was picked in the meantime.
+        if (!useCustomSubtitles || selectedAddonSubtitleId != addon.selectionKey) return@launch
+        subtitleFileLog.w { "subtitle file could not be fetched, back to track $previousIndex" }
+        useCustomSubtitles = false
+        selectedAddonSubtitleId = null
+        selectedSubtitleIndex = previousIndex
+        updateTrackPreference { previousPreference ?: PersistedPlayerTrackPreference() }
+        playerController?.clearExternalSubtitleAndSelect(previousIndex)
+        NuvioToastController.show(getString(Res.string.player_subtitles_not_loaded))
+    }
+}
+
 internal fun PlayerScreenRuntime.selectAddonSubtitleByUser(addon: AddonSubtitle) {
+    checkPickedSubtitle(
+        addon = addon,
+        previousIndex = selectedSubtitleIndex,
+        previousPreference = PlayerTrackPreferenceStorage.load(parentMetaId),
+    )
     isUserExplicitSubtitleSelection = true
     selectedAddonSubtitleId = addon.selectionKey
     selectedSubtitleIndex = -1
