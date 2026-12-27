@@ -23,6 +23,9 @@ const of = (u, i) => !i || +i === 1 ? u : u.others[i] ??= empty();
 /** What this person did on some other device before the test begins: rows as the app itself would have pushed them. */
 export const did = (email, { progress = [], watched = [], library = [] }) => { const u = person(email); sync(u, 'progress', r => r.progress_key, progress); sync(u, 'watched', watchedKey, watched); sync(u, 'library', r => `${r.content_type}:${r.content_id}`, library); };
 export const forget = email => users.delete(email);
+/** Puts an account aside, so that the person is new for a moment, and back again with everything that was on it. */
+const away = new Map();
+export const aside = (email, on) => { if (on) { away.set(email, users.get(email)); users.delete(email); } else if (away.has(email)) { const u = away.get(email); u ? users.set(email, u) : users.delete(email); away.delete(email); } };
 const token = u => {
   const now = Math.floor(Date.now() / 1000), head = b64({ alg: 'ES256', typ: 'JWT', kid: 'lab' });
   const body = b64({ sub: u.id, email: u.email, aud: 'authenticated', role: 'authenticated', iss: 'lab', iat: now, exp: now + F.ttl, session_id: uuid('s' + now) });
@@ -38,7 +41,8 @@ export const profiles = email => { const u = person(email); return rows(u).map(r
 const ADDONS = [{ url: 'https://v3-cinemeta.strem.io/manifest.json', name: 'Cinemeta' }, { url: `${base}/manifest.json`, name: 'Lab' }];
 
 // Rows keep the names the app pushed; a delta is an event with an ever-growing id, as on the real server.
-let event = 0;
+// It begins at the time of day: an app whose data was kept remembers the last one it saw, also when this server started again since.
+let event = Date.now();
 function sync(u, kind, keyOf, rows, op = 'upsert') { for (const row of rows) { const k = keyOf(row); op === 'delete' ? u[kind].delete(k) : u[kind].set(k, row); u.events[kind].push({ event_id: ++event, operation: op, ...(op === 'delete' ? {} : row), ...(kind === 'progress' ? { progress_key: k } : {}) }); } }
 const watchedKey = r => [r.content_id, r.season ?? '', r.episode ?? ''].join(':');
 function rpc(account, name, a) {

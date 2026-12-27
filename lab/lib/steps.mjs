@@ -1,5 +1,5 @@
 // Things a person does, used by the scenarios.
-import { execFileSync } from 'node:child_process'; import { sleep, until, person, normal, knob, set, lines } from './client.mjs'; import { LANE } from './lane.mjs';
+import { execFileSync } from 'node:child_process'; import { sleep, until, person, normal, knob, set, lines } from './client.mjs'; import { LANE } from './lane.mjs'; import { place, has, keep, putBack } from './saved.mjs';
 export const sql = q => execFileSync('docker', ['exec', '-i', 'supabase_db_nuvio-z-backend', 'psql', '-U', 'postgres', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: q }).toString().trim();
 /** Everything working, nobody friends with anybody. */
 export async function clean(emails) {
@@ -26,11 +26,25 @@ export async function before(email, { at = [], seen = [], saved = [], length = 4
 /** Opens a title from Continue Watching on Home. */
 export async function carryOn(c, title) { await c.see('Continue Watching', { t: 60000 }); await sleep(2500); await c.click(t => t.find(n => (n.name === title || n.desc === title) && n.cw > 150 && (c.phone || /focusable/.test(n.st))), { t: 60000, label: `${title} in Continue Watching` }); }
 const LINE = ['ping', 'jitter', 'speed', 'loss', 'gaps'], line = (c, v) => set(Object.fromEntries(LINE.map(k => [`${c.name}.${k}`, v])));
-/** Signs in and goes through to Home, on a good line: a bad one starts at Home, so that every test reaches what it is about.
+/** Signed in and at Home, in this playback mode, on a good line: a bad one starts at Home, so that every test reaches what it is about.
  *  Signing in on a bad line is for the tests that sign in by themselves (wrong-password, setup-wizard). */
-export async function enter(c, email) { await line(c, 0); try { return await welcome(c, email); } finally { began[c.name] = (await lines().catch(() => ({})))[c.name]; await line(c, 'pinned'); } }
+export async function enter(c, email, how = 'Classic') { await line(c, 0); try { return await arrive(c, email, how); } finally { began[c.name] = (await lines().catch(() => ({})))[c.name]; await line(c, 'pinned'); } }
 /** What had gone over each person's line when it turned bad: only what comes after that says anything about the bad line. */
 export const began = {};
+/** From what the app had stored when it can be done, otherwise by signing in as a new person does. */
+async function arrive(c, email, how) {
+  const by = async () => { await welcome(c, email); if (how !== 'Classic') await mode(c, how); }, o = c.later; if (!o) return by(); // the app is open already
+  delete c.later; delete c.tree;
+  // A sign-in that runs out soon has to be a new one.
+  const p = await knob('start') === 'saved' && await knob('account.token') === 3600 ? place(c, email, how, o) : null; if (!p) { await c.start(o); return by(); }
+  if (!has(c, p)) { // once per build: as a new person, and what `before` put on the account waits meanwhile
+    c.note(`signing in once, to begin from there after this (${how})`); await person(`${email}&aside=1`);
+    try { await c.start(o); await by(); await sleep(4000); c.stop(); await sleep(1500); keep(c, p); } finally { await person(`${email}&aside=0`); }
+  }
+  await c.start({ ...o, saved: c => putBack(c, p) }); c.email = email; c.note('begins signed in');
+  await until('Home', async () => { const t = await c.texts(); return t.includes('Library') && (c.phone ? t.includes('Home') : t.includes('View Details')); }, { t: 60000, every: 500 });
+  await sleep(2500); // while Home fills, for about a second, a press is lost now and then (2 of 8 on Windows, 2026-12-27)
+}
 async function welcome(c, email) {
   await c.signIn(email); let skipped = false, home = 0; // a new account is always welcomed, sometimes only once Home has been there for a while
   await until('Home', async () => { const t = await c.texts(); const no = ['Skip for now', 'Not now'].find(w => t.includes(w)); /* a new account, or an old one on a new device */ if (no) { await c.click(no); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
@@ -55,7 +69,7 @@ export async function play(c) {
 }
 export async function watching(c, email, { how, show } = {}) {
   how ??= await knob('playback'); show ??= await knob('show');
-  await enter(c, email); if (how !== 'Classic') await mode(c, how); await openShow(c, show); await play(c); return c.playing();
+  await enter(c, email, how); await openShow(c, show); await play(c); return c.playing();
 }
 /** The place on both screens, read at the same moment. */
 export const gap = async (a, b) => { const [p, q] = await Promise.all([a.player(), b.player()]); return p && q ? Math.abs(p.pos - q.pos) : Infinity; };

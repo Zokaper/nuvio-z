@@ -4,7 +4,7 @@ const ANA = mail('ana'), SIZE = fs.statSync(`${HOME}/media/B.mkv`).size, near = 
 const asked = async t => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files.filter(f => f.at >= t);
 /** The first episode is being downloaded: 1.3 GB at `download.speed`, so there is time to break something. */
 async function begin(x, speed, more = {}) {
-  await clean([ANA]); await set({ ...more, 'sources.order': 'bcd', 'b.speed': speed ?? await knob('download.speed') }); const c = await x.client(); const how = await knob('playback'); await enter(c, ANA); if (how !== 'Classic') await mode(c, how); await openShow(c, await knob('show'));
+  await clean([ANA]); await set({ ...more, 'sources.order': 'bcd', 'b.speed': speed ?? await knob('download.speed') }); const c = await x.client(); const how = await knob('playback'); await enter(c, ANA, how); await openShow(c, await knob('show'));
   const t = Date.now(); await c.click(n => n.find(b => (b.name || b.desc) === 'Download with preset' && b.x > 0), { label: 'Download on the first episode' }); if (how === 'Classic') await c.click(/^Lab 1080p/, { t: 20000 }); // there the viewer picks the file
   await until('the download to begin', async () => (await c.files())?.some(f => f.bytes > 1e6) ?? (await asked(t)).length > 1, { t: 45000 }); x.step('downloading'); return { c, t };
 }

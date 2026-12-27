@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Nuvio Z lab. `node lab.mjs` lists what it can do; README.md explains it.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url';
-import { Client, HOME, pin, set, get, knob, lines, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, badLines, aim, fits } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale, stalePhone } from './lib/setup.mjs'; import { DEVICE } from './lib/lane.mjs'; import { began } from './lib/steps.mjs'; import { parts, isPair, known, hands, laneOf } from './lib/pairs.mjs';
+import { Client, HOME, pin, set, get, knob, lines, all as knobList } from './lib/client.mjs'; import { Phone, APK, device } from './lib/phone.mjs'; import { IPhone, ready } from './lib/iphone.mjs'; import { conditions, badLines, aim, fits } from './lib/conditions.mjs'; import { up, build, buildPhone, built, stale, stalePhone } from './lib/setup.mjs'; import { DEVICE } from './lib/lane.mjs'; import { began } from './lib/steps.mjs'; import { parts, isPair, known, hands, laneOf } from './lib/pairs.mjs'; import { check } from './lib/check.mjs';
 // Leaving right after a request trips a bug in Node on Windows and loses the exit code.
 const leave = async code => { await new Promise(r => setTimeout(r, 300)); process.exit(code); };
 const { LAB_ALLOW_STALE } = process.env;
@@ -32,12 +32,24 @@ const cast = (s, on) => on === 'windows' ? {} : isPair(on) ? { 'ana.on': parts(o
 /** Why this scenario cannot run on this device, if it cannot. */
 const unfit = (s, on) => on === 'windows' ? null : isPair(on) ? (!(s.people > 1) ? 'needs two people' : parts(on)[0] !== 'windows' && s.host === 'windows' ? 'the lab can only host this on Windows' : parts(on).map(p => unfit(s, p)).find(Boolean) || null) : s.windows ? 'only exists on Windows' : s.without?.includes(on === 'iphone' ? 'iphone' : 'android') ? `the lab cannot do this on ${on === 'iphone' ? 'an iPhone' : 'Android'}` : null;
 const parse = t => Object.fromEntries((t || '').split(/,(?=[a-z.-]+(?:=|,|$))/).filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, 1] : [p.slice(0, i), p.slice(i + 1)]; }));
+/** The build a client ran, so that later runs can tell a test that is moody from one that was repaired. */
+const codeOf = c => { try { return c.ios ? fs.readFileSync(`${HOME}/ios/installed.json`, 'utf8') : c.phone ? JSON.parse(fs.readFileSync(`${HOME}/phone/from.json`)).commit : JSON.parse(fs.readFileSync(`${HOME}/build/from.json`)).commit; } catch { return null; } };
+/** Tests that passed and also failed with one and the same build on this device, in the last ten days: once proves little there. The lab's own slips do not count. */
+function moody(on) {
+  const seen = {}, out = new Set(), since = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+  for (const run of fs.readdirSync(`${HOME}/runs`).filter(n => n >= since)) { const at = `${HOME}/runs/${run}/${on}`; if (!fs.existsSync(at)) continue;
+    for (const n of fs.readdirSync(at)) try { const r = JSON.parse(fs.readFileSync(`${at}/${n}/result.json`)); if (!r.code || /old build/.test(r.turned) || /^fetch failed|not connected|is locked|hands off|not open yet/.test(r.error || '') || r.alarms.some(a => /^the lab/.test(a))) continue;
+      const k = (seen[`${r.name}|${r.code}`] ||= new Set()); k.add(!r.error && !r.alarms.length); if (k.size > 1) out.add(r.name); } catch {} }
+  return out;
+}
 async function once(s, dir, seed, turned = '', build = 'build', held = {}) {
   fs.mkdirSync(dir, { recursive: true }); const clients = [], steps = [], t0 = Date.now(); let error = null; slips.length = 0; for (const k of Object.keys(began)) delete began[k];
-  const ctx = { seed, client: async (o = {}) => { const n = clients.length, on = await knob(`${names[n]}.on`), c = on === 'windows' ? new Client(n, names[n]) : on === 'iphone' ? new IPhone(n, names[n]) : new Phone(n, names[n], null); clients.push(c); if (c.phone && !c.ios) c.dev = await device(on === 'android' ? 'auto' : on, clients.map(x => x.dev?.id)); await c.start({ build, ...o }); return c; },
+  const ctx = { seed, client: async (o = {}) => { const n = clients.length, on = await knob(`${names[n]}.on`), c = on === 'windows' ? new Client(n, names[n]) : on === 'iphone' ? new IPhone(n, names[n]) : new Phone(n, names[n], null); clients.push(c); if (c.phone && !c.ios) c.dev = await device(on === 'android' ? 'auto' : on, clients.map(x => x.dev?.id));
+      // `enter` and `watching` open the app, because they know who it is for. A test that signs in by itself says `signs: true`.
+      if (s.signs) await c.start({ build, ...o }); else { c.later = { build, ...o }; c.tree = async () => { throw Object.assign(new Error('the app is not open yet: `enter` or `watching` comes first, or the test needs `signs: true`'), { final: true }); }; } return c; },
     step: m => { steps.push([Date.now(), m]); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s ${m}`); }, check: (ok, m) => { steps.push([Date.now(), (ok ? 'ok: ' : 'WRONG: ') + m]); console.log(`       ${ok ? 'ok' : 'WRONG'}: ${m}`); if (!ok) throw new Error(m); } };
   try { await s.run(ctx); } catch (e) { error = e.message; console.log(`  FAILED: ${e.message}`); }
-  const result = { name: s.name, about: s.about, seed, turned, ok: !error, error, seconds: Math.round((Date.now() - t0) / 1000), alarms: [], dir };
+  const result = { name: s.name, about: s.about, code: codeOf(clients[0]), seed, turned, ok: !error, error, seconds: Math.round((Date.now() - t0) / 1000), alarms: [], dir };
   // A bad line that nothing went over proves nothing, and must not count as a pass.
   result.used = await lines().catch(() => ({})); for (const who of new Set(Object.keys(held).map(k => k.match(/^(\w+)\.(ping|jitter|speed|loss|gaps)$/)?.[1]).filter(Boolean))) { const all = result.used[who], was = began[who], u = all && Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v - (was?.[k] || 0)])); if (!u || u.bytes < 5000) result.alarms.push(`the lab: nothing went over ${who}'s bad line, so this run proves nothing`); else steps.push([Date.now(), `${who}'s line carried ${(u.bytes / 1e6).toFixed(1)} MB in ${u.connections} connections, ${u.refused} of them failed, ${u.held} pieces held up`]); }
   for (const c of clients) {
@@ -69,8 +81,7 @@ async function available(on) {
 /** Memory that Windows can still hand out, in GB: the smaller of what is free and what it may still promise. */
 const spare = () => { try { return +execFileSync('powershell', ['-NoProfile', '-Command', '$o=Get-CimInstance Win32_OperatingSystem; [math]::Min($o.FreePhysicalMemory,$o.FreeVirtualMemory)'], { stdio: 'pipe' }).toString().trim() / 1048576; } catch { return 99; } };
 /** The same command once per device, each in a lane of its own, all at the same time. Returns what each of them wrote down. */
-async function together(devices, dir, people) {
-  const can = {}; for (const d of devices) can[d] = await available(d);
+async function together(devices, dir, people, can) {
   const go = devices.filter(d => can[d].build); for (const d of devices) console.log(can[d].build ? `${label[d]}: ${can[d].build}` : `${label[d]} IS LEFT OUT: ${can[d].why}`);
   if (go.length) await up(go.map(laneOf));
   // A Windows app takes up to 1.5 GB; with less than 4 GB to spare Windows starts closing things. What does not fit waits for another to finish.
@@ -99,9 +110,16 @@ const done = x => { if (process.env.LAB_DIR) fs.writeFileSync(`${process.env.LAB
 const chosen = (list, want, area) => { for (const w of want) if (/=/.test(w) || !(w === 'all' || list.some(s => s.name.startsWith(w) || (area && s.area === w)))) { console.log(/=/.test(w) ? `"${w}" stands alone: knobs go in one --set, with commas between them` : `nothing here is called "${w}"`); return null; } return list.filter(s => want.some(w => w === 'all' ? !s.manual : (area && s.area === w) || s.name.startsWith(w))); };
 /** Which conditions were tried and which bad connections were not, per device. */
 const conditionsTold = (kind, on, can) => kind !== 'test' ? ['Tried on a good connection only, unless --set says otherwise: `test` is what tries the bad ones.'] : on.flatMap(d => [`${label[d]}: tried on ${can[d].tried?.join(', ') || 'nothing'}`, ...(can[d].missing?.length ? [`${label[d]}: NOT TRIED on ${can[d].missing.join(', ')}`] : []), ...(can[d].out?.length ? [`${label[d]}: left out by hand: ${can[d].out.join(', ')}`] : []), ...(can[d].lost ? [`${label[d]}: ${can[d].lost}`] : []), ...(can[d].excused ? [`${label[d]}: ${can[d].excused} freezes of over 2 s were not counted, because the PC was at its limit`] : [])]);
+/** Everything a person may have to put right, said before anything starts. False: do not start. */
+async function clear(devices, people, can) {
+  // The lab cannot see whether Do Not Disturb is on, and without it a press can open somebody's message (2026-12-27). So a person says it, each time.
+  for (const d of devices) can[d] = parts(d).includes('iphone') && !rest.includes('--dnd') ? { why: 'ask whether Do Not Disturb is on on the iPhone, and add --dnd when it is' } : await available(d); const { stop, tell } = check(devices, can, people), anyway = rest.includes('--anyway');
+  for (const t of stop) console.log(`${anyway ? 'IN THE WAY' : 'FIRST'}: ${t}`); for (const t of tell) console.log(`note: ${t}`); if (!stop.length) console.log('nothing stands in the way'); return !stop.length || anyway;
+}
 /** What each device found, then one verdict for all of them. */
 async function many(devices, kind, want) {
-  const dir = `${HOME}/runs/${stamp()}-${want.join('-').slice(0, 60)}`; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), people = Math.max(...chosen(await allScenarios(), want, true).map(s => s.people || 1)), can = await together(devices, dir, people), all = Object.entries(can).flatMap(([d, c]) => (c.rs || []).map(r => ({ ...r, device: label[d] }))), g = grid(can);
+  const can0 = {}; if (!await clear(devices, Math.max(...chosen(await allScenarios(), want, true).map(s => s.people || 1)), can0)) { console.log('\nNOT STARTED. Put this right, name fewer devices with --on, or add --anyway to go on without what is missing.'); return 4; }
+  const dir = `${HOME}/runs/${stamp()}-${want.join('-').slice(0, 60)}`; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), people = Math.max(...chosen(await allScenarios(), want, true).map(s => s.people || 1)), can = await together(devices, dir, people, can0), all = Object.entries(can).flatMap(([d, c]) => (c.rs || []).map(r => ({ ...r, device: label[d] }))), g = grid(can);
   const out = devices.filter(d => !can[d].rs), broke = devices.filter(d => can[d].rs?.length && (kind === 'test' ? can[d].fresh : can[d].rs.some(bad))), empty = devices.filter(d => can[d].rs && !can[d].rs.length), fine = devices.filter(d => ![...out, ...broke, ...empty].includes(d));
   // GOOD is only for what was tried on bad connections too. `run` never does that by itself.
   const lineless = fine.filter(d => kind !== 'test' || can[d].missing?.length), good = fine.filter(d => !lineless.includes(d));
@@ -118,23 +136,25 @@ async function gone(on) {
 /** Is this feature good on this device? Its scenarios on a good line and on every bad one; with --full in every condition, and then
  *  one pass over everything else to see that nothing broke. */
 async function test(want) {
-  const full = rest.includes('--full'), only = flag('in'), out = (flag('skip') || '').split(',').filter(Boolean), seed = +flag('seed', Date.now() % 100000), times = +flag('times', 1), goOn = flag('go-on'), on = DEVICE, list = await all(), named = chosen(list, want, true), mine = named.filter(s => !out.includes(s.name)), dir = process.env.LAB_DIR;
+  const full = rest.includes('--full'), only = flag('in'), out = (flag('skip') || '').split(',').filter(Boolean), seed = +flag('seed', Date.now() % 100000), times = (t => t && +t)(flag('times')), goOn = flag('go-on'), on = DEVICE, list = await all(), named = chosen(list, want, true), mine = named.filter(s => !out.includes(s.name)), dir = process.env.LAB_DIR;
+  // Once each. Three times for what is known to go wrong only now and then: `moody: true` in the test, or seen in earlier runs of one build.
+  const quick = rest.includes('--quick'), sometimes = quick ? new Set() : moody(on), often = s => times ?? (!quick && (s.moody || sometimes.has(s.name)) ? 3 : 1); { const l = mine.filter(s => often(s) > 1 && !times).map(s => s.name); if (l.length) console.log(`three times each, because they fail only now and then: ${l.join(', ')}`); }
   const which = only ? only.split(',') : full ? Object.keys(conditions) : rest.includes('--quick') ? ['normal'] : ['normal', ...badLines], plan = [], skipped = mine.filter(s => unfit(s, on)).map(s => ({ name: s.name, why: unfit(s, on) }));
   for (const n of which) { const c = conditions[n]; if (!c) throw new Error(`no condition "${n}": ${Object.keys(conditions).join(', ')}`);
-    for (const s of mine) if (!unfit(s, on) && fits(n, s)) for (let i = 0; i < times; i++) plan.push([s, n, c, seed + i]); }
+    for (const s of mine) if (!unfit(s, on) && fits(n, s)) for (let i = 0; i < often(s); i++) plan.push([s, n, c, seed + i]); }
   if (full && !only) for (const s of list.filter(s => !named.includes(s) && !s.manual && !unfit(s, on))) plan.push([s, 'normal', conditions.normal, seed, true]);
   const tried = which.filter(n => plan.some(p => p[1] === n && !p[4])), missing = badLines.filter(n => !which.includes(n) && mine.some(s => !unfit(s, on) && fits(n, s)));
   // --go-on <runs folder,...>: what was settled there stays, the rest is tried (again). Settled: passed, or three tries whose failures all have a reason of the app's own.
   const before = (goOn || '').split(',').filter(Boolean).reverse().map(d => `${HOME}/runs/${d}/${on}`).filter(d => fs.existsSync(d)).map(from => { const m = {}; for (const n of fs.readdirSync(from)) { const f = `${from}/${n}/result.json`; if (!fs.existsSync(f)) continue; const r = JSON.parse(fs.readFileSync(f)); if (/old build/.test(r.turned)) continue; r.condition = r.turned; (m[`${r.name}, ${r.condition}`] ||= []).push(r); } return m; });
   const settled = p => before.map(m => m[`${p[0].name}, ${p[1]}`]).find(l => { const wrong = l?.filter(bad); return l && (!wrong.length || (l.length === 3 && wrong.every(r => r.error && !/^fetch failed|not connected|is locked/.test(r.error)))); });
   const rs = [], base = on === 'windows' && !rest.includes('--no-old') && fs.existsSync(`${HOME}/base/Nuvio Z Debug`), findings = [], undone = []; let lost = null, lostAt = ''; console.log(`${plan.length} runs`);
-  const go = async ([s, n, c, sd, other], which) => { await pin({ ...cast(s, on), ...aim(c.knobs, s) }); console.log(`\n${s.name}, ${n}: ${c.about}${which ? ' (the old build)' : ''}`); const r = await once(s, `${dir}/${rs.length + 1}-${s.name}-${n}${which ? '-old' : ''}`, sd, `${n}${which ? ', old build' : ''}`, which || 'build', aim(c.knobs, s)); Object.assign(r, { condition: n, other, build: which }); return r; };
+  const go = async ([s, n, c, sd, other], which, fresh) => { await pin({ ...cast(s, on), ...aim(c.knobs, s), ...(fresh ? { start: 'fresh' } : {}) }); console.log(`\n${s.name}, ${n}: ${c.about}${which ? ' (the old build)' : ''}`); const r = await once(s, `${dir}/${rs.length + 1}-${s.name}-${n}${which ? '-old' : ''}`, sd, `${n}${which ? ', old build' : ''}`, which || 'build', aim(c.knobs, s)); Object.assign(r, { condition: n, other, build: which }); return r; };
   for (const p of plan) {
     // Already known to fail here; and what always fails on a good line says nothing new on a bad one.
     const known = findings.find(f => f.name === p[0].name && (f.condition === p[1] || (f.condition === 'normal' && f.n === 3))); if (known) { if (known.condition !== p[1]) (known.untried ||= new Set()).add(p[1]); continue; }
     const old = settled(p); if (!old && !lost && (lost = await gone(on))) lostAt = new Date().toTimeString().slice(0, 5); if (!old && lost) { undone.push(p); continue; } if (old) { rs.push(...old); const w = old.filter(bad); if (w.length) findings.push({ name: p[0].name, condition: p[1], why: [w[0].error, ...w[0].alarms].filter(Boolean).join('; '), n: w.length, before: null, other: p[4] }); continue; }
     const r = await go(p); rs.push(r); if (!bad(r)) continue;
-    let n = 1; for (let i = 0; i < 2; i++) { if (lost ||= await gone(on)) { lostAt ||= new Date().toTimeString().slice(0, 5); break; } const again = await go(p); rs.push(again); n += bad(again) ? 1 : 0; } // same seed: always, or only sometimes?
+    let n = 1; for (let i = 0; i < 2; i++) { if (lost ||= await gone(on)) { lostAt ||= new Date().toTimeString().slice(0, 5); break; } const again = await go(p, undefined, i === 1); rs.push(again); n += bad(again) ? 1 : 0; } // same seed: always, or only sometimes? The last one signs in anew, so that a stored start cannot be the reason.
     let before = null; if (base) { before = 0; for (let i = 0; i < (n === 3 ? 1 : 3) && !before; i++) before = bad(await go(p, 'base')) ? 1 : 0; } // a phone has one build only, so there is nothing to compare with
     findings.push({ name: r.name, condition: r.condition, why: [r.error, ...r.alarms].filter(Boolean).join('; '), n, before, other: r.other });
   }
@@ -153,6 +173,7 @@ async function run(pick) {
 }
 const devices = (t, d) => { const l = (t || d).split(','), odd = l.filter(x => !known(x)); if (odd.length) { console.log(`no device "${odd}": windows, android (phone, emulator), iphone, or two with a plus, host first: android+iphone`); return null; } l.forEach(nameIt); return l; };
 if (cmd === 'up') { await up(); await leave(0);
+} else if (cmd === 'check') { const l = devices(flag('on'), 'windows,android,iphone'); await leave(l && await clear(l, 2, {}) ? 0 : 4);
 } else if (cmd === 'build') { rest[0] === 'phone' ? buildPhone() : build(rest[0]); await leave(0);
 } else if (cmd === 'test') { // on every device unless --on names some
   const on = devices(flag('on'), 'windows,android,iphone'), want = rest.filter((r, i) => !r.startsWith('--') && !['--in', '--seed', '--skip', '--times', '--go-on'].includes(rest[i - 1])), list = await all();
@@ -168,4 +189,4 @@ if (cmd === 'up') { await up(); await leave(0);
 } else if (cmd === 'do') { // do <client> <method> [args...] : e.g. do 0 click "Get started"
   const c = (await person(+rest[0])).attach(), v = await c[rest[1]](...rest.slice(2).map(a => /^\/.*\/$/.test(a) ? new RegExp(a.slice(1, -1)) : a)); if (v !== undefined) console.log(typeof v === 'string' ? v : JSON.stringify(v)); await leave(0);
 } else if (cmd === 'close') { for (const [i, n] of names.entries()) try { (await person(i)).attach().stop(); } catch {} await leave(0);
-} else { console.log('up      build   build phone\ntest <feature|area|all> [--on windows,android,iphone]      on a good line and on every bad one, all devices at once; android+iphone = Android hosts, iPhone joins\n     --quick good line only   --full every condition and everything else   --in slow-line,far-friend   --skip <test,test>   --times 3   --no-old   --go-on <runs folder>\nrun [names|area|all] [--on windows,android,iphone] [--times 20] [--seed 7] [--set ben.ping=300,far-friend] [--sweep ben.ping=0,150,600]\nknobs   set ben.ping=300 a.mode=freeze   open <n> [email]   do <n> <method> ...   close\n'); for (const s of await all().catch(e => (console.log(e.message), []))) console.log(`  ${s.name.padEnd(26)} ${s.about}`); }
+} else { console.log('up      build   build phone   check [--on windows,android,iphone]      check: what stands in the way of a run\n--dnd: Do Not Disturb is on on the iPhone (ask first)   --anyway: go on without the devices that are missing\ntest <feature|area|all> [--on windows,android,iphone]      on a good line and on every bad one, all devices at once; android+iphone = Android hosts, iPhone joins\n     --quick good line only   --full every condition and everything else   --in slow-line,far-friend   --skip <test,test>   --times 3   --no-old   --go-on <runs folder>\nrun [names|area|all] [--on windows,android,iphone] [--times 20] [--seed 7] [--set ben.ping=300,far-friend] [--sweep ben.ping=0,150,600]\nknobs   set ben.ping=300 a.mode=freeze   open <n> [email]   do <n> <method> ...   close\n'); for (const s of await all().catch(e => (console.log(e.message), []))) console.log(`  ${s.name.padEnd(26)} ${s.about}`); }

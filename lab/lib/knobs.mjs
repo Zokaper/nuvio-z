@@ -38,6 +38,7 @@ add('sources.subtitle-mode', 'ok', 'what its subtitle files do when they are ask
 add('trakt.mode', 'ok', 'Trakt', v => { TR.mode = v; }, ['ok', '500', 'hang', '401']);
 // Read by scenarios.
 add('playback', 'Instant', 'playback mode the clients use', null, ['Instant', 'Streamlined', 'Classic']);
+add('start', 'saved', 'saved: tests begin signed in, from what the app had stored; fresh: every test signs in by itself', null, ['saved', 'fresh']);
 add('show', 'The Mentalist', 'series they open');
 add('party.apart', 2, 'seconds two people may be apart in a party');
 add('party.minutes', 0.5, 'how long a party is watched for drifting');

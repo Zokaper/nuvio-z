@@ -24,12 +24,13 @@ const PLAYER = `(()=>{const p=state.partyStatus||{};const err=(state.playbackErr
 export class Client {
   constructor(n, name) { this.n = n; this.name = name; this.api = `http://127.0.0.1:${port(18500) + n}`; this.dir = `${HOME}/clients/${LANE ? `lane${LANE}-` : ''}${name}`; this.notes = []; this.seen = []; this.starts = []; }
   note(m) { this.notes.push(`${new Date().toTimeString().slice(0, 8)} ${m}`); console.log(`    [${this.name}] ${m}`); }
-  async start({ fresh = true, build = this.build || 'build' } = {}) {
+  /** `saved`: puts back what the app had stored, once it is blank (lib/saved.mjs). */
+  async start({ fresh = true, build = this.build || 'build', saved } = {}) {
     this.build = build;
     // Only the lab's own copies: whatever an earlier run left on this client's port.
     execFileSync('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${port(18500) + this.n} -State Listen -ErrorAction SilentlyContinue | % { Get-Process -Id $_.OwningProcess } | ? Path -like '*\\nuvio-lab\\*' | Stop-Process -Force; exit 0`], { stdio: 'pipe' });
     if (fresh) for (let i = 0; ; i++) try { fs.rmSync(this.dir, { recursive: true, force: true }); break; } catch (e) { if (i > 20) throw e; await sleep(500); }
-    for (const d of ['Roaming', 'Local', 'prefs']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
+    for (const d of ['Roaming', 'Local', 'prefs']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true }); if (fresh && saved) saved(this);
     const proxy = port(18700) + this.n, door = i => `http://127.0.0.1:${port(18800) + this.n * 10 + i}`;
     // The account server and our backend through this person's own doors: Java never sends a local address to a proxy, and part of
     // the app ignores proxies, so until 2026-12-26 a slow or cut line did not touch them on Windows.

@@ -10,6 +10,9 @@ tried and on which device. 7, 16, 17 and 18 were decided by the maintainer in th
 - **Left as it is, 29:** links that expire twice within 90 s end in "None of these sources would play" on the iPhone. One fresh link per source until it has played
   (`credentialRefreshDecision`); without that limit it could ask for ever.
 - **The lab keeps its hands off the iPhone** unless its own app is in front, and stops for good when it is not (`iphone.hands-off`, `lab/IPHONE.md`). It had pressed a notification.
+- **The lab is quicker since the evening of 2026-12-27.** Tests begin signed in, from what the app had stored after one sign-in per build (`lab/lib/saved.mjs`;
+  Windows and Android, not the iPhone yet). `node lab.mjs check` looks for what stands in the way, and a run does not start without it (`--anyway`, `--dnd`).
+  Tests run once; three times only when they are known to be moody. See `lab/README.md`.
 - A server in the house counts as a source whose connection can be lost (`isOnAnotherMachine`); the "is there internet" question stays with `needsInternet`.
 - Ideas that came out of it, to keep:
   - **A broken connection is no answer.** `askAgainIfBroken` (`core/network/BrokenConnection.kt`) asks up to four times within a few seconds;

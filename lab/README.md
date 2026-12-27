@@ -22,7 +22,11 @@ That sentence is the whole request. What the agent does:
 | `NOT TESTED on ...` | That device proves nothing. Say so and why. |
 | `NOT GOOD on ...` | Do not merge. Fix it, build, test again. Never make a check looser to get past it: if a check is wrong, say so and say why. |
 
-A failure is run three times with the same seed, so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts. So does every failure on a phone, which has only one build.
+**Before anything starts it looks for what stands in the way** (`node lab.mjs check` does only that): a phone that is locked, not connected, low on battery or about to lock itself, a pop-up on the iPhone, a build older than the code, a PC that is busy, on its battery, or short of memory because of build tools left running. It then says `NOT STARTED` and what to put right. `--anyway` goes on without the devices that are missing. The iPhone takes part only with `--dnd`, which means: a person has just said that Do Not Disturb is on.
+
+**Each test runs once, and again only where that says something.** Three times for tests marked `moody: true`, which go wrong only now and then, and for those that passed and failed with one and the same build in the last ten days. After a fix, `test <name> --in slow-line` repeats just that test on just that line; no need for `--times`.
+
+A failure is run three times with the same seed (the last time from a new sign-in), so the verdict says "3 of 3" or "1 of 3", and on the old build, so it says whether it is new. A build with no `base` next to it has nothing to compare with, and then every failure counts. So does every failure on a phone, which has only one build.
 
 A freeze counts only when the PC had room to spare; the verdict says how many were left out because it had not. Before a long run, look at Task Manager: on 2026-12-26 a forgotten file search kept a core busy for twelve hours and made the app freeze. A run that was cut off goes on with `--go-on <its folder in runs>` (several with commas, oldest first): what passed, or failed for a reason of the app's own three times over, is not done again. Only with the same builds.
 
@@ -37,6 +41,8 @@ node lab.mjs run nothing-works next-episode --on windows,android,iphone     thes
 node lab.mjs test social --on windows,iphone --quick                        an area, two devices
 node lab.mjs run party --on iphone                                          one device
 ```
+
+**Tests begin signed in.** Signing in, the welcome page and choosing Instant took a third of every test, so the lab does that once per build and person, keeps what the app had stored (`lib/saved.mjs`), and puts it back at the start of each test. `--set start=fresh` signs in every time; `wrong-password`, `setup-wizard`, the public version and short sign-ins always do. Not on the iPhone yet: the tool can only remove its files so far.
 
 `run` is one pass on a good line, for while you write or repair something; `test` is what counts. Never use `run` for a verdict: on 2026-12-26 a whole day of testing went by on perfect connections that way.
 
@@ -86,7 +92,7 @@ export default [{ area: 'social', people: 2, name: 'my-feature', about: 'One sen
 
 A test can start partway in, as if the person had used another device: `await before(mail('ana'), { at: [['The Mentalist', 1, 3, 20]], seen: [['The Mentalist', 1, 1]], saved: ['Inception'] })` before they sign in, and then `carryOn(a, 'The Mentalist')`.
 
-`area` groups them (`test social`), `people: 2` lets the two-person conditions apply, `without: ['...']` leaves out a condition that makes no sense, `manual: true` keeps it out of `all`, `star: 'ana'` puts Ana instead of the friend on the phone being tested. Steps are in `lib/steps.mjs`, everything a client can do in `lib/client.mjs`. Whatever the scenario does, a run also fails on: a crash or exception in the log, a spinner over 45 seconds with no words, the app freezing, the app gone.
+`area` groups them (`test social`), `people: 2` lets the two-person conditions apply, `without: ['...']` leaves out a condition that makes no sense, `signs: true` is for a test that signs in by itself instead of with `enter` or `watching`, `moody: true` for one that fails only now and then, `manual: true` keeps it out of `all`, `star: 'ana'` puts Ana instead of the friend on the phone being tested. Steps are in `lib/steps.mjs`, everything a client can do in `lib/client.mjs`. Whatever the scenario does, a run also fails on: a crash or exception in the log, a spinner over 45 seconds with no words, the app freezing, the app gone.
 
 ## Pieces
 

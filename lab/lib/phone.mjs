@@ -19,11 +19,11 @@ export class Phone extends Client {
   constructor(n, name, dev) { super(n, name); this.dev = dev; this.phone = true; }
   adb(...a) { return execFileSync(ADB, ['-s', this.dev.id, ...a], { maxBuffer: 1e8, stdio: 'pipe' }); }
   sh(c) { return this.adb('shell', c).toString().replaceAll('\r', ''); } // some phones end their lines with \r\n
-  async start({ fresh = true } = {}) {
+  async start({ fresh = true, saved } = {}) {
     if (!fs.existsSync(APK)) throw new Error('no phone build. Run: node lab.mjs build phone');
     fs.mkdirSync(this.dir, { recursive: true }); const stamp = String(fs.statSync(APK).mtimeMs), mark = `${HOME}/phone/on-${this.dev.id.replace(/\W/g, '_')}`;
     if (!this.sh('pm list packages --user 0').includes(APP) || !fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== stamp) { this.note(`installing on ${this.dev.model || this.dev.id}`); this.adb('install', '-r', '-d', '-g', APK); fs.writeFileSync(mark, stamp); }
-    this.sh(`am force-stop ${APP}`); if (fresh) this.sh(`pm clear --user 0 ${APP}`); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+    this.sh(`am force-stop ${APP}`); if (fresh) this.sh(`pm clear --user 0 ${APP}`); if (fresh && saved) saved(this); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
     // The lab's servers, as seen from the phone, through this person's own line.
     for (const [i, p] of [port(18200), 18400, 18401].entries()) this.adb('reverse', `tcp:${p}`, `tcp:${port(18800) + this.n * 10 + i}`); // 18400 and 18401 are built into the app
     // Upright while the lab runs; its owner's own setting comes back in stop(), also after a run that was cut off.
@@ -42,7 +42,7 @@ export class Phone extends Client {
   async find(what, { nth = 0 } = {}) { return super.find(what, { nth }); }
   async click(what, o = {}) {
     const pick = typeof what === 'function' ? async () => what((await this.tree()).filter(n => n.cw > 0 && n.st?.includes('showing'))) : () => this.find(what, o), label = o.label || what, [W, H] = this.sh('dumpsys window displays').match(/ cur=(\d+)x(\d+)/).slice(1).map(Number); // as it is held now
-    let n, tries = 0; await until(`"${label}" on ${this.name}'s phone`, async () => { n = await pick(); if (!n && o.scroll !== false && ++tries > 2 && tries < 14) this.sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.4} 250`); return n; }, { every: 500, ...o });
+    let n, tries = 0; await until(`"${label}" on ${this.name}'s phone`, async () => { n = await pick(); if (!n && o.scroll !== false && ++tries > 2 && tries < 20) { /* slowly, or the list coasts on past what is looked for; and back up when it was not below */ const [from, to] = tries < 12 ? [0.7, 0.4] : [0.35, 0.7]; this.sh(`input swipe ${W / 2} ${H * from} ${W / 2} ${H * to} 900`); } return n; }, { t: 60000, every: 500, ...o });
     this.sh(`input tap ${Math.round(n.x + n.cw / 2)} ${Math.round(n.y + n.ch / 2)}`); this.note(`tapped "${label}"`); await sleep(o.after ?? 800); return n;
   }
   async type(text, into, o = {}) { if (into) await this.click(into, { after: 500, ...o }); this.sh('input keycombination 113 29'); const gone = text.match(/^\x08*/)[0].length; if (gone) this.sh(`input keyevent ${'67 '.repeat(gone)}`); this.sh(`input text '${text.slice(gone).replaceAll(' ', '%s')}'`); await sleep(400); if (/mInputShown=true/.test(this.sh('dumpsys input_method'))) { this.sh('input keyevent 4'); await sleep(500); } } // the keyboard covers half the page
