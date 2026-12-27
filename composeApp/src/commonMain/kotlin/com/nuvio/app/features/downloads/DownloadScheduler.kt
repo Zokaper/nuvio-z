@@ -411,6 +411,9 @@ internal object DownloadScheduler {
                 scheduleConnectivityRefreshLocked()
                 return
             }
+            // With the cable in and the line dead nobody else asks, and the attempts ran out within a minute:
+            // then the file was started over from zero. Not while another transfer runs, which answers it.
+            if (reason == DownloadFailureReason.Transient && activeHandles.isEmpty()) connectivityFeed.checkAfterFailure()
             if (discardFiles) {
                 DownloadStore.allItems.firstOrNull { it.id == downloadId }?.let { item ->
                     DownloadsPlatformDownloader.removeFile(

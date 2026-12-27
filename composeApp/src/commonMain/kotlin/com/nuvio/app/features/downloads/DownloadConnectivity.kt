@@ -10,6 +10,9 @@ internal interface DownloadConnectivityFeed {
     val states: StateFlow<NetworkStatusUiState>
     fun ensureStarted()
     fun requestRefresh()
+
+    /** The same question after a transfer broke; one failed attempt is asked again before it counts. */
+    fun checkAfterFailure() = requestRefresh()
 }
 
 internal object AppDownloadConnectivityFeed : DownloadConnectivityFeed {
@@ -19,6 +22,8 @@ internal object AppDownloadConnectivityFeed : DownloadConnectivityFeed {
     override fun ensureStarted() = NetworkStatusRepository.ensureStarted()
 
     override fun requestRefresh() = NetworkStatusRepository.requestRefresh(force = true)
+
+    override fun checkAfterFailure() = NetworkStatusRepository.requestRefresh(force = true, confirmFailures = true)
 }
 
 internal fun NetworkStatusUiState.blocksMediaDownloads(): Boolean =
