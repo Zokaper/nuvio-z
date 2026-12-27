@@ -64,6 +64,27 @@ class PlayerSubtitleRestoreTest {
     }
 
     @Test
+    fun aPickedTrackIsStillPickedWhenTheNextFilesTracksComeLate() {
+        val arabic = SubtitleTrack(index = 3, id = "4", label = "Arabic", language = "ara")
+        val runtime = runtime()
+        runtime.persistInternalSubtitlePreference(arabic)
+        val controller = advanceToEpisodeTwo(runtime)
+        runtime.addonSubtitles = emptyList()
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = true)
+
+        // The file is open, and its tracks are not known yet.
+        runtime.refreshTracks()
+        assertFalse(runtime.trackPreferenceRestoreApplied)
+
+        controller.tracks = listOf(SubtitleTrack(index = 2, id = "3", label = "English Forced", language = "eng", isForced = true), arabic)
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+        runtime.refreshTracks()
+
+        assertEquals(3, controller.subtitleSelections.lastOrNull())
+        assertTrue(runtime.isUserExplicitSubtitleSelection)
+    }
+
+    @Test
     fun nextEpisodeSelectsCurrentSubtitleWithoutStoredManualSelection() {
         val runtime = runtime()
         val controller = advanceToEpisodeTwo(runtime)
@@ -272,6 +293,7 @@ class PlayerSubtitleRestoreTest {
     private class RecordingController : PlayerEngineController {
         val subtitleUrls = mutableListOf<String>()
         val subtitleSelections = mutableListOf<Int>()
+        var tracks = emptyList<SubtitleTrack>()
 
         override fun setSubtitleUri(url: String) {
             subtitleUrls += url
@@ -282,7 +304,7 @@ class PlayerSubtitleRestoreTest {
         }
 
         override fun getAudioTracks() = emptyList<AudioTrack>()
-        override fun getSubtitleTracks() = emptyList<SubtitleTrack>()
+        override fun getSubtitleTracks() = tracks
         override fun play() = Unit
         override fun pause() = Unit
         override fun seekTo(positionMs: Long) = Unit

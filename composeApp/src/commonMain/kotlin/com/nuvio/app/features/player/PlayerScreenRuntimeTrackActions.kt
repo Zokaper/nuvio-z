@@ -194,6 +194,14 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         }
     }
 
+    // The tracks of a new file can arrive after its first refresh. Counting the choice as restored then lost it: the
+    // next episode went from the Arabic that was picked to forced English (Windows, 5 of 5).
+    if (preference.subtitleType == PersistedSubtitleSelectionType.INTERNAL &&
+        subtitleTracks.isEmpty() && !hasScannedTextTracksOnce
+    ) {
+        return false
+    }
+
     trackPreferenceRestoreApplied = audioTracks.isNotEmpty() ||
         (preference.audioTrackId.isNullOrBlank() && preference.audioLanguage.isNullOrBlank() &&
             preference.audioName.isNullOrBlank())
