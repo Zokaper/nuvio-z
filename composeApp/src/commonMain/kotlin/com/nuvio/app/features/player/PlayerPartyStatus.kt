@@ -8,6 +8,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.watchparty.PartyHostLobbyNotice
 import com.nuvio.app.features.watchparty.PartyStatusOutgoingOutcome
 import com.nuvio.app.features.watchparty.PartyPlaybackStatusInputs
 import com.nuvio.app.features.watchparty.PartySourceActivityInputs
@@ -19,6 +20,7 @@ import com.nuvio.app.features.watchparty.partySourceActivity
 import com.nuvio.app.features.watchparty.PartyPresentationProjector
 import com.nuvio.app.features.watchparty.PartyReconnectNotice
 import com.nuvio.app.features.watchparty.PartySyncCapability
+import com.nuvio.app.features.watchparty.trackPartyHostLobby
 import com.nuvio.app.features.watchparty.trackPartyReconnect
 import com.nuvio.app.features.watchparty.partyRealizationPhaseFor
 import com.nuvio.app.features.watchparty.partyHasNobodyToHearFrom
@@ -112,8 +114,14 @@ internal fun PlayerScreenRuntime.rememberPartyStatusLine(
     LaunchedEffect(realtimeUnhealthy) { realtimeUnhealthySinceMs = if (realtimeUnhealthy) currentEpochMs() else 0L }
     var reconnectNotice by remember { mutableStateOf(PartyReconnectNotice()) }
     val capability = partyUi.health.capability()
-    val hostOffline = party != null && !isHost &&
-        party.members.firstOrNull { it.profileId == party.hostProfileId }?.connected == false
+    val hostMember = party?.members?.firstOrNull { it.profileId == party.hostProfileId }
+    val hostOffline = !isHost && hostMember?.connected == false
+    var hostLobbyNotice by remember { mutableStateOf(PartyHostLobbyNotice()) }
+    LaunchedEffect(party?.id, hostMember?.profileId, hostMember?.clientLocation) {
+        hostLobbyNotice = trackPartyHostLobby(
+            hostLobbyNotice, party?.id, hostMember?.profileId, hostMember?.clientLocation, currentEpochMs(),
+        )
+    }
     val selfTroubled = party != null &&
         (capability == PartySyncCapability.OfflineLocalPlayback || (realtimeUnhealthy && !hostOffline))
     LaunchedEffect(selfTroubled, capability, nowMs) {
@@ -227,6 +235,7 @@ internal fun PlayerScreenRuntime.rememberPartyStatusLine(
                 realtimeUnhealthyMs = if (realtimeUnhealthy && realtimeUnhealthySinceMs > 0L) nowMs - realtimeUnhealthySinceMs else 0L,
                 justReconnected = reconnectNotice.showsReconnected(nowMs),
                 hostOffline = party.members.firstOrNull { it.profileId == party.hostProfileId }?.connected == false,
+                hostWentToLobby = hostLobbyNotice.shows(nowMs),
                 capability = capability,
                 pausedBy = pausedBy,
                 outgoingRequestTarget = outgoingTarget,

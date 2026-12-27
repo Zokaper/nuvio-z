@@ -152,7 +152,7 @@ internal enum class PartyStatusGlyph { Sync, Waiting, Offline, Paused, JoinReque
 internal fun partyStatusGlyph(kind: String): PartyStatusGlyph = when (kind) {
     "SourceActivity", "MatchingSource", "CatchingUp", "SwitchingEpisode", "Reconnected" -> PartyStatusGlyph.Sync
     "HostChoosingSource", "WaitingForSources", "WaitingForBuffering", "WaitingForAway",
-    "EveryoneWaitingOnYou", "HostBuffering", "WaitingForHostStart" -> PartyStatusGlyph.Waiting
+    "EveryoneWaitingOnYou", "HostBuffering", "WaitingForHostStart", "HostInLobby" -> PartyStatusGlyph.Waiting
     "Reconnecting", "Offline", "HostOffline" -> PartyStatusGlyph.Offline
     "PausedBy" -> PartyStatusGlyph.Paused
     "IncomingJoinRequest", "OutgoingJoinRequest" -> PartyStatusGlyph.JoinRequest

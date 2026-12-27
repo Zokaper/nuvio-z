@@ -37,6 +37,8 @@ enum class PartyStatusKind {
     WaitingForHostStart,
     CatchingUp,
     IncomingJoinRequest,
+    /** The host closed the player and is in the lobby; said once, for [PartyStatusHostInLobbyVisibleMs]. */
+    HostInLobby,
     /** The host's connection is gone and this viewer's is fine. */
     HostOffline,
     Reconnecting,
@@ -152,6 +154,8 @@ data class PartyPlaybackStatusInputs(
     /** The durable snapshot has the host disconnected. Their broadcasts stopped with them, which is what
      *  makes this viewer's own realtime read unhealthy - so this outranks [realtimeUnhealthyMs]. */
     val hostOffline: Boolean = false,
+    /** [PartyHostLobbyNotice.shows]: the host left the player for the lobby moments ago. */
+    val hostWentToLobby: Boolean = false,
     val capability: PartySyncCapability = PartySyncCapability.FullSync,
     /** The actor of the last accepted `pause` still in force, when it was not this viewer. */
     val pausedBy: PartyStatusPerson? = null,
@@ -220,6 +224,39 @@ fun trackPartyReconnect(
     }
     if (capability == PartySyncCapability.FullSync) return PartyReconnectNotice(reconnectedAtMs = nowMs)
     return state.copy(troubledSinceMs = null, awaitingProofSinceMs = awaiting)
+}
+
+/** Long enough to be read over a film; after that the viewer is simply watching on. */
+const val PartyStatusHostInLobbyVisibleMs = 10_000L
+
+/** What a guest's player has seen of where its host is. */
+data class PartyHostLobbyNotice(
+    val partyId: String? = null,
+    val hostProfileId: String? = null,
+    /** A lobby before this is a host who has not started yet, not one who went back. */
+    val seenInPlayer: Boolean = false,
+    val inLobbySinceMs: Long? = null,
+) {
+    fun shows(nowMs: Long): Boolean =
+        inLobbySinceMs != null && nowMs - inLobbySinceMs < PartyStatusHostInLobbyVisibleMs
+}
+
+fun trackPartyHostLobby(
+    state: PartyHostLobbyNotice,
+    partyId: String?,
+    hostProfileId: String?,
+    hostLocation: WatchPartyClientLocation?,
+    nowMs: Long,
+): PartyHostLobbyNotice {
+    if (partyId == null || hostProfileId == null) return PartyHostLobbyNotice()
+    val known = if (state.partyId == partyId && state.hostProfileId == hostProfileId) state
+    else PartyHostLobbyNotice(partyId, hostProfileId)
+    return when {
+        hostLocation == WatchPartyClientLocation.player -> known.copy(seenInPlayer = true, inLobbySinceMs = null)
+        hostLocation == WatchPartyClientLocation.lobby && known.seenInPlayer ->
+            known.copy(inLobbySinceMs = known.inLobbySinceMs ?: nowMs)
+        else -> known.copy(inLobbySinceMs = null)
+    }
 }
 
 /** An outgoing join request's answer, for the few seconds the player says so (2026-10-16). */
@@ -335,6 +372,11 @@ fun projectPartyPlaybackStatus(inputs: PartyPlaybackStatusInputs): PartyStatusLi
             action = if (isHost) PartyStatusAction.DontWait else null,
             tone = PartyStatusTone.Waiting,
         )
+    }
+    // 6c. The host's last tick can still say buffering or paused, so this comes before those. Not once
+    // they are really gone: a host who drops out is a lost connection, wherever they were.
+    if (guest && hostWentToLobby && !hostOffline && capability != PartySyncCapability.OfflineLocalPlayback) {
+        return PartyStatusLine(PartyStatusKind.HostInLobby, "$hostName went back to the lobby", hostPeople)
     }
     // 7.
     if (guest && (hostBuffering || gate.reason == PartyHoldReason.HOST_BUFFERING)) {
