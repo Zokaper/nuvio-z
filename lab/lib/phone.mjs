@@ -65,16 +65,17 @@ export class Phone extends Client {
     this.note(`player: ${cmd} ${v || ''}`); const press = k => this.sh(`cmd media_session dispatch ${k}`);
     if (cmd === 'toggle') return press('play-pause'); if (cmd === 'back') return this.back();
     // Android only hands over the screen when it stands still, so: pause, bring up the buttons, press, play on.
-    const was = (await this.player())?.playing; if (was) { press('pause'); await sleep(500); } const want = { scrubFinish: 'Playback position', playNextEpisode: 'Next Episode' }[cmd]; if (!want) throw new Error(`the phone cannot "${cmd}" yet`);
-    const n = await until('the player buttons', async () => { const f = await this.find(want); if (!f) { const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number); this.sh(`input tap ${Math.round(Math.max(a, b) / 2)} ${Math.round(Math.min(a, b) * 0.2)}`); await sleep(500); } return f; }, { t: 20000 });
+    this.held = false; const was = await this.still(); const want = { scrubFinish: 'Playback position', playNextEpisode: 'Next Episode' }[cmd]; if (!want) throw new Error(`the phone cannot "${cmd}" yet`);
+    const n = await until('the player buttons', async () => { await this.still(); const f = await this.find(want); if (!f) { const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number); this.sh(`input tap ${Math.round(Math.max(a, b) / 2)} ${Math.round(Math.min(a, b) * 0.2)}`); await sleep(500); } return f; }, { t: 20000 });
     if (cmd === 'scrubFinish') { const total = (await this.texts()).map(t => t.match(/\/ (?:(\d+):)?(\d+):(\d+)$/)).find(Boolean), dur = ((+(total[1] || 0)) * 3600 + total[2] * 60 + +total[3]) * 1000, inset = n.cw * 0.0145; this.sh(`input tap ${Math.round(n.x + inset + (n.cw - 2 * inset) * v / dur)} ${Math.round(n.y + n.ch / 2)}`); await sleep(400); if (was) press('play'); }
     else this.sh(`input tap ${n.x + n.cw / 2} ${n.y + n.ch / 2}`);
   }
+  /** Pauses, also a film that is loading: on a bad line it starts again in the middle of the reading. True when it had to. */
+  async still() { const p = await this.player(); if (!p?.playing && !(p?.loading && !this.held)) { if (!p?.loading) this.held = false; return false; } this.held = !!p.loading; this.sh('cmd media_session dispatch pause'); await sleep(500); return true; }
   /** A button in the player by its words: the party's label, its panel, an invite. Android only hands over a screen that stands
    *  still, so the film waits meanwhile; `hold` leaves it waiting, for the next press. */
   async press(re, { hold = false, open = false, t = 30000 } = {}) { // `open`: it is in a panel that is open, which a tap beside it would close
-    if ((await this.player())?.playing) { this.sh('cmd media_session dispatch pause'); await sleep(500); }
-    let tries = 0; const n = await until(`${re} in ${this.name}'s player`, async () => { const f = await this.find(re); if (!f && open && ++tries > 3) { const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number), W = Math.max(a, b), H = Math.min(a, b); this.sh(`input swipe ${Math.round(W * 0.82)} ${Math.round(H * 0.8)} ${Math.round(W * 0.82)} ${Math.round(H * 0.45)} 400`); await sleep(500); } if (!f && !open) { await this.wake(); await sleep(600); } return f; }, { t, every: 400 });
+    this.held = false; await this.still(); let tries = 0; const n = await until(`${re} in ${this.name}'s player`, async () => { await this.still(); const f = await this.find(re); if (!f && open && ++tries > 3) { const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number), W = Math.max(a, b), H = Math.min(a, b); this.sh(`input swipe ${Math.round(W * 0.82)} ${Math.round(H * 0.8)} ${Math.round(W * 0.82)} ${Math.round(H * 0.45)} 400`); await sleep(500); } if (!f && !open) { await this.wake(); await sleep(600); } return f; }, { t, every: 400 });
     this.sh(`input tap ${Math.round(n.x + n.cw / 2)} ${Math.round(n.y + n.ch / 2)}`); this.note(`pressed "${n.name || n.desc}" in the player`); await sleep(900); if (!hold) this.sh('cmd media_session dispatch play'); return n;
   }
   /** Brings the player's buttons up; with them up, or a panel open, it leaves the screen alone. */

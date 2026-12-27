@@ -83,14 +83,15 @@ export class IPhone extends Client {
   async png() { return Buffer.from((await call('GET', '/screenshot')).value, 'base64'); }
   /** The player: from its buttons when they show (exact), otherwise from the clock in the test film's picture. Paused, the
    *  buttons stay up, so a picture without buttons that stands still is a player that is loading. */
-  async player() {
+  async player(late = 0) {
     let png = await this.png(); if (png.readUInt32BE(16) < png.readUInt32BE(20)) { this.last = null; return null; } // only the player lies on its side
     const base = { overlay: false, pill: '', problem: '', muted: true, title: '' }; let pos = clock(png), t = Date.now();
     if (pos !== null) {
       let was = this.last; if (!was || t - was.t > 4000 || t - was.t < 200) { was = { pos, t }; await sleep(300); png = await this.png(); pos = clock(png) ?? pos; t = Date.now(); }
       const playing = Math.abs(pos - was.pos) > 0.04; if (this.last && Math.abs(pos - this.last.pos) > 60) this.episode = ''; this.last = { pos, t }; return { ...base, playing, loading: !playing, pos, episode: this.episode || '' };
     }
-    const all = await this.tree(), bar = all.find(n => n.name === 'Playback position'), words = [...new Set(all.map(n => n.name).filter(Boolean))].slice(1), has = w => words.includes(w);
+    const asked = Date.now(), all = await this.tree(); if (Date.now() - asked > 3000) { if (late < 2) return this.player(late + 1); throw new Error('the iPhone was read too late to believe'); } // up to 25 s now and then, and the film has moved on
+    const bar = all.find(n => n.name === 'Playback position'), words = [...new Set(all.map(n => n.name).filter(Boolean))].slice(1), has = w => words.includes(w);
     if (bar) { const ep = words.find(w => /^S\d+ ?E\d+/.test(w)); this.episode = ep || ''; this.last = null; return { ...base, playing: has('Pause'), loading: !has('Pause') && !has('Play'), pos: +bar.value / 1000, dur: this.length(words), episode: this.episode }; }
     // Paused for a while, the app lays "You're watching" over the picture. The place is read from the buttons, which a tap brings up.
     if (has("You're watching") && all[0]?.cw > all[0]?.ch) { const b = await this.buttons('Playback position').catch(() => null); if (b) return { ...base, playing: b.words.includes('Pause'), loading: false, pos: +b.value / 1000, dur: this.length(b.words), episode: this.episode || '' }; }

@@ -73,11 +73,15 @@ export class Client {
   async type(text, into, o = {}) { if (into) { await this.click(into, { after: 300, ...o }); await this.agent('/key?k=A&m=128'); } await this.agent(`/type?text=${encodeURIComponent(text)}`, 60000); await sleep(300); }
   async key(k) { await this.agent(`/key?k=${k}`); await sleep(400); }
   // ---- the player's page
-  async page(expr) {
+  async page(expr, again = true) {
+    // Between two episodes the page is rebuilt, and then there is no answer in the reply. Once more, a moment later.
+    try { return await this.ask(expr); } catch (e) { if (!again || !(/changing/.test(e.message) || (expr === PLAYER && /did not answer|gone/.test(e.message)))) throw e; await sleep(400); return this.page(expr, false); }
+  }
+  async ask(expr) {
     const l = (await get(`http://127.0.0.1:${port(18600) + this.n}/json`, 3000).catch(() => [])).filter(t => /controls\.html/.test(t.url)); if (!l.length) return null;
     return new Promise((ok, no) => { const w = new WebSocket(l[0].webSocketDebuggerUrl), to = setTimeout(() => { w.close(); no(new Error('player page did not answer')); }, 4000);
       w.onopen = () => w.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true } }));
-      w.onmessage = e => { clearTimeout(to); w.close(); const r = JSON.parse(e.data).result; r.exceptionDetails ? no(new Error(r.exceptionDetails.exception?.description)) : ok(r.result?.value ?? true); }; w.onerror = () => { clearTimeout(to); no(new Error('player page gone')); }; });
+      w.onmessage = e => { clearTimeout(to); w.close(); const r = JSON.parse(e.data).result; !r ? no(new Error('player page is changing')) : r.exceptionDetails ? no(new Error(r.exceptionDetails.exception?.description)) : ok(r.result?.value ?? true); }; w.onerror = () => { clearTimeout(to); no(new Error('player page gone')); }; });
   }
   player() { return this.page(PLAYER); }
   send(cmd, v = 0) { this.note(`player: ${cmd} ${v || ''}`); return this.page(`send('${cmd}',${v});1`); }
