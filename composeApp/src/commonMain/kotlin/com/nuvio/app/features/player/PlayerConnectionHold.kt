@@ -125,7 +125,7 @@ private fun PlayerScreenRuntime.reopenAfterHold() {
  * @return true when the source was opened again, or something else is playing by now.
  */
 private suspend fun PlayerScreenRuntime.waitOutUnreachableSource(): Boolean {
-    if (!firstFrameReached || activeTorrentInfoHash != null || !needsInternet(activeSourceUrl)) return false
+    if (!firstFrameReached || activeTorrentInfoHash != null || !isOnAnotherMachine(activeSourceUrl)) return false
 
     val now = Clock.System.now().toEpochMilliseconds()
     // Opened again and gone again within the minute: it is not coming back, and the viewer should be told.
@@ -243,6 +243,14 @@ internal fun PlayerScreenRuntime.rememberConnectionStatus(): PartyStatusBridgeSt
             tone = "warning",
         )
     }
+
+/** Something the way to can be lost: a source on the internet or a server in the house, not a file or a service on this device. */
+internal fun isOnAnotherMachine(url: String): Boolean {
+    if (needsInternet(url)) return true
+    if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return false
+    val host = url.substringAfter("://").substringBefore('/').substringAfterLast('@').lowercase()
+    return !(host.startsWith("127.") || host.startsWith("[::1]") || host.substringBefore(':') == "localhost")
+}
 
 /** Downloads, and servers in the house, play without the internet. */
 internal fun needsInternet(url: String): Boolean {

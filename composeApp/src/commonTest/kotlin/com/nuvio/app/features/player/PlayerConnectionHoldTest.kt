@@ -26,4 +26,17 @@ class PlayerConnectionHoldTest {
         assertFalse(needsInternet("http://[::1]:11470/hash/0"))
         assertFalse(needsInternet(""))
     }
+
+    @Test
+    fun theWayToAServerInTheHouseCanBeLostToo() {
+        assertTrue(isOnAnotherMachine("https://store-1.example.com/dl/file.mkv?token=a"))
+        assertTrue(isOnAnotherMachine("http://192.168.1.20:8096/Videos/1/stream"))
+        assertTrue(isOnAnotherMachine("http://nas:8096/stream"))
+        assertFalse(isOnAnotherMachine("http://127.0.0.1:11470/hash/0"))
+        assertFalse(isOnAnotherMachine("http://localhost:11470/hash/0"))
+        assertFalse(isOnAnotherMachine("http://[::1]:11470/hash/0"))
+        assertFalse(isOnAnotherMachine("file:///storage/emulated/0/a.mkv"))
+        assertFalse(isOnAnotherMachine("C:\\Users\\a\\b.mkv"))
+        assertFalse(isOnAnotherMachine(""))
+    }
 }
