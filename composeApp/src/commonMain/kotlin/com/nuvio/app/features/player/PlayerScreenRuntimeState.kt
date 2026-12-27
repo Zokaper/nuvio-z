@@ -311,6 +311,12 @@ internal class PlayerScreenRuntime(
 
     /** Where the next source for this episode starts, when the one before it died. Used once. */
     var fallbackResume: Pair<String, Long>? = null
+
+    /**
+     * The video whose source the app is replacing on its own (a renewed link, the next source, Undo), so that
+     * the new one does not start under a viewer who had paused. Spent by [resetIdentityStateIfNeeded].
+     */
+    var sourceReplacedForVideoId: String? = null
     var isScrubbingTimeline by mutableStateOf(false)
     var scrubbingPositionMs by mutableStateOf<Long?>(null)
     var pausedOverlayVisible by mutableStateOf(false)

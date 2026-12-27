@@ -62,6 +62,7 @@ internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemActi
                 replacementSearchFailed = true
                 openSourcesPanel()
             } else {
+                shouldPlay = true
                 switchToReplacement(stream)
             }
         }
@@ -85,9 +86,9 @@ internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemActi
     }
 }
 
-/** Moves to [stream] without losing the viewer's place. */
+/** Moves to [stream] without losing the viewer's place, or starting a film they had paused. */
 internal fun PlayerScreenRuntime.switchToReplacement(stream: StreamItem) {
-    shouldPlay = true
+    sourceReplacedForVideoId = activeVideoId
     switchToSource(stream)
 }
 

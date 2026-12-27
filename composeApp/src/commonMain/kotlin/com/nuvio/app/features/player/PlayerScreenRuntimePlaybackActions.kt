@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
+import com.nuvio.app.features.playback.FailoverResume
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.player.skip.ContentEndToleranceSeconds
@@ -15,6 +16,7 @@ import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.buildTrackingMediaReference
+import com.nuvio.app.features.watchparty.WatchPartyRepository
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -158,6 +160,17 @@ internal fun nextScrobblePlaybackId(): Long {
     return lastIssuedScrobblePlaybackId
 }
 
+/** Whether the viewer paused. In a party everybody stands still for other reasons, and the party says who plays. */
+internal val PlayerScreenRuntime.isPausedByViewer: Boolean
+    get() = !shouldPlay && WatchPartyRepository.uiState.value.party == null
+
+/** Whether a new source for [videoId] starts by itself: always, unless the viewer paused and did not ask for it. */
+private fun PlayerScreenRuntime.newSourceStaysPaused(isFirstSource: Boolean): Boolean = when {
+    // The source before this one failed in a player that is gone by now.
+    isFirstSource -> FailoverResume.takePaused(activeVideoId)
+    else -> isPausedByViewer && sourceReplacedForVideoId != null && sourceReplacedForVideoId == activeVideoId
+}
+
 internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
     val sourceIdentity = sourcePlaybackKey
     if (lastResetSourcePlaybackIdentity != sourceIdentity) {
@@ -171,8 +184,10 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
 
     val identity = activePlaybackKey
     if (lastResetPlaybackIdentity != identity) {
+        val staysPaused = newSourceStaysPaused(isFirstSource = lastResetPlaybackIdentity == null)
+        sourceReplacedForVideoId = null
         lastResetPlaybackIdentity = identity
-        shouldPlay = true
+        shouldPlay = !staysPaused
         initialLoadCompleted = false
         speedBoostRestoreSpeed = null
         isHoldToSpeedGestureActive = false
@@ -813,6 +828,7 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
     }
     // Capture the current track selection so it can be restored on the new engine.
     rememberCurrentTrackPreferenceForEngineSwitch(target)
+    sourceReplacedForVideoId = activeVideoId
     playbackEngineOverride = target
     showGestureFeedback(
         GestureFeedbackState(

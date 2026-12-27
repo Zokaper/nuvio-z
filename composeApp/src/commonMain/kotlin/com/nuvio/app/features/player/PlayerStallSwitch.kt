@@ -161,7 +161,12 @@ private fun PlayerScreenRuntime.swapStalledSource(from: StreamItem, to: StreamIt
     stallSwap = StallSwap(from, playbackSnapshot.durationMs, announce)
     // If the new one dies before its first frame, the chain behind it still starts from here.
     if (launchSourceChainActive) {
-        FailoverResume.record(videoId = activeVideoId, hasStarted = true, lastPlayedMs = placeToKeepMs())
+        FailoverResume.record(
+            videoId = activeVideoId,
+            hasStarted = true,
+            lastPlayedMs = placeToKeepMs(),
+            paused = isPausedByViewer,
+        )
     }
     switchToReplacement(to)
 }

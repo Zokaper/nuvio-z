@@ -67,4 +67,31 @@ class FailoverResumeTest {
         assertFalse(FailoverResume.appliesTo(null))
         assertFalse(FailoverResume.appliesTo(" "))
     }
+
+    @Test
+    fun `a pause is carried to the next source once and only for that video`() {
+        FailoverResume.record("tt1:1:2", hasStarted = true, lastPlayedMs = 2_400_000L, paused = true)
+        assertTrue(FailoverResume.takePaused("tt1:1:2"))
+        assertFalse(FailoverResume.takePaused("tt1:1:2"))
+        FailoverResume.record("tt1:1:2", hasStarted = true, lastPlayedMs = 2_400_000L, paused = true)
+        assertFalse(FailoverResume.takePaused("tt1:1:3"))
+    }
+
+    @Test
+    fun `pressing play while the next source loads ends the pause also when that source fails`() {
+        FailoverResume.record("tt1:1:2", hasStarted = true, lastPlayedMs = 2_400_000L, paused = true)
+        FailoverResume.record("tt1:1:2", hasStarted = false, lastPlayedMs = 0L, paused = false)
+        assertFalse(FailoverResume.takePaused("tt1:1:2"))
+        assertEquals(2_397_000L, FailoverResume.resumePosition("tt1:1:2", launchResumeMs = 0L))
+    }
+
+    @Test
+    fun `leaving and a new launch forget the pause`() {
+        FailoverResume.record("tt1:1:2", hasStarted = true, lastPlayedMs = 2_400_000L, paused = true)
+        FailoverResume.clear()
+        assertFalse(FailoverResume.takePaused("tt1:1:2"))
+        FailoverResume.record("tt1:1:2", hasStarted = true, lastPlayedMs = 2_400_000L, paused = true)
+        FailoverResume.beginLaunch("next launch")
+        assertFalse(FailoverResume.takePaused("tt1:1:2"))
+    }
 }

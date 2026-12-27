@@ -27,22 +27,36 @@ object FailoverResume {
 
     private var launch: Any? = null
     private var noted: Noted? = null
+    private var pausedVideoId: String? = null
 
     /** Called by the route for the launch it belongs to. A new launch starts clean. */
     fun beginLaunch(launchId: Any) {
         if (launch == launchId) return
         launch = launchId
         noted = null
+        pausedVideoId = null
     }
 
     /** The viewer left, so nothing is being recovered. */
     fun clear() {
         noted = null
+        pausedVideoId = null
     }
 
-    /** A source failed. One that never started leaves the position from the source before it. */
-    fun record(videoId: String?, hasStarted: Boolean, lastPlayedMs: Long) {
+    /**
+     * A source failed. One that never started leaves the position from the source before it. Whether the
+     * viewer had paused is said by every one of them: they can press play or pause while the next one loads.
+     */
+    fun record(videoId: String?, hasStarted: Boolean, lastPlayedMs: Long, paused: Boolean = false) {
         if (hasStarted) noted = note(videoId, lastPlayedMs)
+        pausedVideoId = videoId?.takeIf { paused && it.isNotBlank() }
+    }
+
+    /** Whether the viewer had paused [videoId] when its last source failed. True once. */
+    fun takePaused(videoId: String?): Boolean {
+        val wasPaused = videoId != null && pausedVideoId == videoId
+        pausedVideoId = null
+        return wasPaused
     }
 
     private fun note(videoId: String?, lastPlayedMs: Long): Noted? {

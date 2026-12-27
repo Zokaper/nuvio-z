@@ -1625,6 +1625,7 @@ internal fun PlayerScreenRuntime.failPlaybackFatally(message: String?) {
             videoId = activeVideoId,
             hasStarted = firstFrameReached,
             lastPlayedMs = lastPlayedPositionMs,
+            paused = isPausedByViewer,
         )
         args.onFatalPlaybackError?.invoke()
     }
@@ -1764,6 +1765,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
         // Same file, new signature. Set before the assignment below, because that assignment is
         // what wakes the reset effect that reads it.
         isCredentialRefreshHandoff = true
+        sourceReplacedForVideoId = activeVideoId
         activeSourceUrl = refreshedUrl
         activeSourceAudioUrl = null
         activeSourceHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request)
@@ -1805,6 +1807,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
             return@launch
         }
         externalSubtitles = playback.subtitles
+        sourceReplacedForVideoId = activeVideoId
         activeSourceUrl = playback.url
         activeSourceHeaders = playback.headers
         activeInitialPositionMs = savedPositionMs

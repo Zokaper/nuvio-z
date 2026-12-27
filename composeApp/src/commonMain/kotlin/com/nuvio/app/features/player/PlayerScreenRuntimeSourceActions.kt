@@ -1074,6 +1074,7 @@ internal fun PlayerScreenRuntime.tryNextEpisodeFallback(): Boolean {
             },
         )
     }
+    sourceReplacedForVideoId = episode.id
     switchToEpisodeStream(next, episode)
     return true
 }
@@ -1304,7 +1305,7 @@ private fun PlayerScreenRuntime.applyEpisodeStreamMetadata(
     activeVideoId = episode.id
     activeInitialPositionMs = resume.positionMs
     activeInitialProgressFraction = resume.fraction
-    shouldPlay = true
+    if (sourceReplacedForVideoId != episode.id || !isPausedByViewer) shouldPlay = true
     controlsVisible = true
     // Every way of changing episode converges here, so this is where a host moves the party.
     // A no-op for a guest and for a host already on this content.
