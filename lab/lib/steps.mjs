@@ -46,7 +46,7 @@ export async function openShow(c, title) {
   await c.see(/^(Play|Resume)/, { t: 20000 }); await sleep(800);
 }
 /** Instant, Streamlined or Classic, chosen in Settings as a person would. */
-export async function mode(c, name) { await c.click(c.ios ? 'Profile' : 'Settings'); await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await c.click('Home'); }
+export async function mode(c, name) { await c.click(c.ios ? 'Profile' : 'Settings'); await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await (c.ios ? home(c) : c.click('Home')); } // on the iPhone a page of the settings lies over the tabs
 /** A client signed in, in the given playback mode, playing the first episode of a show. */
 /** Play or Resume; Streamlined then asks for a quality, and gets the first one. */
 export async function play(c) {
