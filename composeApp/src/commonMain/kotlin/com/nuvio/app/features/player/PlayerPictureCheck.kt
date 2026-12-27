@@ -57,9 +57,13 @@ private fun mpvHasPictureTrack(trackListJson: String?): Boolean {
 internal fun PlayerScreenRuntime.BindPictureCheckEffect() {
     LaunchedEffect(activePlaybackKey) {
         var timesMissing = 0
-        while (playbackSnapshot.videoWidth <= 0) {
+        while (true) {
             delay(CHECK_INTERVAL_MS)
+            // ⚠ A size alone proves nothing: with no picture, mpv on Android still opens an empty window and that
+            // has a size too. mpv drops the picture before it reports the file as loaded, so ask after that.
+            val hasLoadedWithSize = playbackSnapshot.run { videoWidth > 0 && durationMs > 0L && !isLoading }
             val isMissing = errorMessage == null && playerController?.hasGivenUpOnPicture() == true
+            if (hasLoadedWithSize && !isMissing) return@LaunchedEffect
             timesMissing = if (isMissing) timesMissing + 1 else 0
             if (timesMissing < CHECKS_TO_BE_SURE) continue
             pictureLog.w { "sound without a picture: $activeStreamTitle at ${playbackSnapshot.positionMs}ms" }
