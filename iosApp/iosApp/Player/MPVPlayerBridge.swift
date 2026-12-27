@@ -1452,7 +1452,8 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     private func channelLayoutName(channels: String, channelCount: Int) -> String? {
-        if let normalized = ifNotBlank(channels), normalized != "unknown" {
+        // mpv names a layout it does not know after its size: "unknown1" is mono.
+        if let normalized = ifNotBlank(channels), !normalized.lowercased().hasPrefix("unknown") {
             let lower = normalized.lowercased()
             if lower == "mono" { return "Mono" }
             if lower == "stereo" { return "Stereo" }
