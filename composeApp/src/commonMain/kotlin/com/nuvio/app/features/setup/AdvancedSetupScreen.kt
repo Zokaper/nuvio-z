@@ -149,7 +149,6 @@ import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.SettingsPage
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.settings.ZSettingsNavigation
-import com.nuvio.app.features.simkl.SimklAuthRepository
 import com.nuvio.app.features.social.SocialFeaturePreferencesRepository
 import com.nuvio.app.features.social.SocialIdentityBody
 import com.nuvio.app.features.social.SocialRepository
@@ -159,7 +158,6 @@ import com.nuvio.app.features.streams.StreamBackgroundMode
 import com.nuvio.app.features.streams.StreamBadgePlacement
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
-import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import com.nuvio.app.isDesktop
@@ -172,6 +170,8 @@ import kotlin.math.abs
 import androidx.compose.material.icons.rounded.Notifications
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
 import com.nuvio.app.features.settings.DesktopUiZoom
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.buildHasKeyFor
 import nuvio.composeapp.generated.resources.advanced_setup_category_notifications
 import nuvio.composeapp.generated.resources.advanced_setup_panel_notifications_desktop
 import nuvio.composeapp.generated.resources.advanced_setup_panel_notifications_mobile
@@ -537,7 +537,7 @@ internal fun rememberAdvancedSetupLive(): AdvancedSetupLive {
             navGlowSupported = !isIos && !isDesktop && floatingNavigationGlowSupported,
             liquidGlassSupported = isIos && isLiquidGlassNativeTabBarSupported(),
             downloadsEnabled = AppFeaturePolicy.downloadsEnabled,
-            hasTrackingCredentials = TraktAuthRepository.hasRequiredCredentials() || SimklAuthRepository.hasRequiredCredentials(),
+            hasTrackingCredentials = TrackingProviderId.entries.any(::buildHasKeyFor),
             inAppTrailers = AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP,
             startupAvailable = AdvancedSetupExtensions.startupAndTray != null,
             alertsAvailable = AdvancedSetupExtensions.alerts != null,

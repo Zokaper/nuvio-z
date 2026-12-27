@@ -6,6 +6,8 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.runtime.Composable
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.rememberOfferedTrackers
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
@@ -74,6 +76,15 @@ internal fun zAmendSettingsSearchEntries(
         }
     }
     if (!runSetupAgainAvailable) entries.removeAll { it.key == "run-setup-again" }
+    val offered = rememberOfferedTrackers()
+    entries.removeAll { entry ->
+        when (entry.key) {
+            "trakt-authentication" -> TrackingProviderId.TRAKT !in offered
+            "simkl-authentication" -> TrackingProviderId.SIMKL !in offered
+            "mdblist-authentication" -> TrackingProviderId.MDBLIST !in offered
+            else -> offered.isEmpty() && entry.target == SettingsSearchTarget.Page(SettingsPage.TraktAuthentication)
+        }
+    }
 
     fun add(key: String, title: String, description: String, page: String, section: String, category: String, target: SettingsSearchTarget, icon: androidx.compose.ui.graphics.vector.ImageVector) {
         entries += SettingsSearchEntry(

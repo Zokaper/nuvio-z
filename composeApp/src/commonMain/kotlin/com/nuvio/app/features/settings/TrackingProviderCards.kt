@@ -75,6 +75,7 @@ import com.nuvio.app.features.simkl.SimklConnectionMode
 import com.nuvio.app.features.simkl.SimklSyncRepository
 import com.nuvio.app.features.simkl.simklBrandPainter
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.rememberOfferedTrackers
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktSyncRepository
@@ -206,18 +207,19 @@ internal fun TrackingProviderCards(
         }
     }
 
+    val offered = rememberOfferedTrackers()
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp),
     ) {
-        TraktProviderCard(
+        if (TrackingProviderId.TRAKT in offered) TraktProviderCard(
             uiState = traktUiState,
             isSyncing = traktSyncState.isLoading,
             syncErrorMessage = traktSyncState.errorMessage,
             onSyncRequested = onTraktSyncRequested,
             modifier = Modifier.fillMaxWidth(),
         )
-        SimklProviderCard(
+        if (TrackingProviderId.SIMKL in offered) SimklProviderCard(
             uiState = simklUiState,
             isSyncing = syncState.isLoading,
             syncErrorMessage = syncState.errorMessage,
@@ -225,7 +227,7 @@ internal fun TrackingProviderCards(
             onInfoRequested = { showSyncInfo = true },
             modifier = Modifier.fillMaxWidth(),
         )
-        MdbListProviderCard(Modifier.fillMaxWidth())
+        if (TrackingProviderId.MDBLIST in offered) MdbListProviderCard(Modifier.fillMaxWidth())
     }
 
     if (showSyncInfo) {

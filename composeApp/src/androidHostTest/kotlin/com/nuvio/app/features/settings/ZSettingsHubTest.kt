@@ -3,6 +3,8 @@ package com.nuvio.app.features.settings
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.buildHasKeyFor
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -94,7 +96,9 @@ class ZSettingsHubTest {
     @Test
     fun trackingLivesUnderIntegrations() {
         assertEquals(SettingsPage.Integrations, SettingsPage.TraktAuthentication.parentPage)
-        assertEquals(SettingsSearchTarget.Page(SettingsPage.TraktAuthentication), entries().byKey("tracking").target)
+        // A build without a key for any tracker (a local one, as a rule) has nothing to find there.
+        val offered = TrackingProviderId.entries.any(::buildHasKeyFor)
+        assertEquals(offered, entries().any { it.key == "tracking" })
         assertEquals(ZSettingsSection.ContentAndServices, zSettingsSectionFor(SettingsPage.TraktAuthentication))
     }
 

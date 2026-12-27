@@ -39,6 +39,8 @@ import com.nuvio.app.features.simkl.SimklRewatchMode
 import com.nuvio.app.features.simkl.SimklWatchedThresholdRange
 import com.nuvio.app.features.simkl.isSimklRewatchModeSelectable
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.providerId
+import com.nuvio.app.features.tracking.rememberOfferedTrackers
 import com.nuvio.app.features.tracking.TrackingRatings
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.TrackingSettingsUiState
@@ -574,7 +576,7 @@ private fun librarySourceOptions(
             enabled = mdblistConnected,
             unavailableReason = trackingUnavailableReason(TrackingBrand.MDBLIST, mdblistConnected),
         ),
-    )
+    ).offeredHere { it.providerId }
 }
 
 @Composable
@@ -612,7 +614,16 @@ private fun watchProgressSourceOptions(
             enabled = mdblistConnected,
             unavailableReason = trackingUnavailableReason(TrackingBrand.MDBLIST, mdblistConnected),
         ),
-    )
+    ).offeredHere { it.providerId }
+}
+
+/** Leaves out what this build cannot connect to. */
+@Composable
+private fun <T> List<TrackingPickerOption<T>>.offeredHere(
+    provider: (T) -> TrackingProviderId?,
+): List<TrackingPickerOption<T>> {
+    val offered = rememberOfferedTrackers()
+    return filter { option -> provider(option.value).let { it == null || it in offered } }
 }
 
 @Composable
@@ -654,7 +665,13 @@ private fun recommendationsSourceOptions(
             enabled = simklConnected,
             unavailableReason = if (!simklConnected) stringResource(Res.string.settings_tracking_connect_first, "Simkl") else null,
         ),
-    )
+    ).offeredHere {
+        when (it) {
+            MoreLikeThisSourcePreference.TMDB -> null
+            MoreLikeThisSourcePreference.TRAKT -> TrackingProviderId.TRAKT
+            MoreLikeThisSourcePreference.SIMKL -> TrackingProviderId.SIMKL
+        }
+    }
 }
 
 @Composable
@@ -662,7 +679,7 @@ private fun ratingSourceOptions(
     traktConnected: Boolean,
     simklConnected: Boolean,
     mdblistConnected: Boolean,
-): List<TrackingPickerOption<TrackingProviderId?>> = listOf(
+): List<TrackingPickerOption<TrackingProviderId?>> = listOf<TrackingPickerOption<TrackingProviderId?>>(
     TrackingPickerOption(
         value = null,
         title = ratingSourceLabel(null),
@@ -689,7 +706,7 @@ private fun ratingSourceOptions(
         enabled = mdblistConnected,
         unavailableReason = trackingUnavailableReason(TrackingBrand.MDBLIST, mdblistConnected),
     ),
-)
+).offeredHere { it }
 
 @Composable
 private fun ratingSourceLabel(source: TrackingProviderId?): String =

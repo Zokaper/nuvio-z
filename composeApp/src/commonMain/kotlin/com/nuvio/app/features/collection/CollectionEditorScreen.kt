@@ -69,6 +69,8 @@ import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.buildHasKeyFor
 import com.nuvio.app.features.trakt.TraktPublicListSearchResult
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -819,7 +821,7 @@ private fun FolderEditorPage(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(stringResource(Res.string.source_tmdb))
                             }
-                            TextButton(
+                            if (buildHasKeyFor(TrackingProviderId.TRAKT)) TextButton(
                                 onClick = {
                                     CollectionEditorRepository.showTraktSourcePicker()
                                     onNavigateToPage?.invoke(
