@@ -5,7 +5,12 @@ Last updated: 2026-12-27
 All 33 points of `Nuvio Z/DIAGNOSTIC-2026-12-26.md` are fixed in code, one commit each (shared ones also on desktop). That file has, per point, what was
 tried and on which device. 7, 16, 17 and 18 were decided by the maintainer in the morning of 2026-12-27 and built the same day.
 
-- **The iPhone tried nothing**: a pop-up of its own was open the whole night. Everything iPhone-only (3, 4, 5, 24) compiles in CI and has never run.
+- Lab: Windows and S20+ passed everything they could try. The iPhone (build `7e4ebb4b9`) passed 1 to 6, 9, 11 (by the log), 12 to 14, 16, 25 to 27, 32, 33.
+  Not run there: 8, 15, 19 to 24, 28, 30, 31, and 18 without internet. Two repairs had to be done twice, both found on the iPhone: 5 and 26.
+- **Left as it is, 29:** links that expire twice within 90 s end in "None of these sources would play" on the iPhone. One fresh link per source until it has played
+  (`credentialRefreshDecision`); without that limit it could ask for ever.
+- **The lab keeps its hands off the iPhone** unless its own app is in front, and stops for good when it is not (`iphone.hands-off`, `lab/IPHONE.md`). It had pressed a notification.
+- A server in the house counts as a source whose connection can be lost (`isOnAnotherMachine`); the "is there internet" question stays with `needsInternet`.
 - Ideas that came out of it, to keep:
   - **A broken connection is no answer.** `askAgainIfBroken` (`core/network/BrokenConnection.kt`) asks up to four times within a few seconds;
     a refusal by the other side is still final. Use it for any single request the viewer waits on, never for one that may not arrive twice.
