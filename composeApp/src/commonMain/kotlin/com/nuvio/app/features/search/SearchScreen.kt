@@ -235,6 +235,16 @@ fun SearchScreen(
         }
     }
 
+    // A search with nothing to show for itself may mean the internet is gone, which nothing else on this screen
+    // would find out: it stood on placeholders until the request timed out, and stayed failed afterwards.
+    val searchFailed = uiState.emptyStateReason == SearchEmptyStateReason.RequestFailed
+    val searchInDoubt = query.isNotBlank() && uiState.sections.isEmpty() && (uiState.isLoading || searchFailed)
+    ScreenActivityEffect(searchInDoubt, searchFailed) { screenActive ->
+        if (!screenActive || !searchInDoubt) return@ScreenActivityEffect
+        if (!searchFailed) delay(SEARCH_DOUBT_AFTER_MS)
+        NetworkStatusRepository.requestRefresh(force = true, confirmFailures = true)
+    }
+
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
     ) {
@@ -349,6 +359,17 @@ fun SearchScreen(
                 val normalizedQuery = query.trim()
                 val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
                 when {
+                    // Said at once, without waiting for the request to time out.
+                    networkStatusUiState.condition == NetworkCondition.NoInternet && uiState.sections.isEmpty() -> {
+                        item {
+                            NuvioNetworkOfflineCard(
+                                condition = networkStatusUiState.condition,
+                                modifier = Modifier.padding(horizontal = homeSectionPadding),
+                                onRetry = { NetworkStatusRepository.requestRefresh(force = true) },
+                            )
+                        }
+                    }
+
                     isWaitingForSearch -> {
                         items(2) {
                             HomeSkeletonRow(
@@ -418,6 +439,9 @@ fun SearchScreen(
         }
     }
 }
+
+/** How long a search may show nothing before the app checks whether there is internet at all. */
+private const val SEARCH_DOUBT_AFTER_MS = 3_000L
 
 @Composable
 private fun SearchEmptyStateCard(
