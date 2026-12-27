@@ -74,6 +74,23 @@ fun decidePartyContentHandoff(
 }
 
 /**
+ * Whether the host changed episode before hearing that they were in a party, and still has to tell it.
+ *
+ * A friend joining from Watching Now makes a party out of what the host is playing at that moment. Pressing Next in
+ * the second it takes for the host's app to learn of it told nobody, and the new party then threw the host back to the
+ * episode they had left. [unannouncedVideoId] is that episode, changed to while no party was known here.
+ */
+fun owesPartyItsEpisode(
+    party: WatchPartyState?,
+    profileId: String?,
+    localContentId: String,
+    localVideoId: String?,
+    unannouncedVideoId: String?,
+): Boolean = party != null && unannouncedVideoId != null && unannouncedVideoId == localVideoId &&
+    party.content.contentId == localContentId &&
+    shouldPublishPartyContentChange(party, profileId, unannouncedVideoId, publishedContentGeneration = null)
+
+/**
  * Whether this member may move the party to different content.
  *
  * ⚠ **Host only, and unlike [allowsSourceChangeBy] a collaborative party does not widen it.** That

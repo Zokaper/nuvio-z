@@ -612,6 +612,9 @@ internal class PlayerScreenRuntime(
      */
     var partyPublishedContentGeneration by mutableStateOf<Int?>(null)
 
+    /** The episode this player went to while it knew of no party. See `owesPartyItsEpisode`. */
+    var partyUnannouncedEpisode by mutableStateOf<MetaVideo?>(null)
+
     /** The party generation whose shared position has already replaced this profile's resume point. */
     var partyStartPositionAppliedKey by mutableStateOf<String?>(null)
 

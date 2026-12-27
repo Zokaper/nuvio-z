@@ -115,6 +115,7 @@ import com.nuvio.app.features.watchparty.PartyContent
 import com.nuvio.app.features.watchparty.PartyContentHandoff
 import com.nuvio.app.features.watchparty.PartySourceDescriptorV2
 import com.nuvio.app.features.watchparty.decidePartyContentHandoff
+import com.nuvio.app.features.watchparty.owesPartyItsEpisode
 import com.nuvio.app.features.watchparty.shouldPublishPartyContentChange
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamsUiState
@@ -1212,8 +1213,19 @@ internal fun PlayerScreenRuntime.BindWatchPartyEffect() {
     // the same catalogue, the same tiering, the same `decidePartyRealization`, the same readiness
     // reports, the same barrier. The only differences are that the sources loaded are the *new*
     // episode's and the swap carries the episode with it.
+    val owedEpisode = partyUnannouncedEpisode?.takeIf {
+        owesPartyItsEpisode(partyUi.party, partyUi.activeProfileId, parentMetaId, playbackSession.videoId, it.id)
+    }
+    LaunchedEffect(partyUi.party?.id) {
+        if (partyUi.party == null) return@LaunchedEffect
+        partyUnannouncedEpisode = null
+        owedEpisode?.let {
+            partyLog.i { "telling the new party of the episode it was made too late for videoId=${it.id}" }
+            publishPartyEpisodeChange(it, activePartySourceDescriptor)
+        }
+    }
     val contentHandoff = decidePartyContentHandoff(
-        party = partyUi.party,
+        party = partyUi.party.takeIf { owedEpisode == null },
         localContentId = parentMetaId,
         localVideoId = playbackSession.videoId,
         handledContentGeneration = partyHandledContentGeneration,
@@ -2450,6 +2462,7 @@ internal fun PlayerScreenRuntime.publishPartyEpisodeChange(
 ) {
     val party = WatchPartyRepository.uiState.value.party
     val profileId = WatchPartyRepository.uiState.value.activeProfileId
+    if (party == null || party.status == WatchPartyStatus.ended) partyUnannouncedEpisode = episode
     if (
         !shouldPublishPartyContentChange(
             party = party,

@@ -46,6 +46,22 @@ class PartyContentSwitchTest {
         members = emptyList(),
     )
 
+    // owesPartyItsEpisode --------------------------------------------------------------------
+
+    @Test fun aHostWhoPressedNextBeforeHearingOfThePartyTellsItInsteadOfGoingBack() {
+        val madeFromTheOldEpisode = party(videoId = "tt2:2:8", contentGeneration = 1)
+        fun owes(profileId: String = "host", now: String = "tt2:2:9", unannounced: String? = "tt2:2:9") =
+            owesPartyItsEpisode(madeFromTheOldEpisode, profileId, "tt2", now, unannounced)
+        assertTrue(owes())
+        // A guest follows, a host who never changed episode has nothing to tell, and one who moved on since tells nothing old.
+        assertFalse(owes(profileId = "guest"))
+        assertFalse(owes(unannounced = null))
+        assertFalse(owes(now = "tt2:2:10"))
+        // The party is already there.
+        assertFalse(owesPartyItsEpisode(party(), "host", "tt2", "tt2:2:9", "tt2:2:9"))
+        assertFalse(owesPartyItsEpisode(null, "host", "tt2", "tt2:2:9", "tt2:2:9"))
+    }
+
     // decidePartyContentHandoff --------------------------------------------------------------
 
     @Test fun thePartyMovingToANewEpisodeIsAdoptedWithBothGenerations() {
