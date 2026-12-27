@@ -162,7 +162,7 @@ object PlaybackStartupWatchdog {
          * that has earned it; it may not confer immortality on one that has produced nothing. See
          * [State.hasProvenViability].
          *
-         * False by default, which is every non-party play and is why their behaviour is unchanged.
+         * Also set while the viewer has paused: outside a party that is the only reason to stand still.
          */
         val isHeld: Boolean = false,
     ) {

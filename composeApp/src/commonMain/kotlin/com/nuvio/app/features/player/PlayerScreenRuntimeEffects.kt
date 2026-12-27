@@ -631,7 +631,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 // ⚠ **Watch Together parks this player on purpose, and a parked player does not
                 // buffer.** Held time is frozen rather than exempted: see
                 // `PlaybackStartupSample.isHeld` for the two-client failure this closes.
-                isHeld = partyStartupHold.isHeld,
+                // So does a viewer who pauses in the first seconds: after 15 s the source they paused was taken
+                // away as stalled, and the film stood at 0:00.
+                isHeld = partyStartupHold.isHeld || !shouldPlay,
             )
             // ⚠ **Checked before the watchdog's verdict, because the watchdog would say Started.**
             // A provider's "being prepared" slate plays perfectly: position advances, the buffer
