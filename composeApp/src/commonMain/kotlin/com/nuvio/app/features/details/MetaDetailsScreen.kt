@@ -1189,7 +1189,9 @@ fun MetaDetailsScreen(
                 val isHeroCollapsed = remember(listState, heroHeightPx, safeAreaTopPx) {
                     derivedStateOf {
                         val measuredHeroHeightPx = heroHeightPx.intValue
-                        val thresholdPx = (measuredHeroHeightPx - safeAreaTopPx).coerceAtLeast(0f)
+                        // The bar takes over before Play reaches the bare back arrow, not after it has gone past.
+                        val backArrowPx = with(density) { 56.dp.toPx() }
+                        val thresholdPx = (measuredHeroHeightPx - safeAreaTopPx - backArrowPx).coerceAtLeast(0f)
                         listState.firstVisibleItemIndex > 0 ||
                             (measuredHeroHeightPx > 0 && detailScrollOffsetPx() > thresholdPx)
                     }
@@ -1451,6 +1453,7 @@ fun MetaDetailsScreen(
                                             meta = meta,
                                             isTablet = isTablet,
                                             contentMaxWidth = contentMaxWidth,
+                                            viewportHeight = screenHeight,
                                             scrollOffset = heroScrollOffset,
                                             stretchPx = { heroStretchState.stretchPx },
                                             onHeightChanged = { heroHeightPx.intValue = it },

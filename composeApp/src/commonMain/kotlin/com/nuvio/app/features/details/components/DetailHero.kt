@@ -307,7 +307,10 @@ fun DetailHero(
 }
 
 private fun detailHeroHeight(maxWidth: Dp, viewportHeight: Dp, isTablet: Boolean): Dp =
-    if (!isTablet) {
+    if (!isTablet && viewportHeight > 0.dp && maxWidth > viewportHeight) {
+        // A phone on its side: the picture must leave room for the name and Play.
+        (viewportHeight * 0.62f).coerceAtLeast(200.dp)
+    } else if (!isTablet) {
         (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
     } else {
         val viewportLimit = viewportHeight
