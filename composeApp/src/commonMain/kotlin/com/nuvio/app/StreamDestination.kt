@@ -232,6 +232,9 @@ internal fun buildP2pPlayerLaunch(
     partyStandIn = isPartyStandIn(launch.partyContext?.targetFingerprint, stream.toPartySourceDescriptor()),
 )
 
+/** How long a list without the host's file has to stay the same before a friend is told so. */
+private const val PARTY_FALLBACK_SETTLE_MS = 1_000L
+
 @Composable
 internal fun StreamDestination(
     route: StreamRoute,
@@ -1029,12 +1032,17 @@ internal fun StreamDestination(
         when (decision) {
             PartyRealizationDecision.Wait -> return@LaunchedEffect
             PartyRealizationDecision.FallbackRequired -> {
+                // Final for this route, so it waits until the list has stood still: anything still arriving
+                // restarts this effect. A friend was once left at a list of four sources that included the
+                // host's own, a third of a second after they came in.
+                delay(PARTY_FALLBACK_SETTLE_MS)
                 partyResolutionHandled = true
                 partyRealizationKey?.let(PartySourceRealizer::fallbackRequired)
                 streamLog.w {
                     "party source unavailable: party=${partyResolutionContext?.partyId?.take(8)} " +
                         "sourceGeneration=${partyResolutionContext?.sourceGeneration} " +
-                        "fallbackAvailable=${partyTieredSources?.fallback != null}"
+                        "fallbackAvailable=${partyTieredSources?.fallback != null} " +
+                        "candidates=${playbackCandidates.size} empty=${streamsUiState.emptyStateReason}"
                 }
                 // A fallback is only an offer. Never seed or open it: the user must explicitly
                 // choose an alternate from the uncovered list, and the lobby remains the durable
