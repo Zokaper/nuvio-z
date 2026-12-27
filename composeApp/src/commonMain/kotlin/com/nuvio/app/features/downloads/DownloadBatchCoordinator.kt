@@ -127,6 +127,7 @@ object DownloadBatchCoordinator {
         discoverOverride?.let { return it(target) }
         DownloadsRepository.ensureLoaded()
         AddonRepository.initialize()
+        AddonRepository.loadMissingManifests()
         val filter = DownloadsRepository.sourcePolicy.value.snapshot()
         val addons = AddonRepository.uiState.value.addons
             .mapIndexedNotNull { index, addon ->

@@ -123,6 +123,7 @@ internal object SourceRealizer {
     /** Asks the addon a plain link came from for the same file again. A variable for the same reason as above. */
     var askAddonAgain: suspend (DownloadItem) -> StreamItem? = { item ->
         AddonRepository.initialize()
+        AddonRepository.loadMissingManifests()
         AddonRepository.uiState.value.addons.firstNotNullOfOrNull { addon ->
             val manifest = addon.manifest?.takeIf { addon.enabled } ?: return@firstNotNullOfOrNull null
             if (item.providerAddonId != manifest.id && item.providerAddonId != addon.streamAddonInstanceId(manifest.id)) {

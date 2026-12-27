@@ -1371,11 +1371,7 @@ internal fun MainAppContent(
                 }
             }
 
-            if (!PlaybackAvailability.current().canStream(type, videoId)) {
-                NuvioToastController.show(playbackUnavailableMessage)
-                return
-            }
-
+            fun openStreams() {
             val streamLaunchId = StreamLaunchStore.put(
                 StreamLaunch(
                     profileId = activePlaybackProfileId,
@@ -1403,6 +1399,18 @@ internal fun MainAppContent(
             navController.navigate(
                 StreamRoute(launchId = streamLaunchId, title = title),
             )
+            }
+
+            when {
+                PlaybackAvailability.current().canStream(type, videoId) -> openStreams()
+                // An add-on whose manifest never came may well have it: ask once more before saying no.
+                AddonRepository.hasMissingManifests() -> coroutineScope.launch {
+                    AddonRepository.loadMissingManifests()
+                    if (PlaybackAvailability.current().canStream(type, videoId)) openStreams()
+                    else NuvioToastController.show(playbackUnavailableMessage)
+                }
+                else -> NuvioToastController.show(playbackUnavailableMessage)
+            }
         }
 
         // The download flow's navigation (Phase 9). A manual pick opens the download source

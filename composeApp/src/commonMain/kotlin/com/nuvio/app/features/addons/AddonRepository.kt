@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.network.askAgainIfBroken
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.postgrest.postgrest
@@ -28,6 +29,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -54,6 +56,7 @@ private data class AddonPushItem(
 )
 
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
+private const val MISSING_MANIFEST_WAIT_MS = 8_000L
 
 internal fun shouldPushAddonsToServer(authState: AuthState): Boolean =
     authState is AuthState.Authenticated && !authState.isAnonymous
@@ -331,15 +334,17 @@ object AddonRepository {
             val job = context.job
             markRefreshing(manifestUrl, job)
             val result = runCatching {
-                val payload = fetchAddonResponseText(
-                    url = manifestUrl,
-                    forceRefresh = forceRefresh,
-                )
+                val payload = askAgainIfBroken("add-on manifest") {
+                    fetchAddonResponseText(
+                        url = manifestUrl,
+                        forceRefresh = forceRefresh,
+                    )
+                }
                 AddonManifestParser.parse(
                     manifestUrl = manifestUrl,
                     payload = payload,
                 )
-            }
+            }.onFailure { error -> if (error !is CancellationException) log.w { "manifest not loaded: ${error::class.simpleName}" } }
 
             context.ensureActive()
             _uiState.update { current ->
@@ -371,6 +376,20 @@ object AddonRepository {
         }
         activeRefreshJobs.start(manifestUrl, refreshJob)
     }
+
+    /**
+     * Asks again for the add-ons whose manifest never came, and waits a little for the answer.
+     *
+     * A manifest is fetched once, at the start, and is not kept on disk. When that failed, nothing could be played
+     * until somebody refreshed the add-on by hand, because an add-on without a manifest offers no sources.
+     */
+    suspend fun loadMissingManifests() {
+        val missing = _uiState.value.addons.filter { it.enabled && it.manifest == null }.map { it.manifestUrl }
+        missing.forEach(::refreshAddon)
+        withTimeoutOrNull(MISSING_MANIFEST_WAIT_MS) { missing.forEach { activeRefreshJobs.await(it) } }
+    }
+
+    fun hasMissingManifests(): Boolean = _uiState.value.addons.any { it.enabled && it.manifest == null }
 
     private fun pushToServer() {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return
@@ -483,6 +502,10 @@ internal class AddonRefreshJobs {
     }
 
     fun isCurrent(manifestUrl: String, job: Job): Boolean = active.value[manifestUrl] === job
+
+    suspend fun await(manifestUrl: String) {
+        active.value[manifestUrl]?.join()
+    }
 
     fun cancelAll() {
         val previous = active.getAndUpdate { emptyMap() }

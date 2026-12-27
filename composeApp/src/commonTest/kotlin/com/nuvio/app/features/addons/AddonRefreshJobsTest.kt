@@ -35,6 +35,26 @@ class AddonRefreshJobsTest {
     }
 
     @Test
+    fun awaitingAManifestWaitsForItsOwnRefreshOnly() = runBlocking {
+        val refreshes = AddonRefreshJobs()
+        val answer = CompletableDeferred<Unit>()
+        val wanted = launch(Dispatchers.Unconfined, start = CoroutineStart.LAZY) { answer.await() }
+        val other = launch(Dispatchers.Unconfined, start = CoroutineStart.LAZY) { awaitCancellation() }
+        try {
+            refreshes.start("wanted", wanted)
+            refreshes.start("other", other)
+            refreshes.await("never asked for")
+            val waiting = launch(Dispatchers.Unconfined) { refreshes.await("wanted") }
+            assertFalse(waiting.isCompleted)
+            answer.complete(Unit)
+            waiting.join()
+            assertTrue(other.isActive)
+        } finally {
+            other.cancel()
+        }
+    }
+
+    @Test
     fun completedOldRefreshDoesNotUnregisterAReplacement() = runBlocking {
         val refreshes = AddonRefreshJobs()
         val cleanupStarted = CompletableDeferred<Unit>()
