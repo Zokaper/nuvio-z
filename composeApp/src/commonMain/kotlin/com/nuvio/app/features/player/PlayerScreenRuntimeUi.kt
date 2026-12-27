@@ -2012,6 +2012,14 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
                 )
             ) {
                 playerControlsCloseModalsToken += 1
+            } else if (
+                ownsNextEpisode &&
+                playerEpisodeModeRoute(playerSettingsUiState.playbackMode) == PlayerEpisodeModeRoute.AUTO_PICK
+            ) {
+                // Instant asks nothing here either, as on phones and as Next episode does. If no source
+                // can be chosen, the list opens by itself.
+                playerControlsCloseModalsToken += 1
+                playEpisodeFromPicker(episode)
             } else {
                 requestEpisodeStreamsForPlayerControls(episode)
             }
