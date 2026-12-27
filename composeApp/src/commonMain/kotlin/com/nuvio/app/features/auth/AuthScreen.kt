@@ -94,6 +94,8 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.auth_problem_nothing_entered
+import nuvio.composeapp.generated.resources.auth_problem_short_password
 import nuvio.composeapp.generated.resources.compose_auth_already_have_account
 import nuvio.composeapp.generated.resources.compose_auth_continue_without_account
 import nuvio.composeapp.generated.resources.compose_auth_create_account
@@ -110,6 +112,7 @@ import nuvio.composeapp.generated.resources.compose_auth_tagline
 import nuvio.composeapp.generated.resources.compose_auth_terms_link
 import nuvio.composeapp.generated.resources.compose_auth_terms_prefix
 import nuvio.composeapp.generated.resources.compose_auth_welcome_back
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal val AuthTextPrimary = Color(0xFFF5F7F8)
@@ -184,11 +187,18 @@ private fun largeAuthFormMetrics(scale: Float): AuthFormMetrics = LargeAuthFormM
     secondaryHeight = 56.dp * scale,
 )
 
+/** Only a new password has to be long: an old one is for the server to judge. */
+internal fun signInFormProblem(isSignUp: Boolean, email: String, password: String): StringResource? = when {
+    email.isBlank() || password.isBlank() -> Res.string.auth_problem_nothing_entered
+    isSignUp && password.length < 6 -> Res.string.auth_problem_short_password
+    else -> null
+}
+
 @Composable
 fun AuthScreen(
     modifier: Modifier = Modifier,
 ) {
-    val authError by AuthRepository.error.collectAsStateWithLifecycle()
+    val repositoryError by AuthRepository.error.collectAsStateWithLifecycle()
     val deviceLinkAuthState by DeviceLinkAuthRepository.state.collectAsStateWithLifecycle()
     val serverConnectionState by ServerConnectionController.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -203,8 +213,20 @@ fun AuthScreen(
     var showServerSheet by rememberSaveable { mutableStateOf(false) }
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
+    // What is wrong with the form itself, before the server is asked.
+    var formProblem by remember { mutableStateOf<StringResource?>(null) }
+    val authError = formProblem?.let { stringResource(it) } ?: repositoryError
+
+    fun clearProblem() {
+        formProblem = null
+        AuthRepository.clearError()
+    }
+
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (isLoading) return
+        clearProblem()
+        formProblem = signInFormProblem(isSignUp, email, password)
+        if (formProblem != null) return
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         focusManager.clearFocus(force = true)
@@ -218,13 +240,13 @@ fun AuthScreen(
     fun toggleAuthMode() {
         DeviceLinkAuthRepository.cancel()
         isSignUp = !isSignUp
-        AuthRepository.clearError()
+        clearProblem()
     }
 
     fun startDeviceLink() {
         if (isLoading) return
         focusManager.clearFocus(force = true)
-        AuthRepository.clearError()
+        clearProblem()
         DeviceLinkAuthRepository.start()
     }
 
@@ -295,11 +317,11 @@ fun AuthScreen(
                         scale = largeScale,
                         onEmailChange = {
                             email = it
-                            AuthRepository.clearError()
+                            clearProblem()
                         },
                         onPasswordChange = {
                             password = it
-                            AuthRepository.clearError()
+                            clearProblem()
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
@@ -327,11 +349,11 @@ fun AuthScreen(
                         statusBarTop = statusBarTop,
                         onEmailChange = {
                             email = it
-                            AuthRepository.clearError()
+                            clearProblem()
                         },
                         onPasswordChange = {
                             password = it
-                            AuthRepository.clearError()
+                            clearProblem()
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,

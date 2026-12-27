@@ -2181,9 +2181,11 @@
     <string name="auth_account_deletion_failed">Account deletion failed</string>
     <string name="auth_problem_already_registered">There's already an account with this email. Sign in instead.</string>
     <string name="auth_problem_email_not_confirmed">Confirm your email first. Check your inbox for the link.</string>
+    <string name="auth_problem_nothing_entered">Enter your email and password first.</string>
     <string name="auth_problem_offline">You're offline. Connect to the internet and try again.</string>
     <string name="auth_problem_server_trouble">The Nuvio server is having trouble. Try again in a few minutes.</string>
     <string name="auth_problem_server_unreachable">Couldn't reach the Nuvio server. Try again in a moment.</string>
+    <string name="auth_problem_short_password">Use at least 6 characters for your password.</string>
     <string name="auth_problem_too_many_tries">Too many tries. Wait a few minutes, then try again.</string>
     <string name="auth_problem_weak_password">That password is too weak. Try a longer one.</string>
     <string name="auth_problem_wrong_credentials">Wrong email or password.</string>
