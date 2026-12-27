@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.features.social.SocialFeatureGate
+import com.nuvio.app.features.social.SocialFeaturePreferencesRepository
 import com.nuvio.app.features.social.SocialRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +14,8 @@ import platform.Foundation.NSUserDefaults
 
 private const val nativeSocialBadgeKey = "NuvioNativeSocialBadge"
 private const val nativeTabChromeDidChangeNotification = "NuvioNativeTabChromeDidChange"
+
+private const val nativeSocialHiddenKey = "NuvioNativeSocialHidden"
 
 /**
  * The unread count on the native iOS tab bar's Social item (2026-10-18). The Compose shells draw the same
@@ -28,7 +32,16 @@ internal object NativeSocialBadge {
     fun start() {
         if (started) return
         started = true
-        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        // The bar listed every tab without asking, so Social stayed there after it was turned off.
+        scope.launch {
+            SocialFeaturePreferencesRepository.ensureLoaded()
+            SocialFeatureGate.enabled.collect { enabled ->
+                NSUserDefaults.standardUserDefaults.setBool(!enabled, forKey = nativeSocialHiddenKey)
+                NSNotificationCenter.defaultCenter.postNotificationName(nativeTabChromeDidChangeNotification, null)
+            }
+        }
+        scope.launch {
             SocialRepository.uiState.map { it.unreadCount }.distinctUntilChanged().collect { count ->
                 NSUserDefaults.standardUserDefaults.setInteger(count.toLong(), forKey = nativeSocialBadgeKey)
                 NSNotificationCenter.defaultCenter.postNotificationName(nativeTabChromeDidChangeNotification, null)

@@ -6,6 +6,7 @@ import com.nuvio.app.features.social.SocialRecommendContent
 import com.nuvio.app.features.social.SocialRecommendSheet
 import com.nuvio.app.features.social.SocialRecommendedByLine
 import com.nuvio.app.features.social.rememberCanRecommend
+import com.nuvio.app.features.social.rememberSocialEnabled
 import com.nuvio.app.features.social.socialRecommendAction
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
@@ -284,6 +285,8 @@ fun MetaDetailsScreen(
     modifier: Modifier = Modifier,
     episodeFocus: DetailEpisodeFocus? = null,
 ) {
+    @Suppress("NAME_SHADOWING")
+    val onWatchTogether = onWatchTogether.takeIf { rememberSocialEnabled() }
     val playbackAvailability = rememberPlaybackAvailability()
     val shuffleProfile by remember {
         EpisodeShuffleRepository.ensureLoaded()

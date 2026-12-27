@@ -502,10 +502,13 @@ final class NativeTabIconStore: ObservableObject {
     private static let profileURLKey = "NuvioNativeProfileAvatarURL"
     private static let profileBackgroundKey = "NuvioNativeProfileAvatarBackgroundColor"
     private static let socialBadgeKey = "NuvioNativeSocialBadge"
+    private static let socialHiddenKey = "NuvioNativeSocialHidden"
 
     @Published private(set) var revision = 0
     /// Unread Social items, published by Kotlin's `NativeSocialBadge`. Zero draws no badge.
     @Published private(set) var socialBadge = 0
+    /// The tabs to show. Social goes away with its switch in Settings, as it does on the other platforms.
+    @Published private(set) var tabs = NuvioAppTab.allCases
     @Published private(set) var accentColor = UIColor(
         red: 0.96,
         green: 0.96,
@@ -565,6 +568,8 @@ final class NativeTabIconStore: ObservableObject {
     private func reload() {
         let defaults = UserDefaults.standard
         socialBadge = max(0, defaults.integer(forKey: Self.socialBadgeKey))
+        let shownTabs = NuvioAppTab.allCases.filter { $0 != .social || !defaults.bool(forKey: Self.socialHiddenKey) }
+        if shownTabs != tabs { tabs = shownTabs }
         accentColor = UIColor(hexString: defaults.string(forKey: Self.accentKey))
             ?? UIColor(red: 0.96, green: 0.96, blue: 0.96, alpha: 1)
 
@@ -1471,7 +1476,7 @@ struct NativeNavContentView: View {
 
     private var legacyTabs: some View {
         TabView(selection: tabSelection) {
-            ForEach(NuvioAppTab.allCases, id: \.self) { tab in
+            ForEach(iconStore.tabs, id: \.self) { tab in
                 TabContentView(
                     tab: tab,
                     usesNativeTabBar: usesNativeTabBar,
@@ -1505,7 +1510,7 @@ struct NativeNavContentView: View {
     @available(iOS 26.0, *)
     private var nativeTabs: some View {
         TabView(selection: tabSelection) {
-            ForEach(NuvioAppTab.allCases, id: \.self) { tab in
+            ForEach(iconStore.tabs, id: \.self) { tab in
                 if tab == .settings {
                     Tab(value: tab) {
                         TabContentView(
@@ -1598,6 +1603,11 @@ struct NativeNavContentView: View {
                 .allowsHitTesting(!appCoordinator.isAppReady)
                 .accessibilityHidden(appCoordinator.isAppReady)
                 .zIndex(1)
+        }
+        .onReceive(iconStore.$tabs) { tabs in
+            if !tabs.contains(appCoordinator.selectedTab) {
+                appCoordinator.selectedTab = .home
+            }
         }
     }
 }
