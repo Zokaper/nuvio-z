@@ -1,10 +1,33 @@
-Last updated: 2026-12-26
+Last updated: 2026-12-27
+
+## The list of the big run, worked through (night of 2026-12-26 to 27, unreleased)
+
+All 33 points of `Nuvio Z/DIAGNOSTIC-2026-12-26.md` are fixed in code, one commit each (shared ones also on desktop). That file has, per point, what was
+tried and on which device. 7, 16, 17 and 18 were decided by the maintainer in the morning of 2026-12-27 and built the same day.
+
+- **The iPhone tried nothing**: a pop-up of its own was open the whole night. Everything iPhone-only (3, 4, 5, 24) compiles in CI and has never run.
+- Ideas that came out of it, to keep:
+  - **A broken connection is no answer.** `askAgainIfBroken` (`core/network/BrokenConnection.kt`) asks up to four times within a few seconds;
+    a refusal by the other side is still final. Use it for any single request the viewer waits on, never for one that may not arrive twice.
+  - What an account or a tracker has not heard is kept and sent again without waiting for a pull (`UnsentChangesRetry`, `TrackerUnheard`).
+  - A false end of file belongs to the file it came from; a new link does not wash it clean (`PrematureEndOfStreamGuard`).
+  - iPhone downloads go on in pieces, but only after a link died halfway (`IosPieceTransfer`). One whole-file task is what keeps moving while locked.
+- Behaviour that changed on purpose: a friend in a party is moved to another file by itself when the host's exact one is there and will not play;
+  sign-in accepts short passwords and lets the server judge; picked add-on subtitles are fetched once more to check them; the wizard shows
+  "Step 3" and adds the total once no answer can change it.
+- Found on the way, not in the list, fixed: an add-on whose manifest failed to load at the start stayed dead (`loadMissingManifests`), and a pause
+  in the first seconds cost the source after 15 s (start watchdog).
+- **"No internet" has one rule** (18): `OfflineNotice` (`core/network/OfflineNotice.kt`). It takes 12 to 15 s of failed attempts, any answer from the internet
+  stops it, and it starts over when the app comes back. The maintainer counts a false one as worse than a late one: do not show the words from anywhere else.
+  `NetworkCondition.NoInternet` alone is one failed attempt.
+- **Trackers are offered per key** (7): `TrackingOffer.kt`. Adding a key to a build is all it takes to bring a card back.
+- Also not in the list, fixed: an outage with the cable in made a download start over from zero (`checkAfterFailure`), seen on Windows in `download-cut`.
+- 28, 30, 31 and 33 were seen once in three before; the cause of 30 and 31 is **not proven**, both now say more in the log.
 
 ## The big run over the whole app (2026-12-26)
 
-All of the lab's tests ran on Windows, the S20+ and the iPhone. **Every fault found is in `Nuvio Z/DIAGNOSTIC-2026-12-26.md` (workspace root),
-ranked, with the test that shows it. None of them is fixed yet**, on purpose: the maintainer wants them fixed one by one afterwards. After a fix, run that test
-on every device named there. The same list says what works and what was not tested.
+All of the lab's tests ran on Windows, the S20+ and the iPhone. Every fault found is in `Nuvio Z/DIAGNOSTIC-2026-12-26.md` (workspace root),
+ranked, with the test that shows it and, since 2026-12-27, what became of it (section above). The same list says what works and what was not tested.
 
 - New in the lab: tests for Library, search, sound, subtitles, accounts, profiles, the wizard, starting, updating from the public version and Trakt;
   the table is in `lab/README.md`. Android's Trakt sign-in goes through the browser and stays inside the lab since `b05146972`; before that, three runs opened

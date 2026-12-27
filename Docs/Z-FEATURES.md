@@ -8,6 +8,13 @@ Hardware acceptance remains pending (maintainer reports no new tests).
 
 # Nuvio Z Feature Ledger
 
+**2026-12-27, changes to existing rows (unreleased; device results in `Nuvio Z/DIAGNOSTIC-2026-12-26.md`):**
+S8: a guest is told "<host> went back to the lobby" for ten seconds when the host closes the player. P12: in Instant, an episode picked in
+the player's own list plays straight away on Windows too, as it did on phones. D24: Home's offline notice shows with or without downloads,
+takes the banner's place when the app was opened without internet, and only after `OfflineNotice` is sure; being taken to Downloads by one
+failed attempt is gone. C22: Trakt, Simkl and MDBList are only offered in a build that has the app's key for them (`TrackingOffer`).
+No acceptance cell is promoted; nothing of this has run on an iPhone.
+
 **2026-10-29 S3 recovery follow-up:** guest native loads defer their initial position until
 the local duration is available to Watch Together's seek guard. Social capability timeouts
 remain retryable rather than reading as a confirmed server disable. Desktop's 500 focused
