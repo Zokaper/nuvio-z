@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +61,8 @@ fun DownloadStateButton(
     tint: Color = Color.Unspecified,
 ) {
     val resolvedTint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint
+    // A spinner has no words of its own, and a button without any is read out as just "button".
+    val queuedLabel = stringResource(Res.string.downloads_batch_state_queued)
 
     IconButton(
         onClick = if (state.presence == DownloadPresence.None) onDownload else onManage,
@@ -67,14 +71,14 @@ fun DownloadStateButton(
         when (state.presence) {
             DownloadPresence.None -> Icon(
                 imageVector = Icons.Default.Download,
-                contentDescription = stringResource(Res.string.download_preset_title),
+                contentDescription = stringResource(Res.string.download_flow_download),
                 tint = resolvedTint,
             )
 
             DownloadPresence.Preparing,
             DownloadPresence.Queued,
             -> CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(20.dp).semantics { contentDescription = queuedLabel },
                 strokeWidth = 2.dp,
                 color = resolvedTint,
             )
