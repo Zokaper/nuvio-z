@@ -142,12 +142,15 @@ private class VideoPresentationDiagnostics {
     var reportedVerdict: VideoPresentationVerdict? = null
     /** A fatal verdict is acted on once; the chain advances from the first report, not every one. */
     var fatalReported: Boolean = false
+    /** The file was handed to libmpv because no picture was found in it. */
+    var handedOver: Boolean = false
 
     fun reset() {
         tracksSettled = false
         renderedFirstFrame = false
         reportedVerdict = null
         fatalReported = false
+        handedOver = false
     }
 }
 
@@ -256,6 +259,15 @@ actual fun PlatformPlayerSurface(
             // ⚠ libmpv has the same connection. Falling back to it for a lost network left a black
             // screen that never recovered, and hid the failure from everything that could act on it.
             onConnectionError = onError,
+            onNoPictureFound = {
+                if (requestedEngine == AndroidPlaybackEngine.Auto) {
+                    Log.w(TAG, "ExoPlayer found no picture; asking libmpv")
+                    initialPositionRequestKey?.let { key ->
+                        onInitialPositionHandled(key, false)
+                    }
+                    activeEngine = ResolvedAndroidPlaybackEngine.Libmpv
+                }
+            },
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
@@ -332,12 +344,14 @@ private fun ExoPlayerSurface(
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
     onConnectionError: (String?) -> Unit,
+    onNoPictureFound: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnSnapshot = rememberUpdatedState(onSnapshot)
     val latestOnError = rememberUpdatedState(onError)
     val latestOnConnectionError = rememberUpdatedState(onConnectionError)
+    val latestOnNoPictureFound = rememberUpdatedState(onNoPictureFound)
     val latestOnInitialPositionHandled = rememberUpdatedState(onInitialPositionHandled)
     val latestPlayWhenReady = rememberUpdatedState(playWhenReady)
     val coroutineScope = rememberCoroutineScope()
@@ -912,6 +926,17 @@ private fun ExoPlayerSurface(
                 ) {
                     exoPlayer.logCurrentTracks("videoPresentation:${videoPresentationLogCode(verdict)}")
                 }
+            }
+            // ⚠ ExoPlayer leaves out a track whose format it does not know (RealVideo and FFV1 in Matroska), so a
+            // film can look like a file with nothing but sound. libmpv knows more formats, and tells a picture
+            // it cannot decode from one that was never there. Live radio has no length and stays here.
+            if (
+                verdict == VideoPresentationVerdict.NoVideoTracks && !videoPresentation.handedOver &&
+                exoPlayer.playbackState == Player.STATE_READY &&
+                exoPlayer.duration != C.TIME_UNSET && !exoPlayer.isCurrentMediaItemLive
+            ) {
+                videoPresentation.handedOver = true
+                latestOnNoPictureFound.value()
             }
             if (isFatalVideoPresentation(verdict) && !videoPresentation.fatalReported) {
                 videoPresentation.fatalReported = true
@@ -2681,6 +2706,13 @@ private class NuvioLibmpvView(
             }
 
             override suspend fun getMediaInfo(): PlayerMediaInfo = mediaInfo()
+
+            override suspend fun hasGivenUpOnPicture(): Boolean {
+                if (released.get()) return false
+                return withContext(mpvDispatcher) {
+                    !released.get() && runCatching { mpvGaveUpOnPicture(mpv::getPropertyString) }.getOrDefault(false)
+                }
+            }
 
             override fun setPlaybackSpeed(speed: Float) {
                 executeMpv {

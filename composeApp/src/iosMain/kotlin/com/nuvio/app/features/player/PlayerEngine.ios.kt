@@ -246,6 +246,9 @@ actual fun PlatformPlayerSurface(
             override suspend fun getMediaInfo(): PlayerMediaInfo =
                 mpvMediaInfo { name -> bridge.getProperty(name).ifBlank { null } }
 
+            override suspend fun hasGivenUpOnPicture(): Boolean =
+                mpvGaveUpOnPicture { name -> bridge.getProperty(name).ifBlank { null } }
+
             override suspend fun getChapters(): List<PlayerChapter> =
                 mpvChapters { name -> bridge.getProperty(name).ifBlank { null } }
 

@@ -141,6 +141,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     BindConnectionHoldEffect()
     BindProblemEffects()
     BindStallSwitchEffect()
+    BindPictureCheckEffect()
     val networkCondition = rememberNetworkCondition()
     val currentFeedback = liveGestureFeedback ?: gestureFeedback
     LaunchedEffect(currentFeedback) {

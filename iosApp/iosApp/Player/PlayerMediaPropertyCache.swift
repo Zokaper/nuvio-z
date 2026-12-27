@@ -7,7 +7,9 @@ final class PlayerMediaPropertyCache {
     private var lastRead: TimeInterval = -.infinity
     private static let names = [
         "current-tracks/video/codec", "video-params/w", "video-params/h", "container-fps",
-        "video-bitrate", "current-tracks/audio/codec", "audio-params/channel-count", "audio-params/samplerate"
+        "video-bitrate", "current-tracks/audio/codec", "audio-params/channel-count", "audio-params/samplerate",
+        // Read by PlayerPictureCheck.kt: whether mpv dropped the picture by itself.
+        "vid", "options/vid", "track-list"
     ]
 
     func value(for name: String) -> String {
