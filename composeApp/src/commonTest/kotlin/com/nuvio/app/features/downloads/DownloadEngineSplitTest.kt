@@ -39,6 +39,23 @@ class DownloadEngineSplitTest {
     }
 
     @Test
+    fun aTransferAdoptedTwiceStaysOneTransfer() {
+        val handle = object : DownloadsTaskHandle { override fun cancel() = Unit }
+        val adopted = ActiveTransfer(1).also { it.attach(handle) }
+        assertSame(adopted, transferForClaim(adopted) { ActiveTransfer(2) })
+    }
+
+    @Test
+    fun aRealTransferOvertakesAnAttemptStillLookingForItsLink() {
+        val resolving = ActiveTransfer(1)
+        assertEquals(2, transferForClaim(resolving) { ActiveTransfer(2) }.generation)
+        // The overtaken one takes nothing over any more, not even when its link arrives late.
+        resolving.attach(object : DownloadsTaskHandle { override fun cancel() = Unit })
+        assertFalse(resolving.isHandedOver)
+        assertEquals(3, transferForClaim(null) { ActiveTransfer(3) }.generation)
+    }
+
+    @Test
     fun onlyADownloadFromAnAddonCanBeAskedForAgain() {
         assertEquals(true, plain("Show.mkv").canReresolveSource)
         assertEquals(false, plain("Show.mkv").copy(providerAddonId = null).canReresolveSource)

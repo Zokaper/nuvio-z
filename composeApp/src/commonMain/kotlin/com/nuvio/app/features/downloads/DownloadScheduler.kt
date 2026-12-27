@@ -977,6 +977,9 @@ internal class ActiveTransfer(val generation: Long) : DownloadsTaskHandle {
     private var cancelled = false
     private var abandoned = false
 
+    /** Whether the platform is really transferring for this attempt, rather than a URL being looked up. */
+    val isHandedOver: Boolean get() = handle != null
+
     fun attach(started: DownloadsTaskHandle) {
         if (abandoned) return
         if (cancelled) {

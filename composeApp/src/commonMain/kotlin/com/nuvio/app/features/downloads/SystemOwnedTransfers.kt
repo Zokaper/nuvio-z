@@ -8,6 +8,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
+ * Which attempt a task found by the session belongs to.
+ *
+ * An attempt still resolving a URL has been overtaken by the real transfer: it gives up, and [next] takes over.
+ * One already handed to the platform *is* this transfer, and keeps its generation. After a relaunch the inventory
+ * and the first arriving bytes both adopt the same task; a new generation for the second left the first one
+ * listening, and everything it reported, the finished file included, was fenced off as old (iPhone, 2026-12-27:
+ * `completion_fenced generation=1 current=2`, and the row stood at 10%).
+ */
+internal fun transferForClaim(current: ActiveTransfer?, next: () -> ActiveTransfer): ActiveTransfer {
+    if (current?.isHandedOver == true) return current
+    current?.abandon()
+    return next()
+}
+
+/**
  * The engine half of [TransferHost.SystemOwned] - iOS (Phase 9, stage 4).
  *
  * Everything the queue does only because a system background session owns the transfers:
@@ -263,10 +278,9 @@ internal object SystemOwnedTransfers {
                     return NativeTransferClaim.Suspend
                 }
             }
-            // An attempt still resolving a URL for this download has been overtaken by
-            // the real transfer. Its resolver is fenced on the generation and gives up.
-            DownloadScheduler.activeHandles.remove(downloadId)?.abandon()
-            val transfer = ActiveTransfer(++DownloadScheduler.nextTransferGeneration)
+            val transfer = transferForClaim(DownloadScheduler.activeHandles.remove(downloadId)) {
+                ActiveTransfer(++DownloadScheduler.nextTransferGeneration)
+            }
             transfer.attach(handle)
             DownloadScheduler.activeHandles[downloadId] = transfer
             val now = DownloadsClock.nowEpochMs()
