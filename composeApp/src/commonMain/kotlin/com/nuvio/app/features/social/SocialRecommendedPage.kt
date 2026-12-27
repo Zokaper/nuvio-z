@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,6 +102,7 @@ internal fun SocialRecommendedPage(
 internal fun SocialRecommendedButton(count: Int, hasNew: Boolean, wide: Boolean, onClick: () -> Unit) {
     if (count <= 0) return
     val label = stringResource(Res.string.social_recommended_to_you)
+    val countText = pluralStringResource(Res.plurals.social_recommended_count, count, count)
     Box {
         Row(
             Modifier.clip(RoundedCornerShape(999.dp))
@@ -111,7 +114,9 @@ internal fun SocialRecommendedButton(count: Int, hasNew: Boolean, wide: Boolean,
         ) {
             Icon(Icons.Rounded.ThumbUp, contentDescription = null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurface)
             Text(
-                if (wide) pluralStringResource(Res.plurals.social_recommended_count, count, count) else count.toString(),
+                if (wide) countText else count.toString(),
+                // Narrow shows only the number, which says nothing when read out.
+                modifier = Modifier.clearAndSetSemantics { contentDescription = countText },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
