@@ -5,6 +5,7 @@ export const BRIDGE = `${HOME}/lab_iphone.exe`, bridge = (...a) => execFileSync(
 export const installed = () => Object.fromEntries(bridge('apps').trim().split('\n').map(l => l.trim().split('\t')).map(([id, v]) => [id.replace(/\.[A-Z0-9]{10}$/, ''), { id, v }]));
 let wda = null, session = null;
 async function call(method, path, body) { const r = await (await fetch(wda + path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(60000) })).json(); if (r.value?.error) throw new Error(`${r.value.error}: ${r.value.message}`.slice(0, 300)); return r; }
+const HANDS_OFF = `${HOME}/iphone.hands-off`;
 /** Starts the helper, or finds the one that is already running. */
 export async function helper() { try { return await begin(); } catch (e) { if (!/FAILED/.test(e.message)) throw e; await sleep(3000); return begin(); } } // right after the cable goes in, the first try is refused
 async function begin() {
@@ -17,14 +18,18 @@ async function begin() {
 }
 /** Can the iPhone be used right now, and which build is on it? */
 export async function ready() {
+  if (fs.existsSync(HANDS_OFF)) return { why: `another app was in front in the middle of a test. Ask its owner, then delete ${HANDS_OFF}` };
   try { const app = installed()['com.nuvio.app.z.lab']; if (!app) return { why: 'the lab app is not on it (IPHONE.md)' }; await helper(); if ((await call('GET', '/wda/locked')).value) return { why: 'it is locked' }; const text = await call('GET', '/alert/text').then(r => r.value).catch(() => null);
     return typeof text === 'string' && text && !/Nuvio Z/.test(text) ? { why: 'a pop-up of its own is open, which only its owner may answer' } : { version: app.v }; }
   catch (e) { return { why: `it is not connected, or its helper does not start (${String(e.message).split('\n')[0].slice(0, 120)})` }; }
 }
 export class IPhone extends Client {
   constructor(n, name) { super(n, name); this.phone = true; this.ios = true; }
-  s(method, path, body) { return call(method, `/session/${session}${path}`, body); }
-  async start({ fresh = true } = {}) {
+  /** The phone is somebody's own. Nothing is pressed or typed unless the lab app is in front; otherwise the lab lets go of the phone until a person has looked (delete HANDS_OFF). */
+  async s(method, path, body) {
+    if (/^\/(wda\/(tap|keys)|actions)$/.test(path)) { const front = (await call('GET', '/wda/activeAppInfo')).value?.bundleId; if (this.app && front !== this.app) { fs.writeFileSync(HANDS_OFF, new Date().toISOString()); throw new Error('the iPhone shows something else than the lab app (a notification was opened?). Nothing was pressed, and nothing more will be until its owner has looked'); } }
+    return call(method, `/session/${session}${path}`, body); }
+  async start({ fresh = true } = {}) { if (fs.existsSync(HANDS_OFF)) throw new Error('hands off the iPhone until its owner has looked');
     fs.mkdirSync(this.dir, { recursive: true }); for (const l of new Set(Object.values(LANES))) if (l !== LANE) await get(`http://127.0.0.1:${port(18200, l)}/iphone?close=1`, 3000).catch(() => {});
     const d = await get(`http://127.0.0.1:${port(18200)}/iphone?n=${this.n}`); if (d.error) throw new Error(d.error); await helper();
     this.app = installed()['com.nuvio.app.z.lab']?.id; if (!this.app) throw new Error('no lab app on the iPhone. See IPHONE.md');

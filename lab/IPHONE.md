@@ -14,6 +14,8 @@ This PC's address is inside `lab.ipa` (`http://3232261170:84` is 192.168.100.50 
 
 ## Every day
 
+**Do Not Disturb on, for as long as the lab uses it.** Notifications drop down over the buttons at the top, and a press then opens somebody's message (happened 2026-12-27). The lab presses only while its own app is in front; if another one is, it stops, writes `iphone.hands-off` in the lab's folder and leaves the phone alone until that file is deleted, after its owner has looked.
+
 Phone on the cable and unlocked, with Auto-Lock on Never (Settings, Display & Brightness): it locks itself between runs otherwise, and only a person can unlock it. `node lab.mjs test <feature>` includes the iPhone by itself (conditions `iphone` and `windows-iphone`); by hand it is `set ana.on=iphone`, then `open 0 ana@lab.test`. The helper starts when it is needed.
 
 **Apps signed with a free Apple ID stop after 7 days.** Installed 2026-12-25, so again before 2027-01-01: `install wda\helper.ipa`, `install ios\lab.ipa`.
