@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.network.askAgainIfBroken
 import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.downloads.AddonSourceKey
@@ -20,13 +21,15 @@ internal suspend fun fetchStreamAddonStreams(
     forceRefresh: Boolean,
 ): List<StreamItem> {
     val enhancedHeaders = AioStreamsSupport.requestHeaders(addon.aioContext())
-    val payload = if (enhancedHeaders.isEmpty()) {
-        fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
-    } else {
-        httpGetTextWithHeaders(
-            url,
-            enhancedHeaders + if (forceRefresh) mapOf("Cache-Control" to "no-cache") else emptyMap(),
-        )
+    val payload = askAgainIfBroken("sources of ${addon.addonName}") {
+        if (enhancedHeaders.isEmpty()) {
+            fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+        } else {
+            httpGetTextWithHeaders(
+                url,
+                enhancedHeaders + if (forceRefresh) mapOf("Cache-Control" to "no-cache") else emptyMap(),
+            )
+        }
     }
     return StreamParser.parse(
         payload = payload,

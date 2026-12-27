@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.network.askAgainIfBroken
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
@@ -120,10 +121,8 @@ object AutomaticDownloadDiscovery {
         )
         val url = buildAddonResourceUrl(target.manifestUrl, "stream", type, videoId)
         val headers = AioStreamsSupport.requestHeaders(context)
-        val payload = if (headers.isEmpty()) {
-            httpGetText(url)
-        } else {
-            httpGetTextWithHeaders(url, headers)
+        val payload = askAgainIfBroken("download sources of ${target.manifestName}") {
+            if (headers.isEmpty()) httpGetText(url) else httpGetTextWithHeaders(url, headers)
         }
         return StreamParser.parse(
             payload = payload,

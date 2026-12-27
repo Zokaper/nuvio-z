@@ -1,6 +1,7 @@
 package com.nuvio.app.features.watchparty
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.network.askAgainIfBroken
 import com.nuvio.app.core.network.ZSessionBridge
 import com.nuvio.app.core.network.ZSupabaseProvider
 import com.nuvio.app.core.network.runWithZSession
@@ -453,11 +454,13 @@ object WatchPartyRepository {
     suspend fun join(partyId: String? = null, inviteCode: String? = null): Result<Unit> = call {
         _uiState.value = _uiState.value.copy(inviteCode = null)
         require(partyId != null || !inviteCode.isNullOrBlank()) { "Party ID or invite code required" }
-        val snapshot = ZSupabaseProvider.client.postgrest.rpc("party_join", buildJsonObject {
-            put("p_profile_id", requireProfile())
-            partyId?.let { put("p_party_id", it) }
-            inviteCode?.let { put("p_invite_code", it) }
-        }).decodeAs<WatchPartyState>()
+        val snapshot = askAgainIfBroken("joining a party") {
+            ZSupabaseProvider.client.postgrest.rpc("party_join", buildJsonObject {
+                put("p_profile_id", requireProfile())
+                partyId?.let { put("p_party_id", it) }
+                inviteCode?.let { put("p_invite_code", it) }
+            })
+        }.decodeAs<WatchPartyState>()
         log.i {
             "join party=${snapshot.id.shortId()} profile=${_uiState.value.activeProfileId.shortId()} " +
                 "via=${if (partyId != null) "id" else "code"} status=${snapshot.status} members=${snapshot.members.size}"
@@ -479,12 +482,14 @@ object WatchPartyRepository {
         call {
             val party = requireParty()
             log.i { "ready party=${party.id.shortId()} profile=${_uiState.value.activeProfileId.shortId()} state=$state durationMs=$durationMs error=$error" }
-            val snapshot = ZSupabaseProvider.client.postgrest.rpc("party_set_ready", buildJsonObject {
-                put("p_party_id", party.id); put("p_profile_id", requireProfile()); put("p_ready_state", state.name)
-                durationMs?.let { put("p_duration_ms", it) }; error?.let { put("p_error", it) }
-                sourceGeneration?.let { put("p_source_generation", it) }
-                sourceMatch?.let { put("p_source_match", it.name) }
-            }).decodeAs<WatchPartyState>()
+            val snapshot = askAgainIfBroken("telling the party $state") {
+                ZSupabaseProvider.client.postgrest.rpc("party_set_ready", buildJsonObject {
+                    put("p_party_id", party.id); put("p_profile_id", requireProfile()); put("p_ready_state", state.name)
+                    durationMs?.let { put("p_duration_ms", it) }; error?.let { put("p_error", it) }
+                    sourceGeneration?.let { put("p_source_generation", it) }
+                    sourceMatch?.let { put("p_source_match", it.name) }
+                })
+            }.decodeAs<WatchPartyState>()
             installSnapshot(snapshot)
         }
     }
@@ -512,11 +517,13 @@ object WatchPartyRepository {
     suspend fun startResolving(): Result<Unit> = beginSourceSelection(emptyList())
 
     suspend fun publishAddonSignature(addons: List<PartyAddonSignature>): Result<Unit> = call {
-        val snapshot = ZSupabaseProvider.client.postgrest.rpc("party_set_addon_signature", buildJsonObject {
-            put("p_party_id", requireParty().id)
-            put("p_profile_id", requireProfile())
-            put("p_addon_signature", json.encodeToJsonElement(addons))
-        }).decodeAs<WatchPartyState>()
+        val snapshot = askAgainIfBroken("telling the party which add-ons are here") {
+            ZSupabaseProvider.client.postgrest.rpc("party_set_addon_signature", buildJsonObject {
+                put("p_party_id", requireParty().id)
+                put("p_profile_id", requireProfile())
+                put("p_addon_signature", json.encodeToJsonElement(addons))
+            })
+        }.decodeAs<WatchPartyState>()
         installSnapshot(snapshot)
     }
 

@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import io.github.jan.supabase.postgrest.result.PostgrestResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.coroutines.cancellation.CancellationException
+import com.nuvio.app.core.network.askAgainIfBroken
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -483,10 +484,13 @@ object SocialRepository {
 
     suspend fun joinWatching(item:WatchingNowItem): Result<SocialActionResult> = socialCall {
         require(_uiState.value.capabilities.partyContractVersion>=PartySourceContractVersion) { "Watch Together update required" }
-        socialRpc("social_join_watching",buildJsonObject {
-            put("p_requester_profile_id",requireActiveProfile());put("p_receiver_profile_id",item.profile.profileId)
-            put("p_presence_session_id",item.sessionId);put("p_contract_version",PartySourceContractVersion)
-        }).decodeAs<SocialActionResult>().also { refresh(false) }
+        // Safe to ask twice: a second one answers with the party already joined, or the request already waiting.
+        askAgainIfBroken("joining a friend") {
+            socialRpc("social_join_watching",buildJsonObject {
+                put("p_requester_profile_id",requireActiveProfile());put("p_receiver_profile_id",item.profile.profileId)
+                put("p_presence_session_id",item.sessionId);put("p_contract_version",PartySourceContractVersion)
+            })
+        }.decodeAs<SocialActionResult>().also { refresh(false) }
     }
 
     /** The requester's own view of a join request. Scoped server-side to the caller. */
