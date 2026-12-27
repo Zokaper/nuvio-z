@@ -9,9 +9,9 @@ export default [
   { area: 'playback', name: 'paused-stays-paused', without: ['best-source-dead', 'best-source-slow'], about: 'Paused, the links die and later the source itself, and the viewer skips: the film waits at the new place, still paused, until they press play.', async run(x) {
     const c = await start(x); await c.send('toggle'); await sleep(2000); x.check((await c.player())?.playing === false, 'paused');
     const waits = async (sec, what, from) => { // the new source has to be there first, or standing still proves nothing
-      const t = Date.now(); await c.send('scrubFinish', sec * 1000); await until(what, async () => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files.some(f => f.at >= t && f.src === from && f.mode === 'ok'), { t: 90000 }); await sleep(12000);
+      const t = Date.now(); await c.send('scrubFinish', sec * 1000); await until(what, async () => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files.some(f => f.at >= t && (f.src === 'a') === (from === 'a') && f.mode === 'ok'), { t: 90000 }); await sleep(12000);
       const p = await until('the player to be ready', async () => { const p = await c.player(); return p && !p.loading && !p.overlay && p; }, { t: 45000 }), ran = c.seen.filter(s => s.t >= t && /^playing/.test(s.k)); x.check(!p.playing && !ran.length, `${what}: still paused${ran.length ? ` (it played from ${ran[0].pos}s)` : ''}`); x.check(near(p.pos, sec, 12), `and at the new place (${p.pos.toFixed(1)}s)`); };
-    await act('expire'); await waits(1200, 'a new link', 'a'); await set({ 'a.mode': 'refuse' }); await act('expire'); await waits(1800, 'another source', 'b');
+    await act('expire'); await waits(1200, 'a new link', 'a'); await set({ 'a.mode': 'refuse' }); await act('expire'); await waits(1800, 'another source', 'not a');
     await c.send('toggle'); const p = await c.at(1800, { within: 25 }); x.check(true, `plays on from there (${p.pos.toFixed(1)}s)`); } },
   { area: 'playback', name: 'no-picture', without: ['best-source-dead', 'best-source-slow'], about: 'The best source has sound but a picture no player can decode: another one plays, instead of a black screen.', async run(x) {
     await clean([ANA]); const c = await x.client(); await enter(c, ANA, await knob('playback')); await openShow(c, await knob('show')); await set({ 'a.mode': 'no-picture' }); await play(c);

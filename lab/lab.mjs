@@ -167,7 +167,7 @@ async function run(pick) {
   for (const k of skipped) console.log(`${k.name} is left out: ${k.why}`); fs.mkdirSync(dir, { recursive: true });
   const [sk, sv] = sweep ? [sweep.slice(0, sweep.indexOf('=')), sweep.slice(sweep.indexOf('=') + 1).split(',')] : [null, [null]];
   for (const v of sv) { const p = Object.fromEntries(Object.entries(sk ? { ...fixed, [sk]: v } : fixed).flatMap(([k, v]) => v === 1 && conditions[k] ? Object.entries(conditions[k].knobs) : [[k, v]])), turned = Object.entries(p).map(([k, v]) => v === 1 ? k : `${k}=${v}`).join(' ');
-    for (let i = 0; i < times; i++) for (const s of pick) { if (unfit(s, on)) continue; const held = aim(p, s); await pin({ ...cast(s, on), ...held }); console.log(`\n${s.name} (${i + 1}/${times}) ${turned}`); rs.push(await once(s, `${dir}/${rs.length + 1}-${s.name}`, seed0 + i, turned, 'build', held)); report(dir, rs); } }
+    for (let i = 0; i < times; i++) for (const s of pick) { if (unfit(s, on)) continue; const held = aim(p, s); await pin({ ...cast(s, on), ...held }); console.log(`\n${s.name} (${i + 1}/${times}) ${turned}`); rs.push(await once(s, `${dir}/${rs.length + 1}-${s.name}`, seed0 + i, turned, rest.includes('--old') ? 'base' : 'build', held)); report(dir, rs); } }
   await pin({}); done({ rs, skipped, notes: rs.filter(bad).map(r => `${r.name} ${r.turned}: ${[r.error, ...r.alarms].filter(Boolean).join('; ')}`) });
   console.log('\n' + rs.map(r => `${bad(r) ? 'FAIL' : 'pass'}  ${r.name}  ${r.turned}  ${r.seconds}s  ${r.error || ''} ${r.alarms.join('; ')}`).join('\n') + (process.env.LAB_DIR ? '' : `\n\n${path.resolve(dir, 'report.html')}`)); return rs.every(r => !bad(r)) ? 0 : 1;
 }
