@@ -329,7 +329,11 @@ object SocialRepository {
                 current.selectedFriendId?.let { put("p_filter_profile_id", it) }
             }
             val rpcName=if (current.capabilities.partyContractVersion>=PartySourceContractVersion) "social_get_state_v2" else "social_get_state"
-            val fetch = suspend { socialRpc(rpcName, params).decodeAs<SocialStatePayload>() }
+            // Asked again when the line breaks: a friend's news is announced once, and a refresh that failed
+            // left them shown as they were until something else happened.
+            val fetch = suspend {
+                askAgainIfBroken("friends and activity") { socialRpc(rpcName, params).decodeAs<SocialStatePayload>() }
+            }
             // A refused Z token is normally an expired one. Every other social call re-exchanges and
             // asks once more through [socialCall]; the feed did not, and showed "JWT expired" instead.
             runCatching { fetch() }.getOrElse { error ->
@@ -368,6 +372,7 @@ object SocialRepository {
             // When the token was refused and could not be replaced, the bridge knows why; the raw
             // PostgREST message ("JWT expired") does not help anyone.
             val message = if (shouldReexchangeZSession(error)) ZSessionBridge.lastFailure ?: error.message else error.message
+            realtimeLog.w { "refresh failed: ${error::class.simpleName}" }
             publish { it.copy(isLoading = false, isLoadingMore = false, errorMessage = message) }
         }
     }
