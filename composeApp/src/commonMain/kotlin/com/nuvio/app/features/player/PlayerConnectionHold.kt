@@ -10,15 +10,22 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.network.PlatformLink
 import com.nuvio.app.core.network.PlatformLinkState
+import com.nuvio.app.core.network.isBrokenConnection
+import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.downloads.LocalPlaybackPolicy
 import com.nuvio.app.features.playback.PlaybackLoadingController
+import com.nuvio.app.features.streams.StreamsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_offline_detail
 import nuvio.composeapp.generated.resources.player_offline_title
+import nuvio.composeapp.generated.resources.player_source_away_detail
+import nuvio.composeapp.generated.resources.player_source_away_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -38,6 +45,12 @@ private const val SELF_RECOVERY_MS = 4_000L
 private const val STALL_CHECK_MS = 6_000L
 private const val STALL_CHECK_LINK_DOWN_MS = 1_000L
 
+/** How long a source that was playing may be out of reach before the viewer is asked to choose. */
+private const val SOURCE_HOLD_MS = 60_000L
+private const val SOURCE_HOLD_AGAIN_MS = 60_000L
+private const val SOURCE_POLL_MS = 2_000L
+private const val SOURCE_CHECK_MS = 5_000L
+
 /** Hands an engine error on, unless the connection is what failed. */
 internal fun PlayerScreenRuntime.handlePlaybackError(message: String?) {
     if (message == null) {
@@ -50,6 +63,8 @@ internal fun PlayerScreenRuntime.handlePlaybackError(message: String?) {
     connectionCheckJob = scope.launch {
         if (waitOutLostConnection(sourceFailed = true)) return@launch
         // The check takes a moment, long enough for the viewer to have picked something else.
+        if (activePlaybackKey != failedKey) return@launch
+        if (waitOutUnreachableSource()) return@launch
         if (activePlaybackKey != failedKey) return@launch
         if (!tryRefreshExpiredLinkAfterError(message)) failPlaybackFatally(message)
     }
@@ -81,17 +96,81 @@ internal suspend fun PlayerScreenRuntime.waitOutLostConnection(sourceFailed: Boo
             connectionLost = false
             delay(SELF_RECOVERY_MS)
         }
-        val positionMs = lastPlayedPositionMs.takeIf { it > 0L } ?: activeInitialPositionMs.coerceAtLeast(0L)
-        holdLog.i { "connection back: reopening $activeStreamTitle at ${positionMs}ms" }
-        errorMessage = null
-        playerController?.reopen(
-            positionMs = partyNativeStartPosition(positionMs, partyGuestOwnsPosition()) ?: 0L,
-            playWhenReady = shouldPlay,
-        )
+        reopenAfterHold()
     } finally {
         connectionLost = false
     }
     return true
+}
+
+private fun PlayerScreenRuntime.reopenAfterHold() {
+    val positionMs = lastPlayedPositionMs.takeIf { it > 0L } ?: activeInitialPositionMs.coerceAtLeast(0L)
+    holdLog.i { "connection back: reopening $activeStreamTitle at ${positionMs}ms" }
+    errorMessage = null
+    playerController?.reopen(
+        positionMs = partyNativeStartPosition(positionMs, partyGuestOwnsPosition()) ?: 0L,
+        playWhenReady = shouldPlay,
+    )
+}
+
+/**
+ * Waits for a source that was playing and whose server cannot be reached, when nothing else can be either.
+ *
+ * The internet can be there while the way to one server is not. An iPhone asked three times in five seconds,
+ * blamed the source and closed the player; forty seconds later the same source would have played on, and a
+ * friend in a party stayed outside (2026-12-26). A backup that can be reached is the better answer, and a
+ * server that answers with a refusal is no connection trouble, so neither of those waits. A backup that is out
+ * of reach as well says the trouble is on the way, and going through them all would only end on the problem page.
+ *
+ * @return true when the source was opened again, or something else is playing by now.
+ */
+private suspend fun PlayerScreenRuntime.waitOutUnreachableSource(): Boolean {
+    if (!firstFrameReached || activeTorrentInfoHash != null || !needsInternet(activeSourceUrl)) return false
+
+    val now = Clock.System.now().toEpochMilliseconds()
+    // Opened again and gone again within the minute: it is not coming back, and the viewer should be told.
+    if (now - sourceHeldAtMs < SOURCE_HOLD_AGAIN_MS) return false
+    val key = activePlaybackKey
+    val url = activeSourceUrl
+    val headers = activeSourceHeaders
+    if (canReachServerOf(url, headers) || activePlaybackKey != key) return activePlaybackKey != key
+    val backup = (if (launchSourceChainActive) StreamsRepository.nextAutomaticBackup else null)
+        ?: nextEpisodeFallbacks.firstOrNull()
+    if (backup != null) {
+        // A link that still has to be fetched cannot be tried from here, so it gets its turn.
+        val backupUrl = backup.playableDirectUrl ?: return false
+        val backupHeaders = sanitizePlaybackHeaders(backup.behaviorHints.proxyHeaders?.request)
+        if (canReachServerOf(backupUrl, backupHeaders) || activePlaybackKey != key) return activePlaybackKey != key
+    }
+    holdLog.w { "source out of reach: holding $activeStreamTitle at ${lastPlayedPositionMs}ms" }
+    connectionLost = true
+    sourceOutOfReach = true
+    try {
+        val isBack = withTimeoutOrNull(SOURCE_HOLD_MS) {
+            do delay(SOURCE_POLL_MS) while (activePlaybackKey == key && !canReachServerOf(url, headers))
+            true
+        } == true
+        if (activePlaybackKey != key) return true
+        if (!isBack) return false
+        sourceHeldAtMs = Clock.System.now().toEpochMilliseconds()
+        reopenAfterHold()
+    } finally {
+        connectionLost = false
+        sourceOutOfReach = false
+    }
+    return true
+}
+
+/** Any answer will do, a refusal too. Silence is not this: a source that hangs has its own clock. */
+private suspend fun canReachServerOf(url: String, headers: Map<String, String>): Boolean = try {
+    withTimeoutOrNull(SOURCE_CHECK_MS) {
+        httpRequestRaw("GET", url, headers + ("Range" to "bytes=0-0"), body = "", maxResponseBodyBytes = 1)
+    }
+    true
+} catch (error: CancellationException) {
+    throw error
+} catch (error: Throwable) {
+    !error.isBrokenConnection()
 }
 
 /** Watches for a buffer that ran dry because the connection went, which no engine reports quickly. */
@@ -108,7 +187,11 @@ internal fun PlayerScreenRuntime.BindConnectionHoldEffect() {
         }
     }
     // Before the first frame the loading surface covers the player, so it has to say it instead.
-    val stage = if (connectionLost) stringResource(Res.string.player_offline_title) else null
+    val stage = when {
+        !connectionLost -> null
+        sourceOutOfReach -> stringResource(Res.string.player_source_away_title)
+        else -> stringResource(Res.string.player_offline_title)
+    }
     DisposableEffect(stage) {
         PlaybackLoadingController.stageNote = stage
         onDispose { PlaybackLoadingController.stageNote = null }
@@ -151,8 +234,12 @@ internal fun PlayerScreenRuntime.rememberConnectionStatus(): PartyStatusBridgeSt
         PartyStatusBridgeState(
             visible = true,
             kind = "Offline",
-            text = stringResource(Res.string.player_offline_title),
-            detail = stringResource(Res.string.player_offline_detail),
+            text = stringResource(
+                if (sourceOutOfReach) Res.string.player_source_away_title else Res.string.player_offline_title,
+            ),
+            detail = stringResource(
+                if (sourceOutOfReach) Res.string.player_source_away_detail else Res.string.player_offline_detail,
+            ),
             tone = "warning",
         )
     }

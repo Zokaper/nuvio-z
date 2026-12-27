@@ -751,6 +751,18 @@ object StreamsRepository {
         }
     }
 
+    /** Z: what [failOverAfterPlaybackStarted] or a skip would open next. */
+    val nextAutomaticBackup: StreamItem?
+        get() {
+            val state = _uiState.value
+            val current = state.autoPlayStream
+            return if (current != null) {
+                state.autoPlayCandidates.getOrNull(state.autoPlayCandidates.indexOf(current) + 1)
+            } else {
+                retiredAutoPlayStream?.let { retiredAutoPlayCandidates.getOrNull(retiredAutoPlayCandidates.indexOf(it) + 1) }
+            }
+        }
+
     /**
      * Re-arms the chain [consumeAutoPlay] retired, then advances past the source that just died.
      *

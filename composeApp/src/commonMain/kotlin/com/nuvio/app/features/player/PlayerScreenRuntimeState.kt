@@ -294,6 +294,10 @@ internal class PlayerScreenRuntime(
 
     /** Playback is waiting for the connection to come back; see `PlayerConnectionHold.kt`. */
     var connectionLost by mutableStateOf(false)
+
+    /** With [connectionLost]: only this source's server is out of reach, not the internet. */
+    var sourceOutOfReach by mutableStateOf(false)
+    var sourceHeldAtMs = 0L
     var connectionCheckJob: Job? = null
     val streamEndGuard = PrematureEndOfStreamGuard()
 
