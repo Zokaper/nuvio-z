@@ -61,6 +61,12 @@ private data class DiscoverRequestKey(
     val hasPendingAddonManifests: Boolean,
 )
 
+/** A catalog that answered, and has nothing for this search. */
+internal class NothingFoundException(message: String) : Exception(message)
+
+/** What went wrong, or null when every catalog answered and simply had nothing. */
+internal fun searchFailure(errors: List<Throwable>): Throwable? = errors.firstOrNull { it !is NothingFoundException }
+
 object SearchRepository {
     private val log = Logger.withTag("SearchRepository")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -142,8 +148,8 @@ object SearchRepository {
                 serverSearches.map { ref ->
                     suspend {
                         ServerCatalog.searchSection(ref, normalizedQuery).also { section ->
-                            require(section.items.isNotEmpty()) {
-                                getString(Res.string.search_error_no_results_for_catalog, section.title)
+                            if (section.items.isEmpty()) {
+                                throw NothingFoundException(getString(Res.string.search_error_no_results_for_catalog, section.title))
                             }
                         }
                     }
@@ -204,8 +210,7 @@ object SearchRepository {
 
             val completedResults = results.filterNotNull()
             val sections = results.orderedSections()
-            val firstFailure = completedResults.firstNotNullOfOrNull { result -> result.error?.let { it.serverMessage() ?: it.message } }
-            val allFailed = completedResults.isNotEmpty() && completedResults.all { it.error != null }
+            val failure = searchFailure(completedResults.mapNotNull { it.error })
 
             _uiState.value = SearchUiState(
                 isLoading = sections.isEmpty() && hasPendingAddonManifests,
@@ -213,10 +218,10 @@ object SearchRepository {
                 emptyStateReason = when {
                     sections.isNotEmpty() -> null
                     hasPendingAddonManifests -> null
-                    allFailed -> SearchEmptyStateReason.RequestFailed
+                    failure != null -> SearchEmptyStateReason.RequestFailed
                     else -> SearchEmptyStateReason.NoResults
                 },
-                errorMessage = if (allFailed) firstFailure else null,
+                errorMessage = if (sections.isEmpty()) failure?.let { it.serverMessage() ?: it.message } else null,
             )
         }
     }
@@ -488,8 +493,8 @@ object SearchRepository {
             it.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.SEARCH)
         }
         val items = page.items.withCustomPosterUrls(posterPattern)
-        require(items.isNotEmpty()) {
-            getString(Res.string.search_error_no_results_for_catalog, catalogName)
+        if (items.isEmpty()) {
+            throw NothingFoundException(getString(Res.string.search_error_no_results_for_catalog, catalogName))
         }
 
         return HomeCatalogSection(
