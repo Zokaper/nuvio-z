@@ -20,6 +20,15 @@ data class PartyAddonMismatch(
     val differs: Boolean get() = missing.isNotEmpty() || extra.isNotEmpty()
 }
 
+/**
+ * Whether both have said which add-ons they have, and they are not the same.
+ *
+ * The list is sent from the lobby. A host who started the party from the player has not sent one, and an empty list
+ * read as "no add-ons" told everybody they differed.
+ */
+fun knownPartyAddonDifference(host: List<PartyAddonSignature>, participant: List<PartyAddonSignature>): Boolean =
+    host.isNotEmpty() && participant.isNotEmpty() && comparePartyAddonSignatures(host, participant).differs
+
 fun comparePartyAddonSignatures(
     host: List<PartyAddonSignature>,
     participant: List<PartyAddonSignature>,

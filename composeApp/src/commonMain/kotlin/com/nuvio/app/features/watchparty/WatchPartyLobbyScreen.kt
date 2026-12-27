@@ -266,7 +266,7 @@ fun WatchPartyLobbyScreen(
             .firstOrNull { it.profileId == party.hostProfileId }?.addonSignature.orEmpty()
         val addonMismatches = party.members.filter { member ->
             member.connected && member.profileId != party.hostProfileId &&
-                comparePartyAddonSignatures(hostSignature, member.addonSignature).differs
+                knownPartyAddonDifference(hostSignature, member.addonSignature)
         }
         val addonNotice = if (addonMismatches.isEmpty()) {
             null

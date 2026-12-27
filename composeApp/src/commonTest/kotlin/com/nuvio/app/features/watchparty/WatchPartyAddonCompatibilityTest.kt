@@ -33,6 +33,15 @@ class WatchPartyAddonCompatibilityTest {
         assertEquals(listOf(PartyAddonSignature("a", "2")), mismatch.extra)
     }
 
+    @Test
+    fun aListNobodySentYetIsNotADifference() {
+        val some = listOf(PartyAddonSignature("a", "1"))
+        assertFalse(knownPartyAddonDifference(emptyList(), some))
+        assertFalse(knownPartyAddonDifference(some, emptyList()))
+        assertFalse(knownPartyAddonDifference(some, some))
+        assertTrue(knownPartyAddonDifference(some, listOf(PartyAddonSignature("b", "1"))))
+    }
+
     private fun addon(id: String, version: String, resource: String, url: String, enabled: Boolean = true) =
         ManagedAddon(
             manifestUrl = url,
