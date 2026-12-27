@@ -67,7 +67,11 @@ export class Phone extends Client {
   async page() { throw new Error('only Windows has a player page'); }
   async send(cmd, v = 0) {
     this.note(`player: ${cmd} ${v || ''}`); const press = k => this.sh(`cmd media_session dispatch ${k}`);
-    if (cmd === 'toggle') return press('play-pause'); if (cmd === 'back') return this.back();
+    if (cmd === 'toggle') {
+      // Android gives the button of a headset to the player that last made a sound. One that began paused has made none yet, so there it is the button on the screen.
+      if (!/Media button session is null/.test(this.sh('dumpsys media_session'))) return press('play-pause'); const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
+      const n = await until('the play button', async () => { const f = (await this.tree()).find(n => /^play$/i.test(n.desc || n.name || '')); if (!f) { this.sh(`input tap ${Math.round(Math.max(a, b) * 0.4)} ${Math.round(Math.min(a, b) * 0.2)}`); await sleep(500); } return f; }, { t: 20000 }); return this.sh(`input tap ${n.x + (n.cw >> 1)} ${n.y + (n.ch >> 1)}`);
+    } if (cmd === 'back') return this.back();
     // Android only hands over the screen when it stands still, so: pause, bring up the buttons, press, play on.
     this.held = false; const was = await this.still(); const want = { scrubFinish: 'Playback position', playNextEpisode: 'Next Episode' }[cmd]; if (!want) throw new Error(`the phone cannot "${cmd}" yet`);
     const n = await until('the player buttons', async () => { await this.still(); const f = await this.find(want); if (!f) { const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number); this.sh(`input tap ${Math.round(Math.max(a, b) / 2)} ${Math.round(Math.min(a, b) * 0.2)}`); await sleep(500); } return f; }, { t: 20000 });
