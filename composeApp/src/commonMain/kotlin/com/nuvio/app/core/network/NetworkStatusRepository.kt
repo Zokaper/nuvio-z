@@ -77,7 +77,8 @@ object NetworkStatusRepository {
     private var foregroundRefreshJob: Job? = null
 
     /** The probes have worked at least once, so a failing one means something here. */
-    private var hasReachedInternet = false
+    internal var hasReachedInternet = false
+        private set
 
     fun ensureStarted() {
         if (started) return
@@ -181,7 +182,7 @@ object NetworkStatusRepository {
      * Run in [scope] rather than as children: desktop's HTTP call cannot be interrupted, so waiting for
      * a slow one to be cancelled would hold up an answer that is already known.
      */
-    private suspend fun reachesInternetNow(): Boolean {
+    internal suspend fun reachesInternetNow(): Boolean {
         val probes = listOf(PUBLIC_PROBE_PRIMARY, PUBLIC_PROBE_FALLBACK)
         val answers = Channel<Boolean>(probes.size)
         probes.forEach { url -> scope.launch { answers.trySend(probeReachable(url)) } }

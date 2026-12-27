@@ -20,15 +20,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.network.NetworkCondition
-import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.build.AppFeaturePolicy
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.downloads_offline_banner_action
 import nuvio.composeapp.generated.resources.downloads_offline_banner_body
-import nuvio.composeapp.generated.resources.downloads_offline_banner_title
+import nuvio.composeapp.generated.resources.home_offline_notice_body
+import nuvio.composeapp.generated.resources.network_no_internet_connection
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -48,17 +48,16 @@ object DownloadsNavigationRequests {
 }
 
 /**
- * "You're offline · Go to Downloads", shown on Home only while there is no connection **and**
- * something is downloaded to go to. Decided at the Phase 9 opening: offline, Home keeps what it
- * has and points at the one part of the app that still works. It draws nothing otherwise, so it
- * costs Home nothing online.
+ * "No internet connection · Go to Downloads", shown on Home while [visible]: that is `OfflineNotice`'s
+ * verdict, never a single failed attempt. Offline, Home keeps what it has and points at the one part of
+ * the app that still works. It draws nothing otherwise, so it costs Home nothing online.
  */
 @Composable
-fun OfflineDownloadsBanner(modifier: Modifier = Modifier) {
-    val network by NetworkStatusRepository.uiState.collectAsState()
+fun OfflineDownloadsBanner(visible: Boolean, modifier: Modifier = Modifier) {
+    if (!visible) return
     val downloads by DownloadsRepository.uiState.collectAsState()
-    if (network.condition != NetworkCondition.NoInternet) return
-    if (downloads.items.none { it.status == DownloadStatus.Completed }) return
+    val hasDownloads = downloads.items.any { it.status == DownloadStatus.Completed }
+    val openDownloads = DownloadsNavigationRequests::openDownloads.takeIf { AppFeaturePolicy.downloadsEnabled }
 
     Surface(
         modifier = modifier
@@ -67,7 +66,8 @@ fun OfflineDownloadsBanner(modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        onClick = DownloadsNavigationRequests::openDownloads,
+        onClick = { openDownloads?.invoke() },
+        enabled = openDownloads != null,
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
@@ -82,18 +82,22 @@ fun OfflineDownloadsBanner(modifier: Modifier = Modifier) {
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(Res.string.downloads_offline_banner_title),
+                    text = stringResource(Res.string.network_no_internet_connection),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(Res.string.downloads_offline_banner_body),
+                    text = stringResource(
+                        if (hasDownloads) Res.string.downloads_offline_banner_body else Res.string.home_offline_notice_body,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = DownloadsNavigationRequests::openDownloads) {
-                Text(stringResource(Res.string.downloads_offline_banner_action))
+            if (openDownloads != null) {
+                TextButton(onClick = openDownloads) {
+                    Text(stringResource(Res.string.downloads_offline_banner_action))
+                }
             }
         }
     }

@@ -60,7 +60,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -87,6 +90,7 @@ import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.network.OfflineNotice
 import com.nuvio.app.core.poster.playbackBackground
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
@@ -699,6 +703,11 @@ internal fun MainAppContent(
         initialHomeReady = true
     }
 
+    val offlineLifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(offlineLifecycle, ownsAppRuntime) {
+        if (ownsAppRuntime) offlineLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { OfflineNotice.run() }
+    }
+
     LaunchedEffect(networkCondition) {
         if (!ownsAppRuntime) return@LaunchedEffect
         val condition = networkCondition
@@ -713,7 +722,10 @@ internal fun MainAppContent(
 
         when (condition) {
             NetworkCondition.NoInternet -> {
-                NuvioToastController.show(getString(Res.string.network_no_internet_connection))
+                // One failed attempt is not "no internet". If it passes, this never happened.
+                OfflineNotice.isOffline.first { it }
+                // Opened without internet: Home says so, and nothing was lost just now.
+                if (NetworkStatusRepository.hasReachedInternet) NuvioToastController.show(getString(Res.string.network_no_internet_connection))
             }
 
             NetworkCondition.ServersUnreachable -> {
@@ -793,7 +805,9 @@ internal fun MainAppContent(
                 offlineLaunchRouteHandled = true
             }
 
-            NetworkCondition.NoInternet,
+            // Home says it, with a way to Downloads. Being taken there by one failed attempt was worse.
+            NetworkCondition.NoInternet -> return@LaunchedEffect
+
             NetworkCondition.ServersUnreachable,
             -> {
                 offlineLaunchRouteHandled = true

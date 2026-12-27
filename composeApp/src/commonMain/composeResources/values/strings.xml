@@ -3312,7 +3312,7 @@
     <string name="downloads_offline_not_downloaded">You're offline, and this isn't downloaded.</string>
     <string name="downloads_file_missing">This download's file is missing. Download it again to watch it offline.</string>
     <string name="downloads_local_file_damaged">This download looks damaged and can't be played. Download it again.</string>
-    <string name="downloads_offline_banner_title">You're offline</string>
+    <string name="home_offline_notice_body">Home comes back by itself once you're connected.</string>
     <string name="downloads_offline_banner_body">Your downloads still play.</string>
     <string name="downloads_offline_banner_action">Go to Downloads</string>
     <string name="downloads_summary_downloading_many">Downloading %1$d items</string>
@@ -3719,7 +3719,7 @@
     <string name="advanced_setup_tmdb_detail">Richer artwork, trailers, cast, episode details, collections and More like this, from TMDB. No account or key needed.</string>
     <string name="advanced_setup_mdblist_body">MDBList adds ratings from IMDb, Rotten Tomatoes, Metacritic and more. It needs your own free MDBList key, which is entered in Settings.</string>
     <string name="advanced_setup_open_in_settings">Set up in Settings</string>
-    <string name="advanced_setup_tracking_body">Trakt and Simkl keep your watch history, progress and lists in step across every app you use. Connecting is optional and happens in Settings.</string>
+    <string name="advanced_setup_tracking_body">Tracking services keep your watch history, progress and lists in step across every app you use. Connecting is optional and happens in Settings.</string>
     <string name="advanced_setup_open_integrations">Open Tracking in Settings</string>
     <string name="advanced_setup_player_more">Engine, decoder and external player options stay in Settings, Playback.</string>
     <string name="advanced_setup_subtitles_more">Subtitle languages, outline colour and renderer options are in Settings, Subtitles.</string>

@@ -31,6 +31,7 @@ import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.network.OfflineNotice
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -261,6 +262,8 @@ fun HomeScreen(
             NetworkCondition.Online -> {
                 if (observedOfflineState) {
                     observedOfflineState = false
+                    // Opened offline: the add-ons themselves are not there yet.
+                    AddonRepository.loadMissingManifests()
                     HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons(), force = true)
                 }
             }
@@ -1058,7 +1061,9 @@ fun HomeScreen(
         }
     }
     val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
-    val showHeroSlot = shouldShowHomeHeroSlot(
+    val offline by OfflineNotice.isOffline.collectAsStateWithLifecycle()
+    // Opened without internet, the banner is a black field with titles changing on it.
+    val showHeroSlot = !(offline && !NetworkStatusRepository.hasReachedInternet) && shouldShowHomeHeroSlot(
         heroEnabled = homeSettingsUiState.heroEnabled,
         hasHeroItems = homeUiState.heroItems.isNotEmpty(),
         isResolvingHeroSources = isResolvingHeroSources,
@@ -1150,9 +1155,9 @@ fun HomeScreen(
             topPadding = effectiveTopPadding,
             listState = homeListState,
         ) {
-            // Offline with something downloaded: point at Downloads (Phase 9). Draws nothing otherwise.
+            // Without internet: say so and point at Downloads. Draws nothing otherwise.
             item(key = "offline_downloads_banner", contentType = "offline_banner") {
-                OfflineDownloadsBanner(modifier = Modifier.padding(top = if (showHeroSlot) topChromePadding ?: 0.dp else 0.dp))
+                OfflineDownloadsBanner(visible = offline, modifier = Modifier.padding(top = if (showHeroSlot) topChromePadding ?: 0.dp else 0.dp))
             }
             if (showHeroSlot) {
                 item(key = HOME_HERO_ITEM_KEY, contentType = "hero") {
@@ -1232,7 +1237,7 @@ fun HomeScreen(
                     ) { type, id, title ->
                         onPosterClick?.invoke(MetaPreview(id = id, type = type, name = title, poster = null))
                     }
-                    items(
+                    if (!offline) items(
                         count = 3,
                         key = { "home_skeleton_$it" },
                         contentType = { "skeleton" },
@@ -1258,7 +1263,8 @@ fun HomeScreen(
                         onItemLongPress = onContinueWatchingLongPress,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
-                    item(key = "home_empty", contentType = "empty") {
+                    // The offline notice above has said it already.
+                    if (!offline) item(key = "home_empty", contentType = "empty") {
                         when {
                             networkStatusUiState.isOfflineLike && addonManifestErrorMessage != null -> {
                                 NuvioNetworkOfflineCard(
@@ -1305,7 +1311,7 @@ fun HomeScreen(
                     (!continueWatchingPreferences.isVisible || !hasContinueWatchingRows) &&
                     !hasRenderableCollectionRows && socialUiState.watchingNow.isEmpty() &&
                     socialUiState.activity.isEmpty() && recommendedOnHome.isEmpty() -> {
-                    item(key = "home_empty", contentType = "empty") {
+                    if (!offline) item(key = "home_empty", contentType = "empty") {
                         val loadFailed = !homeUiState.errorMessage.isNullOrBlank()
                         if (networkStatusUiState.isOfflineLike && loadFailed) {
                             NuvioNetworkOfflineCard(
