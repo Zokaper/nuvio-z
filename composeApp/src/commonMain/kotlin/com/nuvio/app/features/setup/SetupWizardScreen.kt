@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -1341,7 +1342,7 @@ internal fun SetupPanelHeader(
 ) {
     val tokens = MaterialTheme.nuvio
     val position = setupStepPosition(step, plan)
-    val total = setupWizardSteps(plan).size
+    val total = settledSetupStepCount(step, plan)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1351,7 +1352,11 @@ internal fun SetupPanelHeader(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (position != null && step != SetupStep.Welcome) {
                 Text(
-                    text = stringResource(Res.string.setup_step_progress, position, total),
+                    text = if (total == null) {
+                        stringResource(Res.string.setup_step_number, position)
+                    } else {
+                        stringResource(Res.string.setup_step_progress, position, total)
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = tokens.colors.textMuted,
                     fontWeight = FontWeight.SemiBold,
@@ -2228,7 +2233,8 @@ internal fun SetupToggleRow(
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        // The whole row is the switch: easier to hit, and its title is what a screen reader calls it.
+        modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2249,7 +2255,7 @@ internal fun SetupToggleRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = tokens.colors.onAccent,
                 checkedTrackColor = tokens.colors.accent,

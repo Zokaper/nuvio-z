@@ -806,6 +806,15 @@ class SetupWizardStepsTest {
     }
 
     @Test
+    fun theTotalIsShownOnlyOnceNoAnswerCanChangeIt() {
+        everyPlan.forEach { plan ->
+            assertNull(settledSetupStepCount(SetupStep.PlaybackMode, plan))
+            assertNull(settledSetupStepCount(SetupStep.Sources, plan))
+            assertEquals(setupWizardSteps(plan).size, settledSetupStepCount(SetupStep.Look, plan))
+        }
+    }
+
+    @Test
     fun aStepOutsideThePlanHasNoPosition() {
         assertNull(setupStepPosition(SetupStep.PlaybackSetup, SetupWizardPlan(playbackModeName = "CLASSIC")))
         assertNull(setupStepPosition(SetupStep.SocialIdentity, SetupWizardPlan(socialEnabled = false)))

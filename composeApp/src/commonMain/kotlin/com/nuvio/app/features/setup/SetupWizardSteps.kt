@@ -572,6 +572,19 @@ fun previousSetupStep(current: SetupStep, plan: SetupWizardPlan): SetupStep? {
     return steps.getOrNull(index - 1)
 }
 
+/** The questions whose answers add steps or take them away. */
+private val StepsThatShapeTheRest: Set<SetupStep> =
+    setOf(SetupStep.PlaybackMode, SetupStep.DownloadMode, SetupStep.SocialOptIn)
+
+/**
+ * How many steps there are, or null while an answer can still change that. A total shown before then
+ * grows under the reader: "2 of 14", then "3 of 16".
+ */
+fun settledSetupStepCount(current: SetupStep, plan: SetupWizardPlan): Int? {
+    val steps = setupWizardSteps(plan)
+    return steps.size.takeIf { steps.none { it in StepsThatShapeTheRest && it.ordinal >= current.ordinal } }
+}
+
 /** One-based position of [current] for the progress indicator, or null when it is not shown. */
 fun setupStepPosition(current: SetupStep, plan: SetupWizardPlan): Int? =
     setupWizardSteps(plan).indexOf(current).takeIf { it >= 0 }?.plus(1)
