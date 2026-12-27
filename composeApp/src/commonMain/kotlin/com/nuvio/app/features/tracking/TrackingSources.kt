@@ -47,6 +47,16 @@ fun effectiveWatchProgressSource(
         ?: WatchProgressSource.NUVIO_SYNC
 }
 
+/**
+ * Whether to say that a source is missing. The default is Trakt without anybody having picked it, so with the
+ * default there is nothing to miss: "until it reconnects" would greet people who never had a Trakt account.
+ */
+fun missesChosenSource(requested: LibrarySourceMode, effective: LibrarySourceMode): Boolean =
+    requested != effective && requested != DEFAULT_LIBRARY_SOURCE_MODE
+
+fun missesChosenSource(requested: WatchProgressSource, effective: WatchProgressSource): Boolean =
+    requested != effective && requested != DEFAULT_WATCH_PROGRESS_SOURCE
+
 fun effectiveLibrarySourceMode(
     requestedSource: LibrarySourceMode,
     isProviderAuthenticated: (TrackingProviderId) -> Boolean,

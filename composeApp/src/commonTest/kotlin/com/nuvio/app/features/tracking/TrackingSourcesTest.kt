@@ -3,6 +3,8 @@ package com.nuvio.app.features.tracking
 import com.nuvio.app.features.library.LibrarySourceMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 class TrackingSourcesTest {
@@ -35,6 +37,15 @@ class TrackingSourcesTest {
             LibrarySourceMode.SIMKL,
             effectiveLibrarySourceMode(LibrarySourceMode.SIMKL) { it == TrackingProviderId.SIMKL },
         )
+    }
+
+    @Test
+    fun `nobody misses a tracker they never picked`() {
+        assertFalse(missesChosenSource(LibrarySourceMode.TRAKT, LibrarySourceMode.LOCAL))
+        assertFalse(missesChosenSource(WatchProgressSource.TRAKT, WatchProgressSource.NUVIO_SYNC))
+        assertTrue(missesChosenSource(LibrarySourceMode.SIMKL, LibrarySourceMode.LOCAL))
+        assertTrue(missesChosenSource(WatchProgressSource.SIMKL, WatchProgressSource.NUVIO_SYNC))
+        assertFalse(missesChosenSource(LibrarySourceMode.SIMKL, LibrarySourceMode.SIMKL))
     }
 
     @Test

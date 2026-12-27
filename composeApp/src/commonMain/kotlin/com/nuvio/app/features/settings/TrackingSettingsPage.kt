@@ -44,6 +44,7 @@ import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.TrackingSettingsUiState
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveLibrarySourceMode
+import com.nuvio.app.features.tracking.missesChosenSource
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
 import com.nuvio.app.features.trakt.MoreLikeThisSourcePreference
 import com.nuvio.app.features.trakt.TRAKT_CONTINUE_WATCHING_DAYS_CAP_ALL
@@ -259,7 +260,7 @@ private fun TrackingDataSources(
     val effectiveProgressSource = effectiveWatchProgressSource(settingsUiState.watchProgressSource) { provider ->
         provider in connectedProviders
     }
-    val libraryFallback = if (effectiveLibrarySource != settingsUiState.librarySourceMode) {
+    val libraryFallback = if (missesChosenSource(settingsUiState.librarySourceMode, effectiveLibrarySource)) {
         stringResource(
             Res.string.settings_tracking_source_fallback,
             librarySourceModeLabel(settingsUiState.librarySourceMode),
@@ -268,7 +269,7 @@ private fun TrackingDataSources(
     } else {
         null
     }
-    val progressFallback = if (effectiveProgressSource != settingsUiState.watchProgressSource) {
+    val progressFallback = if (missesChosenSource(settingsUiState.watchProgressSource, effectiveProgressSource)) {
         stringResource(
             Res.string.settings_tracking_source_fallback,
             watchProgressSourceLabel(settingsUiState.watchProgressSource),
