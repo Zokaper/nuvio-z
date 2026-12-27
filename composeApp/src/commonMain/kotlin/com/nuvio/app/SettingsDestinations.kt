@@ -60,9 +60,10 @@ internal fun SettingsRootDestination(
     val watchPartyTitle = stringResource(Res.string.party_title)
     SettingsScreen(
         modifier = Modifier.fillMaxSize(),
-        requestedPageName = route.pageName,
-        onRequestedPageConsumed = {},
+        initialPageName = route.pageName,
         rootActionsEnabled = false,
+        onNavigatePage = { pageName, title -> navController.navigate(SettingsPageRoute(pageName, title)) },
+        onExternalBack = onBack,
         onDownloadsClick = {
             navController.navigate(DownloadsSettingsRoute(downloadsTitle))
         },

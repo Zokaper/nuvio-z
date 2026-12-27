@@ -101,6 +101,7 @@ import com.nuvio.app.features.tmdb.TmdbSettings
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesUiState
+import com.nuvio.app.navigation.LocalNativeNavigationBarHidden
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.features.party.PartyRepository
 import nuvio.composeapp.generated.resources.Res
@@ -141,14 +142,32 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         else -> true
     }
 
+/** Settings search shows advanced rows on the page it lands on, and on an iPhone that page is a screen of its own. */
+private var revealAdvancedOnNextPage = false
+
+@Composable
+private fun settingsPageTitles(): Map<SettingsPage, String> {
+    val titles = mutableMapOf<SettingsPage, String>()
+    for (page in SettingsPage.entries) titles[page] = stringResource(page.titleRes)
+    return titles
+}
+
+/**
+ * [onNavigatePage] opens a page as a route of its own instead of in place, and [onExternalBack] leaves such a
+ * route. An iPhone needs both: its bar, with the title and Back, belongs to the route. A merge dropped them once,
+ * and every settings page there was left without a title or a way out (2026-12-26).
+ */
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     topChromePadding: Dp? = null,
     rootActionRequests: Flow<Unit> = emptyFlow(),
+    initialPageName: String = SettingsPage.Root.name,
     requestedPageName: String? = null,
     onRequestedPageConsumed: () -> Unit = {},
     rootActionsEnabled: Boolean = true,
+    onNavigatePage: ((pageName: String, title: String) -> Unit)? = null,
+    onExternalBack: (() -> Unit)? = null,
     onSwitchProfile: (() -> Unit)? = null,
     onHomescreenClick: () -> Unit = {},
     onMetaScreenClick: () -> Unit = {},
@@ -276,11 +295,13 @@ fun SettingsScreen(
             HomeCatalogSettingsRepository.syncCollections(collections)
         }
 
-        var currentPage by rememberSaveable { mutableStateOf(SettingsPage.Root.name) }
+        var currentPage by rememberSaveable(initialPageName) { mutableStateOf(initialPageName) }
         // Settings search still finds advanced rows while they are hidden, and reveals them
         // on the page it lands on. Hiding a setting the user just searched for by name would
         // be worse than showing it. Ordinary navigation clears the reveal again.
-        var revealAdvancedForSearch by rememberSaveable { mutableStateOf(false) }
+        var revealAdvancedForSearch by rememberSaveable {
+            mutableStateOf(onExternalBack != null && revealAdvancedOnNextPage.also { revealAdvancedOnNextPage = false })
+        }
         val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val page = remember(currentPage) {
             runCatching { SettingsPage.valueOf(currentPage) }
@@ -289,6 +310,26 @@ fun SettingsScreen(
                 ?: SettingsPage.Root
         }
         val previousPage = page.previousPage()
+        val pageTitles = settingsPageTitles()
+
+        fun openPage(target: SettingsPage) {
+            if (target == SettingsPage.Root) revealAdvancedForSearch = false
+            when {
+                onNavigatePage == null -> currentPage = target.name
+                // The page before this one, not always the root: a page can be opened from outside Settings.
+                onExternalBack != null && target == previousPage -> onExternalBack()
+                target == SettingsPage.Root -> currentPage = target.name
+                target.isEnabledByPolicy() -> onNavigatePage(target.name, pageTitles.getValue(target))
+            }
+        }
+
+        fun revealAdvanced() {
+            if (onNavigatePage == null) revealAdvancedForSearch = true else revealAdvancedOnNextPage = true
+        }
+
+        // On a route of its own there is no tab behind the page to open these for it.
+        fun pageOr(target: SettingsPage, otherwise: () -> Unit): () -> Unit =
+            if (onExternalBack != null) ({ openPage(target) }) else otherwise
 
         LaunchedEffect(page, currentPage) {
             if (page.name != currentPage) {
@@ -316,7 +357,7 @@ fun SettingsScreen(
                 return@LaunchedEffect
             }
             if (!rootActionsEnabled) return@LaunchedEffect
-            currentPage = targetPage.name
+            openPage(targetPage)
             onRequestedPageConsumed()
         }
 
@@ -407,11 +448,9 @@ fun SettingsScreen(
                 isTabletLayout = maxWidth >= 768.dp,
                 topChromePadding = topChromePadding,
                 scrollToTopRequests = scrollToTopRequests,
-                onPageChange = {
-                    if (it == SettingsPage.Root) revealAdvancedForSearch = false
-                    currentPage = it.name
-                },
-                onSearchNavigation = { revealAdvancedForSearch = true },
+                opensInPlace = onExternalBack == null,
+                onPageChange = ::openPage,
+                onSearchNavigation = ::revealAdvanced,
                 onPlaybackModeClick = { showRootPlaybackModeDialog = true },
                 showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
                 holdToSpeedEnabled = playerSettingsUiState.holdToSpeedEnabled,
@@ -466,15 +505,15 @@ fun SettingsScreen(
                 continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
                 posterCardStyleUiState = posterCardStyleUiState,
                 onSwitchProfile = onSwitchProfile,
-                onHomescreenClick = onHomescreenClick,
-                onMetaScreenClick = onMetaScreenClick,
-                onContinueWatchingClick = onContinueWatchingClick,
-                onAddonsClick = onAddonsClick,
-                onPluginsClick = onPluginsClick,
+                onHomescreenClick = pageOr(SettingsPage.Homescreen, onHomescreenClick),
+                onMetaScreenClick = pageOr(SettingsPage.MetaScreen, onMetaScreenClick),
+                onContinueWatchingClick = pageOr(SettingsPage.ContinueWatching, onContinueWatchingClick),
+                onAddonsClick = pageOr(SettingsPage.Addons, onAddonsClick),
+                onPluginsClick = pageOr(SettingsPage.Plugins, onPluginsClick),
                 onDownloadsClick = onDownloadsClick,
-                onAccountClick = onAccountClick,
-                onSupportersContributorsClick = onSupportersContributorsClick,
-                onLicensesAttributionsClick = onLicensesAttributionsClick,
+                onAccountClick = pageOr(SettingsPage.Account, onAccountClick),
+                onSupportersContributorsClick = pageOr(SettingsPage.SupportersContributors, onSupportersContributorsClick),
+                onLicensesAttributionsClick = pageOr(SettingsPage.LicensesAttributions, onLicensesAttributionsClick),
                 onCheckForUpdatesClick = onCheckForUpdatesClick,
                 onWhatsNewClick = onWhatsNewClick,
                 onRunSetupAgainClick = onRunSetupAgainClick,
@@ -502,6 +541,8 @@ private fun MobileSettingsScreen(
     isTabletLayout: Boolean = false,
     topChromePadding: Dp? = null,
     scrollToTopRequests: Flow<Unit>,
+    /** The page is drawn over the tab, so no system bar carries its title and Back. */
+    opensInPlace: Boolean = true,
     onPageChange: (SettingsPage) -> Unit,
     onSearchNavigation: () -> Unit,
     onPlaybackModeClick: () -> Unit,
@@ -678,11 +719,15 @@ private fun MobileSettingsScreen(
         ) {
             stickyHeader {
                 val previousPage = page.previousPage()
-                NuvioScreenHeader(
-                    title = stringResource(page.titleRes),
-                    topPadding = topChromePadding,
-                    onBack = previousPage?.let { { onPageChange(it) } },
-                )
+                CompositionLocalProvider(
+                    LocalNativeNavigationBarHidden provides (opensInPlace || LocalNativeNavigationBarHidden.current),
+                ) {
+                    NuvioScreenHeader(
+                        title = stringResource(page.titleRes),
+                        topPadding = topChromePadding,
+                        onBack = previousPage?.let { { onPageChange(it) } },
+                    )
+                }
             }
 
             when (page) {
