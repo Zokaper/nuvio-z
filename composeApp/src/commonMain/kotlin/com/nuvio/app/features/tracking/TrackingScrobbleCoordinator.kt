@@ -2,6 +2,7 @@ package com.nuvio.app.features.tracking
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,12 +23,18 @@ object TrackingScrobbleCoordinator {
     ): List<TrackingScrobbleFailure> {
         if (profileId != ProfileRepository.activeProfileId) return emptyList()
         TrackingProviderRegistry.ensureLoaded()
+        // Z: a start says nothing about a place, and a sessionless event does not reach every tracker.
+        val tellsAPlace = action != TrackingScrobbleAction.START && !event.sessionless
+        if (tellsAPlace) WatchProgressRepository.trackerIsBeingTold(profileId, event.media)
         val failures = dispatchTrackingScrobble(
             scrobblers = TrackingProviderRegistry.connectedScrobblers(),
             profileId = profileId,
             action = action,
             event = event,
         )
+        if (tellsAPlace) {
+            WatchProgressRepository.trackerAnswered(profileId, event.media, failures.map(TrackingScrobbleFailure::providerId))
+        }
         failures.forEach { failure ->
             log.w(failure.cause) {
                 "${failure.providerId.storageId} scrobble ${action.wireValue} failed"
@@ -55,6 +62,16 @@ object TrackingScrobbleCoordinator {
             }
         }
         return failures
+    }
+
+    /** Z: tells one tracker of a place it missed. */
+    internal suspend fun sendMissed(
+        providerId: TrackingProviderId,
+        profileId: Int,
+        event: TrackingScrobbleEvent,
+    ): Boolean {
+        val scrobbler = TrackingProviderRegistry.connectedScrobblers().firstOrNull { it.providerId == providerId } ?: return false
+        return dispatchTrackingScrobble(listOf(scrobbler), profileId, TrackingScrobbleAction.STOP, event).isEmpty()
     }
 
     suspend fun preparePlayback(media: TrackingMediaReference, progressPercent: Double = 0.0) {

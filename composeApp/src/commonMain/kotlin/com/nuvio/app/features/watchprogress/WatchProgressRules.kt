@@ -26,6 +26,8 @@ internal data class StoredWatchProgressPayload(
     val dirtyProgressKeys: Set<String> = emptySet(),
     /** Z: see [com.nuvio.app.core.sync.PendingRemovals]. */
     val pendingRemovals: List<PendingRemoval<WatchProgressEntry>> = emptyList(),
+    /** Z: see [TrackerUnheard]. */
+    val trackerUnheardKeys: Set<String> = emptySet(),
 )
 
 internal object WatchProgressCodec {
@@ -69,6 +71,7 @@ internal object WatchProgressCodec {
         deltaInitialized: Boolean,
         dirtyProgressKeys: Set<String> = emptySet(),
         pendingRemovals: List<PendingRemoval<WatchProgressEntry>> = emptyList(),
+        trackerUnheardKeys: Set<String> = emptySet(),
     ): String =
         json.encodeToString(
             StoredWatchProgressPayload(
@@ -81,6 +84,7 @@ internal object WatchProgressCodec {
                 deltaInitialized = deltaInitialized,
                 dirtyProgressKeys = dirtyProgressKeys,
                 pendingRemovals = pendingRemovals,
+                trackerUnheardKeys = trackerUnheardKeys,
             ),
         )
 }

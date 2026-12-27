@@ -18,6 +18,8 @@ import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveLibrarySourceMode
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -281,6 +283,21 @@ object SyncManager {
     private var periodicNuvioSyncProfileId: Int? = null
     private var activityPullFreshness = ProfilePullFreshness()
     private var fullPullFreshness = ProfilePullFreshness()
+
+    /** Z: see [UnsentChangesRetry]. */
+    private val unsentChanges = UnsentChangesRetry(
+        scope = ::accountScopeSnapshot,
+        activeProfileId = { ProfileRepository.activeProfileId },
+    ) { profileId ->
+        if (LibraryRepository.hasUnsentChanges) LibraryRepository.pullFromServer(profileId)
+        val progressSent = WatchProgressRepository.sendWhatIsWaiting(profileId)
+        WatchedRepository.sendWhatIsWaiting(profileId) && progressSent
+    }
+
+    /** Z: something could not be sent; it is tried again until it is. */
+    fun retryUnsentLater(profileId: Int) {
+        if (SyncAccount.isSignedIn()) unsentChanges.request(profileId)
+    }
 
     private val profileSyncOperations = ProfileSyncOperations(
         pullAddons = { profileId -> AddonRepository.pullFromServer(profileId) },

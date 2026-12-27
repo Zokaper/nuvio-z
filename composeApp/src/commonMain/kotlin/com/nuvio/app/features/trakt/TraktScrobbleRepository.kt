@@ -14,6 +14,7 @@ import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.TrackingScrobbler
 import com.nuvio.app.features.tracking.TrackingSeekScrobblePolicy
+import com.nuvio.app.features.watchprogress.TrackerUnreachableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
 private const val BASE_URL = "https://api.trakt.tv"
+private val RETRY_LATER_STATUSES = setOf(401, 408, 429)
 
 internal sealed interface TraktScrobbleItem {
     val itemKey: String
@@ -261,8 +263,9 @@ internal object TraktScrobbleRepository : TrackingScrobbler {
         progressPercent: Float,
     ): Boolean {
         if (ProfileRepository.activeProfileId != profileId) return false
-        val headers = authorizedHeaders() ?: return false
+        val headers = authorizedHeaders()
         if (ProfileRepository.activeProfileId != profileId) return false
+        headers ?: throw TrackerUnreachableException(providerId, "no valid sign-in")
         val clampedProgress = progressPercent.coerceIn(0f, 100f)
         if (shouldSkip(profileId, action, item.itemKey, clampedProgress)) return false
 
@@ -308,7 +311,7 @@ internal object TraktScrobbleRepository : TrackingScrobbler {
                     delay(retryDelayMs * attempt)
                     continue
                 }
-                return false
+                throw TrackerUnreachableException(providerId, "no answer")
             }
 
             log.d {
@@ -349,6 +352,10 @@ internal object TraktScrobbleRepository : TrackingScrobbler {
 
             log.w {
                 "Failed Trakt scrobble $action: HTTP ${response.status} ${response.statusText.ifBlank { "<no-status-text>" }}"
+            }
+            // Z: anything else is an answer, and asking again would get the same one.
+            if (response.status >= 500 || response.status in RETRY_LATER_STATUSES) {
+                throw TrackerUnreachableException(providerId, "HTTP ${response.status}")
             }
             return false
         }

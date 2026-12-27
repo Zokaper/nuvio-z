@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.sync.PendingRemoval
 import com.nuvio.app.core.sync.PendingRemovals
 import com.nuvio.app.core.sync.SyncAccount
+import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.sync.UNSENT_CHANGES_BATCH
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -462,8 +463,18 @@ object WatchedRepository {
             throw error
         } catch (error: Throwable) {
             log.e(error) { "Failed to refresh watched items from $effectiveSource" }
+            if (effectiveSource.providerId == null && hasUnsentChanges()) SyncManager.retryUnsentLater(profileId)
             false
         }
+    }
+
+    private fun hasUnsentChanges(): Boolean = pendingRemovals.snapshot().isNotEmpty() ||
+        itemsStore.read { _, _, dirtyNuvioKeys, _ -> dirtyNuvioKeys.isNotEmpty() }
+
+    /** Z: tries again to send what the account has not heard. A tracker's marks go to the tracker, not from here. */
+    internal suspend fun sendWhatIsWaiting(profileId: Int): Boolean {
+        if (activeSource.providerId != null || !hasUnsentChanges()) return true
+        return refreshForSource(profileId, WatchProgressSource.NUVIO_SYNC, forceSnapshot = false)
     }
 
     private suspend fun refreshNuvioSnapshot(
@@ -1159,9 +1170,12 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
                         operationGeneration = operationGeneration,
                         items = items,
                     )
+                } else if (source.providerId == null) {
+                    SyncManager.retryUnsentLater(profileId)
                 }
             }.onFailure { e ->
                 log.e(e) { "Failed to push watched items" }
+                if (source.providerId == null && e !is CancellationException) SyncManager.retryUnsentLater(profileId)
             }
         }
     }
@@ -1379,6 +1393,7 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
             throw error
         } catch (error: Throwable) {
             log.w { "Unsent watched marks are still waiting: ${error.message}" }
+            SyncManager.retryUnsentLater(profileId)
         }
     }
 
@@ -1472,6 +1487,7 @@ if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
                 throw error
             } catch (error: Throwable) {
                 log.e(error) { "Failed to delete watched items from Nuvio Sync" }
+                SyncManager.retryUnsentLater(profileId)
             }
         }
 

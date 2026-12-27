@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.sync.PendingRemoval
 import com.nuvio.app.core.sync.PendingRemovals
 import com.nuvio.app.core.sync.SyncAccount
+import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.sync.UNSENT_CHANGES_BATCH
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.AddonManifest
@@ -16,15 +17,19 @@ import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfilePreload
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.servers.ServerItemRef
+import com.nuvio.app.features.tracking.TRACKING_COMPLETION_BAR_PERCENT
+import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingProgressProvider
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
+import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.localCompletionThresholdFor
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
 import com.nuvio.app.features.tracking.providerId
+import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingActions
 import com.nuvio.app.features.watching.domain.completionFractionFor
 import com.nuvio.app.features.watching.sync.ProgressDeltaEvent
@@ -81,6 +86,7 @@ private data class PendingWatchProgressPayload(
     val deltaInitialized: Boolean,
     val dirtyProgressKeys: Set<String>,
     val pendingRemovals: List<PendingRemoval<WatchProgressEntry>>,
+    val trackerUnheardKeys: Set<String>,
 )
 
 private data class MetadataProviderReadiness(
@@ -271,6 +277,7 @@ object WatchProgressRepository {
     private var entriesByProgressKey: MutableMap<String, WatchProgressEntry> = mutableMapOf()
     private var dirtyProgressKeys: MutableSet<String> = mutableSetOf()
     private val pendingRemovals = PendingRemovals(WatchProgressEntry::resolvedProgressKey)
+    private val trackerUnheard = TrackerUnheard()
     private var metadataResolutionJob: Job? = null
     private val metadataResolutionRetryCoordinator = MetadataResolutionRetryCoordinator()
     private val metadataEnrichmentLock = SynchronizedObject()
@@ -409,6 +416,7 @@ object WatchProgressRepository {
             replaceLocalEntries(pending.entries)
             replaceDirtyProgressKeys(pending.dirtyProgressKeys)
             pendingRemovals.replaceAll(pending.pendingRemovals)
+            trackerUnheard.replaceAll(pending.trackerUnheardKeys)
         } else if (storedPayload != null) {
             lastSuccessfulPushEpochMs = storedPayload.lastSuccessfulPushEpochMs
             deltaCursorEventId = storedPayload.deltaCursorEventId
@@ -416,6 +424,7 @@ object WatchProgressRepository {
             replaceLocalEntries(storedPayload.entries)
             replaceDirtyProgressKeys(storedPayload.dirtyProgressKeys)
             pendingRemovals.replaceAll(storedPayload.pendingRemovals)
+            trackerUnheard.replaceAll(storedPayload.trackerUnheardKeys)
         } else {
             lastSuccessfulPushEpochMs = 0L
             deltaCursorEventId = 0L
@@ -520,7 +529,12 @@ object WatchProgressRepository {
                 operationGeneration = operationGeneration,
                 sourceChanged = sourceChanged,
                 force = force,
-            )
+            ).also { refreshed ->
+                if (!trackerUnheard.isEmpty) {
+                    val sent = refreshed && sendMissedPlaces(provider, profileId, operationGeneration)
+                    if (!sent) SyncManager.retryUnsentLater(profileId)
+                }
+            }
         }
         return refreshNuvioSource(
             profileId = profileId,
@@ -633,9 +647,85 @@ object WatchProgressRepository {
                 throw error
             } catch (error: Throwable) {
                 log.e(error) { "Failed to refresh Nuvio watch progress" }
+                if (hasUnsentChanges()) SyncManager.retryUnsentLater(profileId)
                 false
             }
         }
+    }
+
+    private fun hasUnsentChanges(): Boolean =
+        dirtyProgressKeysSnapshot().isNotEmpty() || pendingRemovals.snapshot().isNotEmpty()
+
+    /** Z: tries again to send what the account or the tracker has not heard. False when some of it still waits. */
+    internal suspend fun sendWhatIsWaiting(profileId: Int): Boolean {
+        val operationGeneration = activeOperationGeneration(profileId) ?: return true
+        val accountHeard = !hasUnsentChanges() || refreshNuvioSource(profileId, operationGeneration, force = false)
+        val provider = activeProgressProvider()
+        if (provider == null || trackerUnheard.isEmpty) return accountHeard
+        return refreshProviderSource(provider, profileId, operationGeneration, sourceChanged = false, force = false) &&
+            sendMissedPlaces(provider, profileId, operationGeneration) && accountHeard
+    }
+
+    /** Z: a place is on its way to the trackers. Until the one in charge has answered, the place saved here counts. */
+    internal fun trackerIsBeingTold(profileId: Int, media: TrackingMediaReference) {
+        val key = placeKeyAtTracker(profileId, media) ?: return
+        if (!trackerUnheard.add(key)) return
+        persist()
+        publish()
+    }
+
+    internal fun trackerAnswered(profileId: Int, media: TrackingMediaReference, failed: List<TrackingProviderId>) {
+        val key = placeKeyAtTracker(profileId, media) ?: return
+        if (activeSource.providerId in failed) {
+            if (trackerUnheard.add(key)) persist()
+            SyncManager.retryUnsentLater(profileId)
+        } else if (trackerUnheard.remove(key)) {
+            persist()
+            publish()
+        }
+    }
+
+    private fun placeKeyAtTracker(profileId: Int, media: TrackingMediaReference): String? {
+        val provider = activeProgressProvider() ?: return null
+        val catalog = media.catalog ?: return null
+        if (profileId != currentProfileId || !hasLoaded) return null
+        return buildWatchProgressKey(
+            contentId = provider.normalizeParentContentId(catalog.contentId, catalog.videoId),
+            seasonNumber = media.episode?.season,
+            episodeNumber = media.episode?.number,
+        )
+    }
+
+    private suspend fun sendMissedPlaces(
+        provider: TrackingProgressProvider,
+        profileId: Int,
+        operationGeneration: Long,
+    ): Boolean {
+        val known = provider.snapshot().entries
+        var changed = false
+        var allSent = true
+        for (key in trackerUnheard.snapshot()) {
+            val place = localEntriesSnapshot().filter { it.placeKey() == key }.maxByOrNull(WatchProgressEntry::lastUpdatedEpochMs)
+            val event = place?.toMissedScrobble()
+            // Watched somewhere else since, or the tracker did take it and only its answer was lost.
+            val isSettled = place == null || event == null ||
+                known.any { it.placeKey() == key && it.lastUpdatedEpochMs >= place.lastUpdatedEpochMs } ||
+                (event.progressPercent >= TRACKING_COMPLETION_BAR_PERCENT &&
+                    WatchedRepository.isWatched(place.parentMetaId, place.parentMetaType, place.seasonNumber, place.episodeNumber))
+            if (!isSettled && !TrackingScrobbleCoordinator.sendMissed(provider.providerId, profileId, event!!)) {
+                allSent = false
+                break
+            }
+            if (!isActiveOperation(profileId, operationGeneration)) return true
+            // Saved again while this was on its way: that newer place has its own answer coming.
+            changed = trackerUnheard.remove(key) || changed
+            if (!isSettled) log.i { "Told ${provider.providerId.storageId} of a place it had missed" }
+        }
+        if (changed) {
+            persist()
+            publish()
+        }
+        return allSent
     }
 
     private suspend fun pullNuvioSnapshotFromServer(
@@ -1532,6 +1622,7 @@ object WatchProgressRepository {
                 deltaInitialized = storedPayload.deltaInitialized,
                 dirtyProgressKeys = storedPayload.dirtyProgressKeys + progressKey,
                 pendingRemovals = storedPayload.pendingRemovals.filterNot { it.item.resolvedProgressKey() == progressKey },
+                trackerUnheardKeys = storedPayload.trackerUnheardKeys,
             ),
         )
         return resolvedEntry
@@ -1563,6 +1654,7 @@ object WatchProgressRepository {
                 )
             }.onFailure { e ->
                 log.e(e) { "Failed to push watch progress scrobble" }
+                if (e !is CancellationException) SyncManager.retryUnsentLater(profileId)
             }
         }
     }
@@ -1580,6 +1672,7 @@ object WatchProgressRepository {
                 sendRemovals(profileId, operationGeneration, removals)
             }.onFailure { e ->
                 log.e(e) { "Failed to push watch progress delete" }
+                if (e !is CancellationException) SyncManager.retryUnsentLater(profileId)
             }
         }
     }
@@ -1617,6 +1710,7 @@ object WatchProgressRepository {
             throw error
         } catch (error: Throwable) {
             log.w { "Unsent watch progress is still waiting: ${error.message}" }
+            SyncManager.retryUnsentLater(profileId)
         }
     }
 
@@ -1645,6 +1739,7 @@ object WatchProgressRepository {
                 deltaInitialized = deltaInitialized,
                 dirtyProgressKeys = dirtyProgressKeysSnapshot(),
                 pendingRemovals = pendingRemovals.snapshot(),
+                trackerUnheardKeys = trackerUnheard.snapshot(),
             ).copy(sequence = persistSequence).also { pendingPersists[currentProfileId] = it }
         }
         // The JSON encode and the SharedPreferences write run off the caller's dispatcher:
@@ -1657,6 +1752,7 @@ object WatchProgressRepository {
                 deltaInitialized = pending.deltaInitialized,
                 dirtyProgressKeys = pending.dirtyProgressKeys,
                 pendingRemovals = pending.pendingRemovals,
+                trackerUnheardKeys = pending.trackerUnheardKeys,
             )
             synchronized(persistLock) {
                 // Per profile: a save for the one just opened must not make the last save of the one just left look old.
@@ -1739,6 +1835,7 @@ object WatchProgressRepository {
                 deltaInitialized = storedPayload.deltaInitialized,
                 dirtyProgressKeys = remainingDirtyKeys,
                 pendingRemovals = storedPayload.pendingRemovals,
+                trackerUnheardKeys = storedPayload.trackerUnheardKeys,
             ),
         )
     }
@@ -1777,7 +1874,7 @@ object WatchProgressRepository {
         val projectedEntries = projectWatchProgressSourceEntries(
             source = activeSource,
             nuvioEntries = localEntriesSnapshot(),
-            providerEntries = providerEntries,
+            providerEntries = withUnheardPlaces(providerEntries, localEntriesSnapshot(), trackerUnheard.snapshot()),
         )
         return if (activeSource.providerId == null) {
             projectedEntries
@@ -1807,6 +1904,7 @@ object WatchProgressRepository {
             dirtyProgressKeys.clear()
         }
         pendingRemovals.replaceAll(emptyList())
+        trackerUnheard.replaceAll(emptyList())
     }
 
     private fun dirtyProgressKeysSnapshot(): Set<String> =

@@ -3,6 +3,7 @@ package com.nuvio.app.features.library
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.ADDON_LIBRARY_RESOURCE
 import com.nuvio.app.features.addons.AddonEventDispatcher
@@ -255,9 +256,14 @@ object LibraryRepository {
                 throw error
             } catch (error: Throwable) {
                 log.e(error) { "Failed to pull library from server" }
+                if (hasUnsentChanges) SyncManager.retryUnsentLater(profileId)
             }
         }
     }
+
+    /** Z: changes the account has not heard of yet. */
+    internal val hasUnsentChanges: Boolean
+        get() = activeLibraryProvider() == null && localState.snapshot().hasPendingPush
 
     private suspend fun pullLibraryDelta(
         token: LibraryProfileToken,
@@ -684,6 +690,7 @@ object LibraryRepository {
                         "Failed to push library delta profile=$profileId " +
                             "upserts=${snapshot.pendingUpsertKeys.size} deletes=${snapshot.pendingDeleteKeys.size}"
                     }
+                    SyncManager.retryUnsentLater(profileId)
                 }
             }
         }
