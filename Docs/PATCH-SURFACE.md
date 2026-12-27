@@ -679,3 +679,9 @@ Seams in upstream files:
   iPhone the lock-screen seek goes through the controller.
 - Desktop: `NativePlayerController.kt` (seek log; `reopen` keeps the open options), `native/windows/player_bridge.cpp` (`sendUiTask` posts
   instead of sending; nothing runs after cleanup), `player-ui/controls.js` (`isLostEnd`), `Main.kt` (class warm-up hook).
+
+**Paused films and missing pictures (2026-12-28, both apps).** `PlayerPictureCheck.kt` and `FailoverResume.kt` are Z files. Seams in upstream files:
+- `PlayerScreenRuntimeState.kt` (`sourceReplacedForVideoId`), `PlayerScreenRuntimePlaybackActions.kt` (`resetIdentityStateIfNeeded` no longer always
+  starts), `PlayerScreenRuntimeSourceActions.kt`, `PlayerScreenRuntimeEffects.kt`: the flag, and one `Bind…Effect()` call.
+- `PlayerEngine.kt` and the engines: `hasGivenUpOnPicture`. `PlayerEngine.android.kt` also hands a file without a picture to libmpv.
+- Desktop `Main.kt`: `warmUpAccountConnectionAsync`.

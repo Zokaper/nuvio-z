@@ -1,4 +1,20 @@
-Last updated: 2026-12-27
+Last updated: 2026-12-28
+
+## The five faults noted earlier (2026-12-28, Debug 131)
+
+Checked against the code of the day and in the lab. The new tests failed on the Windows build before and pass on Windows and the S20+ now; **not yet on the iPhone**.
+
+- **A paused film stays paused when its source is replaced** (`paused-stays-paused`). Every new source started by itself, also a silently renewed link.
+  `sourceReplacedForVideoId` says that the app, not the viewer, changed the source; `FailoverResume` carries the pause to a player opened anew.
+  A source picked by hand still starts, and in a party the party decides.
+- **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
+  `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
+  ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
+- **The download button** is read out as "Download", and as "Queued" while it waits (`download-button`). That it stays on "Downloading" was not seen again.
+- Desktop only: Start with Windows, and the freeze at the start. See desktop `STATUS.md`.
+- Known and left: on Android the play button of a headset does nothing right after a paused film got a new source; the one on the screen works. Android gives
+  the button to the player that last made a sound.
+- Found by reading, not fixed: on the iPhone chapters and the HDR and bit depth details cannot appear, because `PlayerMediaPropertyCache.swift` does not list their properties.
 
 ## The list of the big run, worked through (night of 2026-12-26 to 27, unreleased)
 
