@@ -3,7 +3,7 @@
 import { SRC, G, dropSource } from './sources.mjs'; import { F } from './accounts.mjs'; import { TR } from './trakt.mjs';
 export const NAMES = ['ana', 'ben', 'cyd', 'dia'];
 export const nets = {}, Z = { mode: 'ok', delay: 0, jitter: 0 }, knobs = {}, pinned = {};
-const SOURCE_MODES = ['ok', 'freeze', 'refuse', 'hang', 'hangbody', '403', '404', '500', '503', 'html', 'empty', 'garbage', 'loop'];
+const SOURCE_MODES = ['ok', 'freeze', 'refuse', 'hang', 'hangbody', '403', '404', '500', '503', 'html', 'empty', 'garbage', 'loop', 'no-picture'];
 const add = (name, def, about, turn, options) => { knobs[name] = { name, def, value: def, about, turn, options, number: typeof def === 'number' }; };
 
 /** What really went over a person's line since the run began: proof that a bad line was used at all. */

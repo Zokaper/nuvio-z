@@ -17,6 +17,9 @@ const urlOf = (s, v) => s.shape === 'q' ? `${base}/f/${s.id}/${v}/${s.group}.mkv
   : s.shape === 'p' ? `${base}/dl/${s.id}/k${s.gen}/${v}/${s.group}.mkv` : `${base}/play/${s.id}/${v}/${s.group}.mkv`;
 const json = (r, o, c = 200) => { r.writeHead(c, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); r.end(JSON.stringify(o)); };
 
+/** For `no-picture`: where a film names the format of its picture, so that it can be sent out under a name nobody knows. The sound stays good. */
+const names = {}; const nameOf = m => names[m.p] ??= (() => { const b = Buffer.alloc(4 << 20), f = fs.openSync(m.p, 'r'); fs.readSync(f, b, 0, b.length, 0); fs.closeSync(f); const at = b.indexOf('V_MPEG'); let n = at; while (/[A-Z0-9_/]/.test(String.fromCharCode(b[n]))) n++; return { at, with: Buffer.from('V_NOSUCHFORMAT'.padEnd(n - at, 'X').slice(0, n - at)) }; })();
+
 export const asked = [];
 function serveFile(q, r, s) {
   const m = M(s.media), mode = s.mode;
@@ -47,7 +50,7 @@ function serveFile(q, r, s) {
     if (s.trunc && sent >= s.trunc) { log('truncated', s.id, 'after', sent); return q.socket.destroy(); }
     const bps = s.bps, n = Math.min(bps ? Math.max(4096, bps / 10 | 0) : 262144, end - pos + 1);
     if (n <= 0) return r.end();
-    const b = Buffer.allocUnsafe(n); fs.readSync(f, b, 0, n, pos); pos += n; sent += n;
+    const b = Buffer.allocUnsafe(n); fs.readSync(f, b, 0, n, pos); if (mode === 'no-picture') { const o = nameOf(m), from = Math.max(pos, o.at), to = Math.min(pos + n, o.at + o.with.length); if (from < to) o.with.copy(b, from - pos, from - o.at, to - o.at); } pos += n; sent += n;
     const ok = r.write(b); if (bps) setTimeout(step, 100); else if (ok) setImmediate(step); else r.once('drain', step);
   };
   step();

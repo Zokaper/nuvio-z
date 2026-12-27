@@ -1,4 +1,4 @@
-import { sleep, until, set, act, knob, person } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode, play, before, carryOn } from '../lib/steps.mjs'; import { mail } from '../lib/lane.mjs'; import { execFileSync } from 'node:child_process';
+import { sleep, until, set, act, knob, person, get, sources } from '../lib/client.mjs'; import { clean, enter, watching, openShow, mode, play, before, carryOn } from '../lib/steps.mjs'; import { mail, port } from '../lib/lane.mjs'; import { execFileSync } from 'node:child_process';
 const ANA = mail('ana'), near = (a, b, d) => Math.abs(a - b) <= d;
 const start = async (x, o) => { await clean([ANA]); const c = await x.client(); await watching(c, ANA, o); await c.send('scrubFinish', 600000); await sleep(4000); x.step('playing at 10:00'); return c; };
 export default [
@@ -6,6 +6,17 @@ export default [
     const c = await start(x); await c.send('toggle'); await sleep(1500); const was = (await c.player())?.pos ?? 606; await act('expire'); x.step('all links expired'); await sleep(await knob('pause.seconds') * 1000);
     await c.send('toggle'); let p = await c.at(603, { t: 45000 }); x.check(p.pos > was - 3 && p.pos < was + 10, `still at the same place (paused at ${was.toFixed(1)}s, now ${p.pos.toFixed(1)}s)`);
     await c.send('scrubFinish', 1500000); p = await c.at(1500, { within: 12 }); x.check(true, `the skip landed (${p.pos.toFixed(1)}s)`); } },
+  { area: 'playback', name: 'paused-stays-paused', without: ['best-source-dead', 'best-source-slow'], about: 'Paused, the links die and later the source itself, and the viewer skips: the film waits at the new place, still paused, until they press play.', async run(x) {
+    const c = await start(x); await c.send('toggle'); await sleep(2000); x.check((await c.player())?.playing === false, 'paused');
+    const waits = async (sec, what, from) => { // the new source has to be there first, or standing still proves nothing
+      const t = Date.now(); await c.send('scrubFinish', sec * 1000); await until(what, async () => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files.some(f => f.at >= t && f.src === from && f.mode === 'ok'), { t: 90000 }); await sleep(12000);
+      const p = await until('the player to be ready', async () => { const p = await c.player(); return p && !p.loading && !p.overlay && p; }, { t: 45000 }), ran = c.seen.filter(s => s.t >= t && /^playing/.test(s.k)); x.check(!p.playing && !ran.length, `${what}: still paused${ran.length ? ` (it played from ${ran[0].pos}s)` : ''}`); x.check(near(p.pos, sec, 12), `and at the new place (${p.pos.toFixed(1)}s)`); };
+    await act('expire'); await waits(1200, 'a new link', 'a'); await set({ 'a.mode': 'refuse' }); await act('expire'); await waits(1800, 'another source', 'b');
+    await c.send('toggle'); const p = await c.at(1800, { within: 25 }); x.check(true, `plays on from there (${p.pos.toFixed(1)}s)`); } },
+  { area: 'playback', name: 'no-picture', without: ['best-source-dead', 'best-source-slow'], about: 'The best source has sound but a picture no player can decode: another one plays, instead of a black screen.', async run(x) {
+    await clean([ANA]); const c = await x.client(); await enter(c, ANA, await knob('playback')); await openShow(c, await knob('show')); await set({ 'a.mode': 'no-picture' }); await play(c);
+    const files = async () => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files; await until('the film without a picture to be asked for', async () => (await files()).some(f => f.mode === 'no-picture'), { t: 40000 }); x.step('it is being opened');
+    await until('another source to play', async () => { const p = await c.player(), { open } = await sources('look=1'); return p?.playing && !p.loading && !p.overlay && !p.problem && open.some(s => s !== 'a') && !open.includes('a'); }, { t: 60000 }); const p = await c.playing(); x.check(true, `another source plays (${p.pos.toFixed(1)}s)`); } },
   { area: 'playback', name: 'source-goes-silent', without: ['best-source-dead', 'best-source-slow'], about: 'The source stops sending in the middle; another must take over at the same place.', async run(x) {
     const c = await start(x); await set({ 'a.mode': 'freeze' }); x.step('source A silent'); await c.send('scrubFinish', 1200000);
     const p = await c.at(1200, { t: 90000 }); x.check(true, `carried on at ${p.pos.toFixed(1)}s`); } },

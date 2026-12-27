@@ -4,7 +4,11 @@ export const ADB = `${process.env.LOCALAPPDATA}/Android/Sdk/platform-tools/adb.e
 const EMULATOR = `${process.env.LOCALAPPDATA}/Android/Sdk/emulator/emulator.exe`;
 /** Phones the lab may use, by model. Never somebody's daily phone just because it is connected. */
 const ALLOWED = (process.env.LAB_PHONES || 'SM_G986B').split(',');
-export function devices() { return execFileSync(ADB, ['devices', '-l']).toString().split('\n').filter(l => /\sdevice\s/.test(l)).map(l => ({ id: l.split(/\s/)[0], model: l.match(/model:(\S+)/)?.[1] || '' })).map(d => ({ ...d, emulator: d.id.startsWith('emulator-') })).filter(d => d.emulator || ALLOWED.includes(d.model)); }
+export function devices() {
+  const all = execFileSync(ADB, ['devices', '-l']).toString().split('\n').map(l => l.match(/^(.+?)\s+device\s.*?model:(\S+)/)).filter(Boolean).map(([, id, model]) => ({ id, model, emulator: id.startsWith('emulator-') })).filter(d => d.emulator || ALLOWED.includes(d.model));
+  // One phone can be listed three times: on the cable, over Wi-Fi, and over Wi-Fi once more as "adb-SERIAL-xxxx (2)._adb-tls-connect._tcp". The cable first.
+  const serial = d => d.id.match(/^adb-([^-]+)-/)?.[1] || d.id; return all.sort((a, b) => /^adb-/.test(a.id) - /^adb-/.test(b.id)).filter((d, i, l) => l.findIndex(o => serial(o) === serial(d)) === i);
+}
 /** The real phone when it is there and unlocked, otherwise an emulator, started if need be. `which`: auto, phone or emulator. */
 export async function device(which = 'auto', taken = []) {
   const free = () => devices().filter(d => !taken.includes(d.id)), locked = d => /mDreamingLockscreen=true|isKeyguardShowing=true/.test(execFileSync(ADB, ['-s', d.id, 'shell', 'dumpsys window']).toString());
