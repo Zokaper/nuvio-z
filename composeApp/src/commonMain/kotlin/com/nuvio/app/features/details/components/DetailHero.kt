@@ -306,9 +306,12 @@ fun DetailHero(
     }
 }
 
-private fun detailHeroHeight(maxWidth: Dp, viewportHeight: Dp, isTablet: Boolean): Dp =
-    if (!isTablet && viewportHeight > 0.dp && maxWidth > viewportHeight) {
-        // A phone on its side: the picture must leave room for the name and Play.
+/** Lower than this and wider than high is a phone on its side, however wide it is: most are wide enough to pass for a tablet. */
+private val SIDEWAYS_PHONE_MAX_HEIGHT = 500.dp
+
+internal fun detailHeroHeight(maxWidth: Dp, viewportHeight: Dp, isTablet: Boolean): Dp =
+    if (viewportHeight > 0.dp && maxWidth > viewportHeight && (!isTablet || viewportHeight < SIDEWAYS_PHONE_MAX_HEIGHT)) {
+        // The picture must leave room for the name and Play.
         (viewportHeight * 0.62f).coerceAtLeast(200.dp)
     } else if (!isTablet) {
         (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
