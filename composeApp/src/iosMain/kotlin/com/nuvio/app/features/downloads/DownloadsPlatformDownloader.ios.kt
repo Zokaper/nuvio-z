@@ -1,7 +1,11 @@
 package com.nuvio.app.features.downloads
 
 import kotlin.concurrent.Volatile
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.memScoped
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.download_failed
@@ -43,6 +47,11 @@ import platform.UIKit.UIApplicationState
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.posix.fclose
+import platform.posix.ferror
+import platform.posix.fopen
+import platform.posix.fread
+import platform.posix.fwrite
 
 private const val DOWNLOAD_REQUEST_TIMEOUT_SECONDS = 60.0
 private const val DOWNLOAD_RESOURCE_TIMEOUT_SECONDS = 24.0 * 60.0 * 60.0
@@ -167,11 +176,14 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun removePartialFile(destinationFileName: String): Boolean {
         backgroundDownloadManager.cancelForDestination(destinationFileName)
+        removePieces(destinationFileName)
         return removePathIfExists("${downloadsDirectoryPath()}/$destinationFileName.part")
     }
 
-    actual fun partialFileBytes(destinationFileName: String): Long =
-        fileSizeOrNull("${downloadsDirectoryPath()}/$destinationFileName.part")?.coerceAtLeast(0L) ?: 0L
+    actual fun partialFileBytes(destinationFileName: String): Long = maxOf(
+        fileSizeOrNull("${downloadsDirectoryPath()}/$destinationFileName.part") ?: 0L,
+        keptPieceBytes(destinationFileName),
+    )
 
     actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
         localFileUri?.toLocalPath()?.takeIf(NSFileManager.defaultManager::fileExistsAtPath)?.let {
@@ -242,16 +254,24 @@ private data class NativeTaskMetadata(
     val downloadId: String,
     val destinationFileName: String,
     val knownTotalBytes: Long?,
+    /** Set when this task fetches one piece of the file. See [IosPieceTransfer]. */
+    val piece: IosPieceTransfer.Piece? = null,
 ) {
-    fun encode(): String = listOf(
-        "nuvio-v1", escape(downloadId), escape(destinationFileName), knownTotalBytes?.toString().orEmpty(),
-    ).joinToString("|")
+    fun encode(): String = (
+        listOf("nuvio-v1", escape(downloadId), escape(destinationFileName), knownTotalBytes?.toString().orEmpty()) +
+            piece?.let { listOf(it.start.toString(), it.length.toString()) }.orEmpty()
+        ).joinToString("|")
 
     companion object {
         fun decode(value: String?): NativeTaskMetadata? {
             val parts = value?.split('|') ?: return null
-            if (parts.size != 4 || parts[0] != "nuvio-v1") return null
-            return NativeTaskMetadata(unescape(parts[1]), unescape(parts[2]), parts[3].toLongOrNull())
+            if (parts.size !in setOf(4, 6) || parts[0] != "nuvio-v1") return null
+            val piece = if (parts.size == 6) {
+                IosPieceTransfer.Piece(parts[4].toLongOrNull() ?: return null, parts[5].toLongOrNull() ?: return null)
+            } else {
+                null
+            }
+            return NativeTaskMetadata(unescape(parts[1]), unescape(parts[2]), parts[3].toLongOrNull(), piece)
         }
         private fun escape(value: String) = value.replace("%", "%25").replace("|", "%7C")
         private fun unescape(value: String) = value.replace("%7C", "|").replace("%25", "%")
@@ -268,6 +288,14 @@ private class NativeTaskContext(
     /** When the last byte arrived; any `didWriteData`, unthrottled. Probe only. */
     var lastByteAtEpochMs: Long = 0L,
 )
+
+/** What became of a finished piece. */
+private sealed interface KeptPiece {
+    data object WholeFile : KeptPiece
+    data object Last : KeptPiece
+    data object GoesOn : KeptPiece
+    data class Failed(val reason: DownloadFailureReason, val message: String) : KeptPiece
+}
 
 private val backgroundDownloadManager by lazy { IosBackgroundDownloadManager() }
 
@@ -307,6 +335,8 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
     /** When each task was first seen with every expected byte, by task identifier. This process only. */
     private val fullSinceByTask = mutableMapOf<ULong, Long>()
     private var inventoryLoaded = false
+    /** Downloads whose link died halfway, and how much to ask for at a time since. This process only. */
+    private val pieceBytesById = mutableMapOf<String, Long>()
     private var lastConcurrencySnapshotAtEpochMs = 0L
     private val awaitingInventory = mutableListOf<() -> Unit>()
 
@@ -466,16 +496,17 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
                     context?.takeIf { !it.completed }?.fail(
                         DownloadFailureReason.Transient,
                         runBlocking { getString(Res.string.downloads_error_stalled) },
-                        received.coerceAtLeast(0L),
+                        bytesAtFailure(context.metadata, task),
                     )
                 }
             }
             val live = tasksById.map { (downloadId, task) ->
+                val metadata = NativeTaskMetadata.decode(task.taskDescription)
                 IosBackgroundTransferReconciler.LiveTransfer(
                     downloadId = downloadId,
                     running = task.state == NSURLSessionTaskStateRunning,
-                    downloadedBytes = task.countOfBytesReceived.coerceAtLeast(0L),
-                    totalBytes = task.countOfBytesExpectedToReceive.takeIf { it > 0L },
+                    downloadedBytes = wholeFileBytes(metadata, task, task.countOfBytesReceived),
+                    totalBytes = wholeFileTotal(metadata, task, task.countOfBytesExpectedToReceive),
                 )
             }
             onResult(live)
@@ -519,7 +550,7 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
                 return@whenReady
             }
             val task = createTask(metadata, buildNativeRequest(url, request.sourceHeaders, request.allowMeteredNetwork))
-            attach(task, metadata, listener)
+            attach(task, NativeTaskMetadata.decode(task.taskDescription) ?: metadata, listener)
             task.resume()
             logCreate(task, request.downloadId, request.queuePosition, request.sourceUrlResolvedAtEpochMs)
             snapshotConcurrency("start")
@@ -571,14 +602,52 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
             }
     }
 
+    /** Asks for the whole file, or for its next piece once a link has died halfway. */
     private fun createTask(metadata: NativeTaskMetadata, request: NSMutableURLRequest): NSURLSessionDownloadTask {
+        val piece = nextPiece(metadata)
+        piece?.let { request.setValue(it.rangeHeader, "Range") }
         val task = session.downloadTaskWithRequest(request).apply {
-            taskDescription = metadata.encode()
+            taskDescription = metadata.copy(piece = piece).encode()
+        }
+        if (piece != null) {
+            DownloadsProbeLog.event("piece", "id" to metadata.downloadId, "start" to piece.start, "bytes" to piece.length)
         }
         tasksById[metadata.downloadId] = task
         rankTaskPriorities()
         return task
     }
+
+    private fun nextPiece(metadata: NativeTaskMetadata): IosPieceTransfer.Piece? {
+        val total = metadata.knownTotalBytes?.takeIf { it > 0L } ?: return null
+        val name = metadata.destinationFileName
+        val isOfThisFile = NSUserDefaults.standardUserDefaults.stringForKey(piecesTotalKey(name)) == total.toString()
+        if (!isOfThisFile) removePieces(name)
+        val kept = keptPieceBytes(name)
+        val pieceBytes = pieceBytesById[metadata.downloadId]
+            ?: IosPieceTransfer.DEFAULT_PIECE_BYTES.takeIf { kept > 0L }
+            ?: return null
+        val piece = IosPieceTransfer.nextPiece(kept, total, pieceBytes)
+        // Everything is there and it still was not finished: whatever it is, it is not this file.
+        if (piece == null) removePieces(name) else NSUserDefaults.standardUserDefaults.setObject(total.toString(), piecesTotalKey(name))
+        return piece
+    }
+
+    /** What a task's own count means for the whole file. */
+    private fun wholeFileBytes(metadata: NativeTaskMetadata?, task: NSURLSessionTask, taskBytes: Long): Long {
+        val before = metadata?.piece?.start?.takeUnless { sentWholeFile(task) } ?: 0L
+        return before + taskBytes.coerceAtLeast(0L)
+    }
+
+    private fun wholeFileTotal(metadata: NativeTaskMetadata?, task: NSURLSessionTask, taskTotal: Long): Long? =
+        metadata?.knownTotalBytes?.takeIf { metadata.piece != null && !sentWholeFile(task) } ?: taskTotal.takeIf { it > 0L }
+
+    /** A server that does not know ranges answers a request for a piece with all of it. */
+    private fun sentWholeFile(task: NSURLSessionTask): Boolean =
+        (task.response as? NSHTTPURLResponse)?.statusCode?.toInt() == 200
+
+    /** Of a piece that failed only what came before it is kept. */
+    private fun bytesAtFailure(metadata: NativeTaskMetadata, task: NSURLSessionTask): Long =
+        if (metadata.piece != null) keptPieceBytes(metadata.destinationFileName) else task.countOfBytesReceived.coerceAtLeast(0L)
 
     /**
      * Re-ranks every held task's priority by queue position.
@@ -615,8 +684,8 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
     ): NativeTaskContext {
         val context = NativeTaskContext(metadata, listener)
         contexts[task.taskIdentifier] = context
-        val bytes = task.countOfBytesReceived.coerceAtLeast(0L)
-        val total = task.countOfBytesExpectedToReceive.takeIf { it > 0L } ?: metadata.knownTotalBytes
+        val bytes = wholeFileBytes(metadata, task, task.countOfBytesReceived)
+        val total = wholeFileTotal(metadata, task, task.countOfBytesExpectedToReceive) ?: metadata.knownTotalBytes
         listener.onOpened(bytes, total, null, null)
         listener.onProgress(bytes, total)
         context.lastProgressBytes = bytes
@@ -659,7 +728,9 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
             task.suspend()
             DownloadsProbeLog.event("suspend", "id" to downloadId, "task" to task.taskIdentifier.toLong(), "notify" to notify)
             if (notify) {
-                contexts[task.taskIdentifier]?.listener?.onPaused(task.countOfBytesReceived.coerceAtLeast(0L))
+                contexts[task.taskIdentifier]?.let {
+                    it.listener.onPaused(wholeFileBytes(it.metadata, task, task.countOfBytesReceived))
+                }
             }
         }
     }
@@ -719,7 +790,7 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
                         candidate.allowMeteredNetwork,
                     ),
                 )
-            attach(task, metadata, claim.listener)
+            attach(task, NativeTaskMetadata.decode(task.taskDescription) ?: metadata, claim.listener)
             task.resume()
             if (existing == null) {
                 logCreate(task, candidate.downloadId, candidate.queuePosition, candidate.sourceUrlResolvedAtEpochMs)
@@ -747,8 +818,9 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
         val context = contexts[downloadTask.taskIdentifier]
             ?: claim(downloadTask, metadata, finishing = false)
             ?: return
-        val total = totalBytesExpectedToWrite.takeIf { it > 0L } ?: metadata.knownTotalBytes
-        if (total != null && totalBytesWritten >= total) {
+        val total = wholeFileTotal(metadata, downloadTask, totalBytesExpectedToWrite) ?: metadata.knownTotalBytes
+        val written = wholeFileBytes(metadata, downloadTask, totalBytesWritten)
+        if (total != null && written >= total) {
             fullSinceByTask.getOrPut(downloadTask.taskIdentifier) { DownloadsClock.nowEpochMs() }
         }
         if (!context.reportedFirstBytes) {
@@ -764,11 +836,11 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
         context.lastByteAtEpochMs = now
         snapshotConcurrency("progress")
         if (now - context.lastProgressAtEpochMs >= NATIVE_PROGRESS_INTERVAL_MS ||
-            (total != null && totalBytesWritten >= total)
+            (total != null && written >= total)
         ) {
-            context.lastProgressBytes = totalBytesWritten
+            context.lastProgressBytes = written
             context.lastProgressAtEpochMs = now
-            context.listener.onProgress(totalBytesWritten.coerceAtLeast(0L), total)
+            context.listener.onProgress(written, total)
         }
     }
 
@@ -804,10 +876,12 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
             "bytes" to downloadTask.countOfBytesReceived,
         )
         if (statusCode !in 200..299) {
-            finalized("http_status", "http" to statusCode)
+            val lost = context.lastProgressBytes - (metadata.piece?.start ?: 0L)
+            IosPieceTransfer.pieceBytesAfterLoss(lost)?.let { pieceBytesById[metadata.downloadId] = it }
+            finalized("http_status", "http" to statusCode, "lost" to lost)
             context.fail(failureReasonForHttpStatus(statusCode), runBlocking {
                 getString(Res.string.network_request_failed_http, statusCode)
-            }, downloadTask.countOfBytesReceived.coerceAtLeast(0L))
+            }, bytesAtFailure(metadata, downloadTask))
             return
         }
         val sourcePath = didFinishDownloadingToURL.path ?: run {
@@ -816,17 +890,35 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
         }
         val destinationPath = "${downloadsDirectoryPath()}/${metadata.destinationFileName}"
         val partPath = "$destinationPath.part"
+        val contentRange = response?.valueForHTTPHeaderField("Content-Range")
+        val arrivedPath = when (
+            val kept = if (metadata.piece == null) null else keepPiece(downloadTask, metadata, context, sourcePath, statusCode, contentRange)
+        ) {
+            null -> sourcePath
+            KeptPiece.WholeFile -> sourcePath
+            KeptPiece.Last -> piecesPath(metadata.destinationFileName)
+            KeptPiece.GoesOn -> {
+                finalized("piece_kept", "kept" to keptPieceBytes(metadata.destinationFileName))
+                return
+            }
+            is KeptPiece.Failed -> {
+                finalized("piece_failed", "kept" to keptPieceBytes(metadata.destinationFileName))
+                context.fail(kept.reason, kept.message, keptPieceBytes(metadata.destinationFileName))
+                return
+            }
+        }
         removePathIfExists(partPath)
-        if (!NSFileManager.defaultManager.moveItemAtPath(sourcePath, partPath, null)) {
+        if (!NSFileManager.defaultManager.moveItemAtPath(arrivedPath, partPath, null)) {
             finalized("move_to_part_failed")
             context.fail(DownloadFailureReason.Transient, runBlocking {
                 getString(Res.string.downloads_error_finalize_file_failed)
             }, 0L)
             return
         }
+        removePieces(metadata.destinationFileName)
+        pieceBytesById.remove(metadata.downloadId)
         val bytes = fileSizeOrNull(partPath) ?: 0L
         val responseTotal = response?.valueForHTTPHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
-        val contentRange = response?.valueForHTTPHeaderField("Content-Range")
         // After a dropped connection the session resumes with a range request, and the last
         // response is a 206 whose Content-Length covers only that range. `.46` compared the
         // whole file with it, called Pilot an overrun and deleted a complete download.
@@ -879,6 +971,67 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
         context.listener.onCompleted(uri, bytes)
     }
 
+    /** Puts a finished piece behind the ones before it, and asks for the next one over the same link. */
+    private fun keepPiece(
+        task: NSURLSessionDownloadTask,
+        metadata: NativeTaskMetadata,
+        context: NativeTaskContext,
+        sourcePath: String,
+        statusCode: Int,
+        contentRange: String?,
+    ): KeptPiece {
+        val piece = metadata.piece ?: return KeptPiece.WholeFile
+        val total = metadata.knownTotalBytes ?: return KeptPiece.WholeFile
+        val path = piecesPath(metadata.destinationFileName)
+        val incomplete = KeptPiece.Failed(
+            DownloadFailureReason.Incomplete,
+            runBlocking { getString(Res.string.downloads_error_incomplete_transfer) },
+        )
+        when (
+            IosPieceTransfer.judge(
+                piece = piece,
+                keptBytes = keptPieceBytes(metadata.destinationFileName),
+                totalBytes = total,
+                statusCode = statusCode,
+                contentRange = contentRange,
+                receivedBytes = fileSizeOrNull(sourcePath) ?: 0L,
+            )
+        ) {
+            IosPieceTransfer.Verdict.WHOLE_FILE -> return KeptPiece.WholeFile
+            IosPieceTransfer.Verdict.TRY_AGAIN -> return incomplete
+            IosPieceTransfer.Verdict.OTHER_FILE -> {
+                removePieces(metadata.destinationFileName)
+                pieceBytesById.remove(metadata.downloadId)
+                return KeptPiece.Failed(
+                    DownloadFailureReason.SourceChanged,
+                    runBlocking { getString(Res.string.downloads_error_source_changed) },
+                )
+            }
+            IosPieceTransfer.Verdict.KEEP -> Unit
+        }
+        val appended = if (piece.start == 0L) {
+            removePathIfExists(path) && NSFileManager.defaultManager.moveItemAtPath(sourcePath, path, null)
+        } else {
+            appendFile(sourcePath, path)
+        }
+        if (!appended || keptPieceBytes(metadata.destinationFileName) != piece.start + piece.length) {
+            // Half written is not to be trusted, and there is no telling where the next piece belongs.
+            removePathIfExists(path)
+            return KeptPiece.Failed(
+                DownloadFailureReason.Transient,
+                runBlocking { getString(Res.string.downloads_error_finalize_file_failed) },
+            )
+        }
+        val request = task.originalRequest?.mutableCopy() as? NSMutableURLRequest ?: return incomplete
+        if (keptPieceBytes(metadata.destinationFileName) >= total) return KeptPiece.Last
+        val next = createTask(metadata.copy(piece = null), request)
+        // This task has nothing more to report; its download goes on in the next one.
+        context.completed = true
+        attach(next, NativeTaskMetadata.decode(next.taskDescription) ?: metadata, context.listener)
+        next.resume()
+        return KeptPiece.GoesOn
+    }
+
     override fun URLSession(session: NSURLSession, task: NSURLSessionTask, didCompleteWithError: NSError?) {
         val metadata = NativeTaskMetadata.decode(task.taskDescription) ?: return
         val downloadTask = task as? NSURLSessionDownloadTask
@@ -915,7 +1068,7 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
             // the queue takes back itself.
             context?.takeIf { !it.completed }?.let {
                 it.completed = true
-                it.listener.onPaused(task.countOfBytesReceived.coerceAtLeast(0L))
+                it.listener.onPaused(bytesAtFailure(metadata, task))
             }
             finishedIds.remove(metadata.downloadId)
             advanceIfBackgrounded()
@@ -930,7 +1083,7 @@ private class IosBackgroundDownloadManager : NSObject(), NSURLSessionDownloadDel
             context?.fail(
                 DownloadFailureReason.Transient,
                 didCompleteWithError.localizedDescription.ifBlank { runBlocking { getString(Res.string.download_failed) } },
-                task.countOfBytesReceived.coerceAtLeast(0L),
+                bytesAtFailure(metadata, task),
             )
         }
         finishedIds.remove(metadata.downloadId)
@@ -1064,6 +1217,44 @@ private fun removeEmptyLayoutFolders(path: String) {
 @OptIn(ExperimentalForeignApi::class)
 private fun removePathIfExists(path: String): Boolean =
     !NSFileManager.defaultManager.fileExistsAtPath(path) || NSFileManager.defaultManager.removeItemAtPath(path, null)
+
+/** The pieces fetched so far, joined: always the beginning of the file. See [IosPieceTransfer]. */
+private fun piecesPath(destinationFileName: String): String = "${downloadsDirectoryPath()}/$destinationFileName.pieces"
+
+private fun keptPieceBytes(destinationFileName: String): Long =
+    fileSizeOrNull(piecesPath(destinationFileName))?.coerceAtLeast(0L) ?: 0L
+
+/** Which file the pieces belong to, told by its size: a download can move on to another source. */
+private fun piecesTotalKey(destinationFileName: String): String = "nuvio.downloads.pieces.$destinationFileName"
+
+private fun removePieces(destinationFileName: String) {
+    removePathIfExists(piecesPath(destinationFileName))
+    NSUserDefaults.standardUserDefaults.removeObjectForKey(piecesTotalKey(destinationFileName))
+}
+
+private const val COPY_CHUNK_BYTES = 1024 * 1024
+
+/** False when it did not all arrive, for example on a full disk. */
+@OptIn(ExperimentalForeignApi::class)
+private fun appendFile(fromPath: String, toPath: String): Boolean {
+    val source = fopen(fromPath, "rb") ?: return false
+    val target = fopen(toPath, "ab") ?: run {
+        fclose(source)
+        return false
+    }
+    var ok = true
+    memScoped {
+        val buffer = allocArray<ByteVar>(COPY_CHUNK_BYTES)
+        while (ok) {
+            val read = fread(buffer, 1.convert(), COPY_CHUNK_BYTES.convert(), source)
+            if (read.toLong() == 0L) break
+            ok = fwrite(buffer, 1.convert(), read, target) == read
+        }
+    }
+    ok = ferror(source) == 0 && ok
+    fclose(source)
+    return fclose(target) == 0 && ok
+}
 
 @OptIn(ExperimentalForeignApi::class)
 private fun fileSizeOrNull(path: String): Long? {
