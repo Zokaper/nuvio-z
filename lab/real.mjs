@@ -48,8 +48,8 @@ class RealAndroid extends guarded(Phone) {
   constructor() { const d = devices().find(d => !d.emulator); if (!d) throw new Error('the S20+ is not connected'); super(0, 'android', d); this.app = DEBUG; this.dir = `${AT}/android`; }
   async start() { if (/mDreamingLockscreen=true|isKeyguardShowing=true/.test(this.sh('dumpsys window'))) throw new Error('the phone is locked: only the maintainer can unlock it'); this.sh(`input keyevent KEYCODE_WAKEUP; monkey -p ${this.app} -c android.intent.category.LAUNCHER 1`); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); return this; }
   async size() { return this.sh('dumpsys window displays').match(/ cur=(\d+)x(\d+)/).slice(1).map(Number); }
-  /** The app's own small menus are windows without its name ("PopupWindow:..."); then the app that has the focus counts. */
-  front() { const w = this.sh('dumpsys window'), at = re => w.match(re)?.[0] || '', focus = at(/mCurrentFocus=.*/); if (!focus.includes(this.app) && !(focus.includes('PopupWindow:') && at(/mFocusedApp=.*/).includes(this.app))) throw new Error('another app is in front: nothing was pressed. `open` brings Nuvio Z Debug back'); }
+  /** The app's own small menus are windows without its name ("Pop-up window"); then the app that has the focus counts. */
+  front() { const w = this.sh('dumpsys window'), at = re => w.match(re)?.[0] || '', focus = at(/mCurrentFocus=.*/); if (!focus.includes(this.app) && !(/pop-?up ?window/i.test(focus) && at(/mFocusedApp=.*/).includes(this.app))) throw new Error('another app is in front: nothing was pressed. `open` brings Nuvio Z Debug back'); }
   async click(...a) { this.front(); return super.click(...a); }
   async at01(x, y) { this.front(); this.sh(`input tap ${x} ${y}`); }
   async scroll(way = 'down') { this.front(); const [W, H] = await this.size(), [a, b] = way === 'up' ? [0.35, 0.7] : [0.7, 0.35]; this.sh(`input swipe ${W >> 1} ${Math.round(H * a)} ${W >> 1} ${Math.round(H * b)} 700`); await sleep(700); }
