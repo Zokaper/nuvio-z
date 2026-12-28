@@ -30,10 +30,13 @@ Checked against the code of the day and in the lab. The new tests failed on the 
 - One lossy run ended in "None of these sources would play" with reason: the last source stalled for 35 s.
 - **A paused film went on from 0:00** (iPhone, lossy line, 2 of 3 runs of `9e1a79837`, 2026-12-28; shared code). Its new link opened and never delivered; after 35 s
   the startup clock gave up on it (`giveUpOnSource`), and that way said neither the place nor the pause. Both ways to the next source go through
-  `handOverToLaunchChain` now. **Not seen working on a device:** it did not come up in 6 runs of `991bee8e3`. The same build passed on the slow line (2 of 2), and `source-goes-silent` on the lossy one (2 of 2).
+  `handOverToLaunchChain` now. **Seen working on the iPhone** (`ca29626f3`): the next source opened at 19:57, paused. The same build passed on the slow line (2 of 2), and `source-goes-silent` on the lossy one (2 of 2).
 - **A paused film under a spinner without end** (iPhone, lossy line, 2 of 4 runs of `991bee8e3`, 2026-12-28; shared code). The new link lost its connection on the way
   to 20:00. mpv then stands at the very end and, paused, never says that it has ended; `PrematureEndOfStreamGuard` held that back for good. After 8 s
-  (`STRANDED_MS`) it is a failure now. Read from the log (place 1200372, buffer 2579988 of 2580021), covered by unit tests. **Not tried on a device yet.**
+  (`STRANDED_MS`) it is a failure now. Read from the log (place 1200372, buffer 2579988 of 2580021), covered by unit tests. **Seen working on the iPhone** (`ca29626f3`): 20 s, then the next source, in place and paused.
+- `paused-stays-paused` still **fails on the lossy line** (0 of 3 on `ca29626f3`; slow line 2 of 2, `source-goes-silent` slow 2 of 2). Twice the best source was lost early, so
+  the last one had already had its fresh link when the test made the links run out again: known and left, point 29 below. Once the lab lost touch with the phone
+  ("fetch failed"); the app's log just stops, and whether it crashed is not known.
 - **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
   `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
   ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
