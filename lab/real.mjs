@@ -28,6 +28,8 @@ class RealWindows extends guarded(Client) {
     this.proc = spawn(exe, [], { env, cwd: this.dir, detached: true, stdio: 'ignore' }); this.proc.unref(); fs.writeFileSync(`${this.dir}/pid`, String(this.proc.pid));
     await until('the window', async () => (await this.agent('/windows')).length, { t: 60000 }); await sleep(500); await this.agent('/place?x=60&y=60&cw=1280&ch=800'); return this;
   }
+  /** Asking about the player also silences it: it plays through the maintainer's speakers, and its mute button lasts until it closes. */
+  async player() { const p = await super.player(); if (p) { p.muted = await this.page(`(()=>{if(state.volumeLevel!==0)send('volumeChangeTemporary',0);return true})()`).catch(() => false); } return p; }
   async size() { const w = (await this.agent('/windows'))[0]; return [w.cw, w.ch, w.x, w.y]; }
   async at01(x, y) { await this.agent(`/click?b=1&w=0&x=${x}&y=${y}`); }
   async scroll(way = 'down') { const [W, H, X, Y] = await this.size(); await this.agent(`/wheel?w=0&x=${Math.round(X + W * 0.6)}&y=${Math.round(Y + H * 0.6)}&n=${way === 'up' ? -5 : 5}`); await sleep(500); }

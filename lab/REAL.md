@@ -31,6 +31,8 @@ node real.mjs <d> errors                      the last errors in the app's log, 
 ```
 
 - While a video plays, a phone often gives no words. Take a picture, tap once to bring up the buttons, and use `tap`.
+- Windows plays through the maintainer's speakers. Ask `player` within a second or two of every start: that also silences it, until the player closes. On purpose the app forgets a mute then; that is not a bug.
+- Dates in the calendar are in the viewer's own time zone, so an American Sunday evening is a Monday here.
 - `player` on the iPhone was made for the lab's own test film and guesses with a real one. Believe the picture.
 - Words first, pictures when the look matters. About 40 pictures at most.
 - The tool can be wrong. If a press did nothing, look at a picture before you call it a bug.
