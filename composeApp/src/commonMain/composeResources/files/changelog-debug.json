@@ -281,6 +281,10 @@
     {
       "build": 133,
       "text": "iPhone: signing in with an Apple ID works again, after Apple began refusing every older version on 26 December. The next renewal has to be done by hand, once, with a code from Apple. Also, tapping the seek bar now jumps there in the old player layout and in trailers."
+    },
+    {
+      "build": 134,
+      "text": "Found by using the app like anybody would. iPhone: dates are right when the phone uses another calendar, such as the Hijri one. When a source turns out to be only a short \"failed to download\" clip, Nuvio Z says so and the next source carries on from your place, instead of playing the clip as the film."
     }
   ]
 }

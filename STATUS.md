@@ -8,13 +8,25 @@ tool. The signer is now pinned to `5c7e7cab` (isideload 1.0.2), which Apple take
 (signer `c3595229`) can neither renew nor update itself, so it stops opening up to 7 days after its last renewal and needs
 Repair from an installer with the same fix, which is not released. Debug builds with signer `c8909c9` can still update with
 the profiles they hold (`sign_with_installed`, never run on an iPhone).
-Proven 2026-12-28 from the PC: a whole sign-in with a code, signing and installing Debug 132 on the iPhone 14 Pro. Not yet:
-renewing from inside the app (Debug 133 is the first build with the new signer).
+Proven 2026-12-28 from the PC: a whole sign-in with a code, signing and installing Debug 132 on the iPhone 14 Pro, and Repair with the
+unpublished installer 3.1.0-alpha.2. Not yet: renewing from inside the app (Debug 133 is the first build with the new signer and is on that iPhone).
 
 ## Real-use testing (2026-12-28)
 
 `lab/real.mjs` drives the published Debug app on the real servers with the debug account; `lab/REAL.md` is the guide for the testers, one per device.
-Tried so far: Android, and Windows up to its sign-in page. **Not tried on the iPhone, and no round has been run yet.** Mobile Debug 132 and desktop 150 are being built for it.
+First round 2026-12-28, on mobile Debug 132 and desktop 150: S20+, Windows and iPhone 14 Pro. Found and fixed:
+- **An iPhone whose own calendar is not Gregorian** (the lab iPhone's is Hijri) wrote "today" as `1448-07-19`, so everything that asks "is it out
+  yet" was wrong, and the calendar stood under the wrong month names. All iOS dates go through `core/time/GregorianDates.ios.kt` now. Android was fine.
+- **A source picked by hand that is only the add-on's notice clip** ("[StremThru] Failed to Download", 30 s) played as the film and stopped. Now the
+  error screen comes, and its next source starts from the viewer's place (`isPlayingNoticeClip`, lab test `notice-clip`). The check also never ran for
+  episodes without a length of their own (all of Cinemeta's), in the automatic modes either.
+- A tap on the seek bar did nothing in the old layout.
+
+Noted, not changed: Windows: the Play button's label is cut off while "..." is open; the audio list opens at the top; subtitle languages are not in
+alphabetical order; an empty month has no grid; nothing hints at star ratings. iPhone: Back after "next episode" goes to episode 1's sources;
+"Resume from 1:10" looks like a button; no way to rate; the empty Library speaks of a Save button that is not there; a started film stays "Plan to
+Watch"; the audio panel covers the controls; in landscape the Sources header leaves room for one source; Social shows a letter instead of the avatar.
+Still to try: one person on two devices, Watch Together on the real servers, star ratings, library filters, chapters.
 
 ## Release build of the iPhone app (2026-12-28): links, not tried on a phone yet
 

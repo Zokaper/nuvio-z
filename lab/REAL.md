@@ -8,7 +8,7 @@ The published Debug app, on the real servers, signed in to the maintainer's debu
 | Windows (a separate copy, not the maintainer's installed app) | new guy | @otherdebug |
 | iPhone 14 Pro | finalguy | @finaldebug |
 
-Stay in your own profile. The three are friends with each other already.
+Stay in your own profile. See in Social who is friends with whom: on 2026-12-28 @finaldebug had main debug and the maintainer (@zokaper, "big z"), not new guy.
 
 ## Driving
 
