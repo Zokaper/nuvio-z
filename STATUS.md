@@ -16,14 +16,12 @@ renewing from inside the app (Debug 133 is the first build with the new signer).
 `lab/real.mjs` drives the published Debug app on the real servers with the debug account; `lab/REAL.md` is the guide for the testers, one per device.
 Tried so far: Android, and Windows up to its sign-in page. **Not tried on the iPhone, and no round has been run yet.** Mobile Debug 132 and desktop 150 are being built for it.
 
-## Release build of the iPhone app (2026-12-28): **does not link**
+## Release build of the iPhone app (2026-12-28): links, not tried on a phone yet
 
-There is no iPhone release until this is solved. `linkReleaseFrameworkIosArm64` runs out of memory in the compiler's `DevirtualizationAnalysis`, on GitHub's 14G Intel Mac.
-
-- 12G heap: `OutOfMemoryError` after 40 minutes (run 52265725602). 20G (what `android-release.yml` on this branch still says): swapped for 3 h 45 until the machine
-  stopped answering (52274821883). Do not go above the machine's own memory again.
-- Two trials, `build-only`: `claude/ios-link-parallel` (13G, compacting collector, run 52312291537) and `claude/ios-link-phases` (12G, that analysis switched off for
-  release, run 52312297096). In Kotlin 2.4.10 the later phases read its result from the call sites and take the safe answer when there is none; the app gets larger.
+`linkReleaseFrameworkIosArm64` ran out of memory in the compiler's `DevirtualizationAnalysis`, on GitHub's 14G Intel Mac: at 12G after 40 minutes
+(run 52265725602), at 13G with the compacting collector after 3 h 34 (52312291537), and 20G swapped until the machine stopped answering (52274821883).
+**That analysis is switched off for release builds now** (`composeApp/build.gradle.kts`, 12G heap): run 52312297096 built the ipa (97 MB) in 2 h 28.
+In Kotlin 2.4.10 the later phases take the safe answer without it; the app gets larger and could be slower. Compare the two on an iPhone before the release.
 
 ## The five faults noted earlier (2026-12-28, Debug 131)
 
