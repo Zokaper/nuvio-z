@@ -15,7 +15,7 @@ Stay in your own profile. The three are friends with each other already.
 From this folder; `<d>` is `windows`, `android` or `iphone`.
 
 ```
-node real.mjs <d> open                        start it, or bring it back (iPhone: open --dnd, only once Do Not Disturb is on)
+node real.mjs <d> open                        start it, or bring it back (iPhone: open --dnd)
 node real.mjs <d> texts                       the words on the screen: look here first, it is cheap
 node real.mjs <d> click "Library"             ~Libr means: part of the words is enough
 node real.mjs <d> type "dune" "~Search"       into a field
