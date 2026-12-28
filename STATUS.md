@@ -6,10 +6,10 @@ Since 2026-12-26 Apple refuses every sign-in that does not name its app and give
 tool. The signer is now pinned to `5c7e7cab` (isideload 1.0.2), which Apple takes again; the story is in nuviozinstaller's
 `STATUS.md`. **Every iPhone needs one renewal by hand, with a code from Apple, after this update.** An iPhone on the released app
 (signer `c3595229`) can neither renew nor update itself, so it stops opening up to 7 days after its last renewal and needs
-Repair from an installer with the same fix, which is not released. Debug builds with signer `c8909c9` can still update with
+Repair from installer 3.1.0-alpha.2, again every 7 days until the app itself is released. Debug builds with signer `c8909c9` can still update with
 the profiles they hold (`sign_with_installed`, never run on an iPhone).
 Proven 2026-12-28 from the PC: a whole sign-in with a code, signing and installing Debug 132 on the iPhone 14 Pro, and Repair with the
-unpublished installer 3.1.0-alpha.2. Not yet: renewing from inside the app (Debug 133 is the first build with the new signer and is on that iPhone).
+installer 3.1.0-alpha.2, published the same day. Not yet: renewing from inside the app (Debug 133 is the first build with the new signer and is on that iPhone).
 
 ## Real-use testing (2026-12-28)
 
