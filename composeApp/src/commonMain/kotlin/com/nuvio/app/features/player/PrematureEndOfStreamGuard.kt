@@ -24,6 +24,8 @@ import kotlin.time.TimeSource
  * seeks can be judged this way, because a viewer may well drag to the end themselves. While mpv lets go of
  * such an end it can say for one report that it is neither loading nor ended, still at the duration; taken for
  * the viewer's place, that made the next end look real (2026-12-26), so it is held back like the end itself.
+ * **Paused, it can stay there for good:** nothing plays, so mpv never says that it has ended, and holding that back
+ * left a paused film under a spinner without end (iPhone, 2026-12-28). After [STRANDED_MS] it is a failure too.
  *
  * **A new link does not clear the old file's end by itself.** For a report or two the engine still stands at the
  * end of the file it is letting go of, and the player has no controller to ask for its seeks. Judged as the new
@@ -72,6 +74,9 @@ internal class PrematureEndOfStreamGuard(
     private var recoveryAnchorMs = 0L
     private var recoveryStartedAtMs: Long? = null
     private var failed = false
+
+    /** Since when the engine stands at an end it never got to, without saying that it has ended. */
+    private var strandedSinceMs: Long? = null
     private var wasActive = true
     private var lastLiveMs: Long? = null
     private var lastLiveWasPlaying = false
@@ -116,14 +121,19 @@ internal class PrematureEndOfStreamGuard(
             seenSeek = seek
             seekSeenAtMs = nowMs
             seekHasLanded = false
+            strandedSinceMs = null
             startCounting()
         }
 
         if (!snapshot.isEnded) {
             if (knowsSeeks && !isShortOfTheEnd(snapshot) && jumpedToTheEnd(snapshot)) {
                 placeMs = intendedMs() ?: snapshot.positionMs
-                return Decision.Suppress
+                val since = strandedSinceMs ?: nowMs.also { strandedSinceMs = it }
+                if (failed || nowMs - since < STRANDED_MS) return Decision.Suppress
+                failed = true
+                return Decision.Fail(positionMs = placeMs, durationMs = snapshot.durationMs, attempts = recoveries)
             }
+            strandedSinceMs = null
             recoveryStartedAtMs = null
             noteLivePosition(snapshot, nowMs)
             if (snapshot.durationMs > 0L) {
@@ -140,6 +150,7 @@ internal class PrematureEndOfStreamGuard(
             return Decision.Pass
         }
 
+        strandedSinceMs = null
         val jumped = knowsSeeks && jumpedToTheEnd(snapshot)
         // Reading a file on this device cannot be cut short, and a player that keeps no seeks reports its own errors.
         val isCutTail = !jumped && !isPremature(snapshot) && knowsSeeks && isShortOfTheEnd(snapshot) &&
@@ -236,6 +247,7 @@ internal class PrematureEndOfStreamGuard(
         recoveryAnchorMs = 0L
         recoveryStartedAtMs = null
         failed = false
+        strandedSinceMs = null
         wasActive = true
         knowsSeeks = false
     }
@@ -248,6 +260,9 @@ internal class PrematureEndOfStreamGuard(
         /** mpv leaves the end as soon as it takes the seek up, so past this the seek has failed too. */
         const val RECOVERY_TIMEOUT_MS = 4_000L
         const val PROGRESS_RESET_MS = 30_000L
+
+        /** Twice what a seek may take to be taken up. mpv letting go of an end needs one report. */
+        const val STRANDED_MS = 8_000L
         const val RECOVERY_REWIND_MS = 2_000L
 
         private const val SEEK_LANDED_MS = 15_000L

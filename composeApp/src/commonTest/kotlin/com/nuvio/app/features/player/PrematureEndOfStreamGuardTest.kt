@@ -224,6 +224,43 @@ class PrematureEndOfStreamGuardTest {
         assertEquals(900_000L, guard.placeMs)
     }
 
+    private fun pausedAt(positionMs: Long) = playing(positionMs).copy(isPlaying = false)
+
+    @Test
+    fun aPausedStreamStrandedAtTheEndIsReportedOnce() {
+        // iPhone, 2026-12-28: paused, the new link lost its connection on the way to 20:00. mpv stood at the very end
+        // and, with nothing playing, never said that it had ended. The spinner stayed for good.
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, loading(0L), nowMs = 0L, seeks = seeks)
+        seeks.note(1_200_000L)
+        guard.evaluate(source, loading(1_200_000L), nowMs = 250L, seeks = seeks)
+        val decisions = (12_000L..32_000L step 250L).map { now ->
+            guard.evaluate(source, pausedAt(durationMs), nowMs = now, seeks = seeks)
+        }
+
+        val fail = assertIs<Decision.Fail>(decisions.single { it != Decision.Suppress })
+        assertEquals(1_200_000L, fail.positionMs)
+        assertEquals(32, decisions.indexOf(fail))
+        assertEquals(1_200_000L, guard.placeMs)
+    }
+
+    @Test
+    fun aNewSkipFromAStrandedStreamGetsItsOwnTime() {
+        val guard = PrematureEndOfStreamGuard()
+        val seeks = PlayerSeekLog()
+        guard.evaluate(source, pausedAt(600_000L), nowMs = 0L, seeks = seeks)
+        seeks.note(1_200_000L)
+        for (now in 250L..7_000L step 250L) {
+            assertEquals(Decision.Suppress, guard.evaluate(source, pausedAt(durationMs), nowMs = now, seeks = seeks))
+        }
+        seeks.note(900_000L)
+        for (now in 7_250L..15_000L step 250L) {
+            assertEquals(Decision.Suppress, guard.evaluate(source, pausedAt(durationMs), nowMs = now, seeks = seeks))
+        }
+        assertEquals(Decision.Pass, guard.evaluate(source, pausedAt(900_000L), nowMs = 15_100L, seeks = seeks))
+    }
+
     @Test
     fun aSkipThatWaitsOutALongOutageIsStillNotTheEnd() {
         val guard = PrematureEndOfStreamGuard()
