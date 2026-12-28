@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -68,6 +69,21 @@ class PlayerPauseKeptTest {
         assertFalse(next.shouldPlay)
         val later = PlayerScreenRuntime(testPlayerScreenArgs()).apply { resetIdentityStateIfNeeded() }
         assertTrue(later.shouldPlay)
+    }
+
+    /** The new link of a paused film never delivered, and the startup clock gave up on it. */
+    @Test fun aSourceGivenUpOnInSilenceHandsOverThePlaceAndThePause() {
+        var handedOver = 0
+        val runtime = PlayerScreenRuntime(testPlayerScreenArgs().copy(onFatalPlaybackError = { handedOver++ })).apply {
+            resetIdentityStateIfNeeded()
+            firstFrameReached = true
+            lastPlayedPositionMs = 1_200_000L
+            shouldPlay = false
+        }
+        runtime.giveUpOnSource("never started")
+        assertEquals(1, handedOver)
+        assertEquals(1_200_000L - FailoverResume.REWIND_MS, FailoverResume.resumePosition(runtime.activeVideoId, 0L))
+        assertTrue(FailoverResume.takePaused(runtime.activeVideoId))
     }
 
     private fun testPlayerScreenArgs(subtitleExtras: SubtitleRequestExtras? = null) = PlayerScreenArgs(

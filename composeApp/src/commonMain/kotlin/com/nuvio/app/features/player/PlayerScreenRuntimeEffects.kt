@@ -40,7 +40,6 @@ import com.nuvio.app.features.playback.logKey
 import com.nuvio.app.features.playback.probePlaybackSource
 import com.nuvio.app.features.playback.PlaybackPosition
 import com.nuvio.app.features.playback.PlaybackStartupWatchdog
-import com.nuvio.app.features.playback.FailoverResume
 import com.nuvio.app.features.watchparty.toPartySourceDescriptor
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
@@ -1621,15 +1620,7 @@ internal fun PlayerScreenRuntime.failPlaybackFatally(message: String?) {
     StreamsRepository.noteAutoPickFailureReason(message)
     // Where this source got to, so the next one in the chain opens there rather than back at the
     // launch's resume point (PLAN-unhappy-paths.md S1).
-    if (launchSourceChainActive) {
-        FailoverResume.record(
-            videoId = activeVideoId,
-            hasStarted = firstFrameReached,
-            lastPlayedMs = lastPlayedPositionMs,
-            paused = isPausedByViewer,
-        )
-        args.onFatalPlaybackError?.invoke()
-    }
+    if (launchSourceChainActive) handOverToLaunchChain()
 }
 
 /**

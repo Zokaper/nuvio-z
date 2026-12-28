@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.playback.FailoverResume
 import com.nuvio.app.features.streams.StreamItem
 
 /**
@@ -45,12 +46,28 @@ internal val PlayerScreenRuntime.launchSourceChainActive: Boolean
     get() = launchChainCoversEpisode(args.onFatalPlaybackError != null, videoId, activeVideoId)
 
 /**
+ * Lets the launch chain open its next source, where this one got to and paused if the viewer had paused.
+ *
+ * ⚠ **The only way to it.** A source that was given up on in silence used to say neither, so a film paused at
+ * 20:00 whose new link stalled played on from 0:00 (iPhone, 2026-12-28).
+ */
+internal fun PlayerScreenRuntime.handOverToLaunchChain() {
+    FailoverResume.record(
+        videoId = activeVideoId,
+        hasStarted = firstFrameReached,
+        lastPlayedMs = lastPlayedPositionMs,
+        paused = isPausedByViewer,
+    )
+    args.onFatalPlaybackError?.invoke()
+}
+
+/**
  * Hands a dead source to the launch chain, or says so when that chain is not for this episode.
  * Returning silently would leave the opening screen up for good.
  */
 internal fun PlayerScreenRuntime.giveUpOnSource(reason: String?) {
     if (launchSourceChainActive) {
-        args.onFatalPlaybackError?.invoke()
+        handOverToLaunchChain()
     } else {
         errorMessage = reason ?: errorMessage
         controlsVisible = !playerControlsLocked
