@@ -1573,7 +1573,8 @@ private fun firstNonBlankUrl(vararg values: String?): String? =
  */
 internal fun PlayerScreenRuntime.failPlaybackFatally(message: String?) {
     if (message == null) {
-        errorMessage = null
+        // The engine is content with an add-on's notice clip. The viewer still has to be told.
+        if (!isPlayingNoticeClip()) errorMessage = null
         return
     }
     // A scrub target held for a buffering engine will never be acknowledged by a failed one.
