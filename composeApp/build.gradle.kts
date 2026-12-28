@@ -572,6 +572,11 @@ kotlin {
             baseName = "ComposeApp"
             isStatic = true
             freeCompilerArgs += listOf("-Xbinary=bundleId=$iosFrameworkBundleId")
+            // Z: working out every virtual call's targets needs more memory than GitHub's Macs have (2026-12-28).
+            // Later phases take the safe answer without it. The second one would list every possible target instead.
+            if (buildType == org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE) {
+                freeCompilerArgs += "-Xdisable-phases=DevirtualizationAnalysis,RemoveRedundantCallsToStaticInitializersPhase"
+            }
             if (iosDistribution == "full") {
                 linkerOpts(
                     "-lc++",
