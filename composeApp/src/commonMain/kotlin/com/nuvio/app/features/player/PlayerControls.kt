@@ -841,6 +841,8 @@ internal fun PlayerSeekBar(
     val seekDescription = stringResource(Res.string.player_seek_position)
     val seekState = remember(seekDurationMs) { SliderState(trackRange = 0f..seekDurationMs.toFloat()) }
     seekState.value = displayedPositionMs.coerceIn(0L, seekDurationMs).toFloat()
+    // Z: a tap changes and finishes before displayedPositionMs is drawn again, so keep the position here (V14).
+    var scrubPosition by remember { mutableStateOf<Long?>(null) }
     Column(modifier = modifier) {
         Slider(
             modifier = Modifier
@@ -849,8 +851,14 @@ internal fun PlayerSeekBar(
                 .graphicsLayer(scaleY = metrics.sliderScaleY)
                 .semantics { contentDescription = seekDescription },
             state = seekState,
-            onValueChange = { value -> onScrubChange(value.toLong()) },
-            onValueChangeFinished = { onScrubFinished(displayedPositionMs.coerceIn(0L, seekDurationMs)) },
+            onValueChange = { value ->
+                scrubPosition = value.toLong()
+                onScrubChange(value.toLong())
+            },
+            onValueChangeFinished = {
+                onScrubFinished((scrubPosition ?: displayedPositionMs).coerceIn(0L, seekDurationMs))
+                scrubPosition = null
+            },
             enabled = durationMs > 0L,
             track = { sliderState -> PlayerProgressTrack(sliderState, chapters, durationMs) },
         )

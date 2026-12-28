@@ -133,7 +133,7 @@ Patched 2026-12-25 (state is cleared and published under `loadLock`). It first s
 **Reproduced in Debug 132 on the S20+ (2026-12-28); the line is upstream's, not tried on a vanilla build.** Dragging works.
 `PlayerSeekBar` in `PlayerControls.kt` ends a scrub at `displayedPositionMs`; a tap changes and ends the value in one go,
 before that is drawn again, so it seeks to where it already was. `PlayerTimeline`, the default layout, keeps the scrubbed
-position itself. The same three lines would fix it. Not patched: the old layout is off unless chosen.
+position itself, and `PlayerSeekBar` now does the same. Patched 2026-12-28 at the maintainer's word (`drop-at-next-sync`).
 
 ## V15: small things in the phone player's panels
 

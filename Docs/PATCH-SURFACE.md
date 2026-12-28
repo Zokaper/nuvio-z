@@ -686,3 +686,6 @@ Seams in upstream files:
   starts), `PlayerScreenRuntimeSourceActions.kt`, `PlayerScreenRuntimeEffects.kt`: the flag, and one `Bind…Effect()` call.
 - `PlayerEngine.kt` and the engines: `hasGivenUpOnPicture`. `PlayerEngine.android.kt` also hands a file without a picture to libmpv.
 - Desktop `Main.kt`: `warmUpAccountConnectionAsync`.
+
+**Tapping the seek bar (2026-12-28, mobile; `drop-at-next-sync`).** `PlayerControls.kt`: `PlayerSeekBar` keeps the scrubbed position itself. See V14
+in `VANILLA-BUGS.md`.
