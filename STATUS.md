@@ -1,5 +1,10 @@
 Last updated: 2026-12-28
 
+## Real-use testing (2026-12-28)
+
+`lab/real.mjs` drives the published Debug app on the real servers with the debug account; `lab/REAL.md` is the guide for the testers, one per device.
+Tried so far: Android, and Windows up to its sign-in page. **Not tried on the iPhone, and no round has been run yet.** Mobile Debug 132 and desktop 150 are being built for it.
+
 ## Release build of the iPhone app (2026-12-28): **does not link**
 
 There is no iPhone release until this is solved. `linkReleaseFrameworkIosArm64` runs out of memory in the compiler's `DevirtualizationAnalysis`, on GitHub's 14G Intel Mac.

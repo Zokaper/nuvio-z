@@ -39,7 +39,15 @@ export class IPhone extends Client {
     fs.writeFileSync(`${HOME}/iphone.session.json`, JSON.stringify([wda, session, this.app])); await this.s('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 60, defaultAlertAction: '' } });
     this.started = Date.now(); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(1500); return this;
   }
-  attach() { [wda, session, this.app] = JSON.parse(fs.readFileSync(`${HOME}/iphone.session.json`, 'utf8')); return this; }
+  /** Another of our apps, opened as it is: nothing wiped, no fake servers (real.mjs). */
+  async begin(app, file) {
+    if (fs.existsSync(HANDS_OFF)) throw new Error('hands off the iPhone until its owner has looked'); fs.mkdirSync(this.dir, { recursive: true }); await helper(); this.app = installed()[app]?.id; if (!this.app) throw new Error(`${app} is not on the iPhone`);
+    if ((await call('GET', '/wda/locked')).value) throw new Error('the iPhone is locked: only the maintainer can unlock it');
+    session = (await call('POST', '/session', { capabilities: { alwaysMatch: { bundleId: this.app, shouldWaitForQuiescence: false, forceAppLaunch: false, shouldTerminateApp: false } } })).sessionId; fs.writeFileSync(file, JSON.stringify([wda, session, this.app])); await this.clear();
+    await this.s('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 60, defaultAlertAction: '' } }); this.started = Date.now(); await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); return this;
+  }
+  async screen() { return (await this.s('GET', '/window/size')).value; }
+  attach(file = `${HOME}/iphone.session.json`) { [wda, session, this.app] = JSON.parse(fs.readFileSync(file, 'utf8')); return this; }
   get log() { try { return bridge('log', this.app); } catch { return ''; } }
   async alive() { return !!this.started && (await this.s('POST', '/wda/apps/state', { bundleId: this.app })).value >= 2; }
   /** iOS's own pop-ups. Those about our app are allowed; anything else belongs to the phone's owner: never answered, never written down. */

@@ -20,24 +20,24 @@ export async function device(which = 'auto', taken = []) {
 }
 const unxml = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 export class Phone extends Client {
-  constructor(n, name, dev) { super(n, name); this.dev = dev; this.phone = true; }
+  constructor(n, name, dev) { super(n, name); this.dev = dev; this.phone = true; this.app = APP; }
   adb(...a) { return execFileSync(ADB, ['-s', this.dev.id, ...a], { maxBuffer: 1e8, stdio: 'pipe' }); }
   sh(c) { return this.adb('shell', c).toString().replaceAll('\r', ''); } // some phones end their lines with \r\n
   async start({ fresh = true, saved } = {}) {
     if (!fs.existsSync(APK)) throw new Error('no phone build. Run: node lab.mjs build phone');
     fs.mkdirSync(this.dir, { recursive: true }); const stamp = String(fs.statSync(APK).mtimeMs), mark = `${HOME}/phone/on-${this.dev.id.replace(/\W/g, '_')}`;
-    if (!this.sh('pm list packages --user 0').includes(APP) || !fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== stamp) { this.note(`installing on ${this.dev.model || this.dev.id}`); this.adb('install', '-r', '-d', '-g', APK); fs.writeFileSync(mark, stamp); }
-    this.sh(`am force-stop ${APP}`); if (fresh) this.sh(`pm clear --user 0 ${APP}`); if (fresh && saved) saved(this); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+    if (!this.sh('pm list packages --user 0').includes(this.app) || !fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== stamp) { this.note(`installing on ${this.dev.model || this.dev.id}`); this.adb('install', '-r', '-d', '-g', APK); fs.writeFileSync(mark, stamp); }
+    this.sh(`am force-stop ${this.app}`); if (fresh) this.sh(`pm clear --user 0 ${this.app}`); if (fresh && saved) saved(this); this.sh(`pm grant ${this.app} android.permission.POST_NOTIFICATIONS`);
     // The lab's servers, as seen from the phone, through this person's own line.
     for (const [i, p] of [port(18200), 18400, 18401].entries()) this.adb('reverse', `tcp:${p}`, `tcp:${port(18800) + this.n * 10 + i}`); // 18400 and 18401 are built into the app
     // Upright while the lab runs; its owner's own setting comes back in stop(), also after a run that was cut off.
     const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (!fs.existsSync(kept)) fs.writeFileSync(kept, this.sh('settings get system accelerometer_rotation; settings get system user_rotation').trim().split(/\s+/).join(' '));
-    this.sh('cmd window user-rotation lock 0'); /* the S20+ turns the plain setting back on within seconds */ this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
+    this.sh('cmd window user-rotation lock 0'); /* the S20+ turns the plain setting back on within seconds */ this.adb('logcat', '-c'); this.sh('input keyevent KEYCODE_WAKEUP'); this.sh(`monkey -p ${this.app} -c android.intent.category.LAUNCHER 1`); this.started = Date.now();
     await until('the app', async () => (await this.texts()).length, { t: 60000, every: 1000 }); this.watch(); return this;
   }
   attach() { return this; }
-  get log() { return this.adb('logcat', '-d', '-v', 'time', '--uid', this.sh(`pm list packages -U --user 0 ${APP}`).match(/uid:(\d+)/)[1]).toString(); }
-  async alive() { return !!this.sh(`pidof ${APP} || true`).trim(); }
+  get log() { return this.adb('logcat', '-d', '-v', 'time', '--uid', this.sh(`pm list packages -U --user 0 ${this.app}`).match(/uid:(\d+)/)[1]).toString(); }
+  async alive() { return !!this.sh(`pidof ${this.app} || true`).trim(); }
   async tree() {
     const x = this.sh('uiautomator dump /sdcard/lab.xml >/dev/null 2>&1; cat /sdcard/lab.xml; rm -f /sdcard/lab.xml');
     return [...x.matchAll(/<node ([^>]*?)\/?>/g)].map(m => { const a = k => unxml(m[1].match(new RegExp(` ?${k}="([^"]*)"`))?.[1] || ''), b = a('bounds').match(/\d+/g)?.map(Number) || [0, 0, 0, 0], cls = a('class').split('.').pop();
@@ -51,11 +51,11 @@ export class Phone extends Client {
   }
   async type(text, into, o = {}) { if (into) await this.click(into, { after: 500, ...o }); this.sh('input keycombination 113 29'); const gone = text.match(/^\x08*/)[0].length; if (gone) this.sh(`input keyevent ${'67 '.repeat(gone)}`); this.sh(`input text '${text.slice(gone).replaceAll(' ', '%s')}'`); await sleep(400); if (/mInputShown=true/.test(this.sh('dumpsys input_method'))) { this.sh('input keyevent 4'); await sleep(500); } } // the keyboard covers half the page
   /** What a browser does with a link back to the app, for the lab app only. */
-  answer(url) { this.sh(`am start -a android.intent.action.VIEW -d '${url}' -p ${APP}`); }
+  answer(url) { this.sh(`am start -a android.intent.action.VIEW -d '${url}' -p ${this.app}`); }
   async key(k) { this.sh(`input keyevent ${{ ENTER: 66, ESCAPE: 4, SPACE: 62 }[k] || k}`); await sleep(400); }
   /** The player, from what the app tells Android about it. */
   async player() {
-    const t = this.sh('dumpsys media_session; cat /proc/uptime'), up = +t.trim().split('\n').pop().split(' ')[0] * 1000, i = t.indexOf(`package=${APP}`); if (i < 0) return null;
+    const t = this.sh('dumpsys media_session; cat /proc/uptime'), up = +t.trim().split('\n').pop().split(' ')[0] * 1000, i = t.indexOf(`package=${this.app}`); if (i < 0) return null;
     const b = t.slice(i, i + 3000), s = b.match(/state=(?:\w+\()?(\d)\)?.*?position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/) || b.match(/state=\w+\((\d)\), position=(-?\d+).*?speed=([\d.]+), updated=(\d+)/); if (!s || '01'.includes(s[1])) return null;
     const playing = s[1] === '3'; if (s[1] !== '6') this.stuck = 0; else await this.explain(); return { playing, loading: s[1] === '6', overlay: false, pos: (+s[2] + (playing ? Math.max(0, up - +s[4]) * +s[3] : 0)) / 1000, title: b.match(/description=(.*)/)?.[1] || '', episode: b.match(/description=(.*)/)?.[1] || '', pill: s[1] === '6' ? this.words || '' : '', problem: '', muted: true };
   }
@@ -91,8 +91,8 @@ export class Phone extends Client {
   async back() { this.sh('input keyevent 4'); if (await until('it', async () => !(await this.player()), { t: 3500 }).then(() => false, () => true)) this.sh('input keyevent 4'); /* a second one too soon also leaves the title's page */ await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); 
     if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
-    else this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${APP}`); }
-  async files() { return this.sh(`run-as ${APP} find . -type f -size +1000k -exec stat -c '%s %n' {} + 2>/dev/null || true`).split('\n').map(l => l.match(/^(\d+) (.+)$/)).filter(m => m && /download/i.test(m[2])).map(m => ({ name: m[2].split('/').pop(), bytes: +m[1] })); }
+    else this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${this.app}`); }
+  async files() { return this.sh(`run-as ${this.app} find . -type f -size +1000k -exec stat -c '%s %n' {} + 2>/dev/null || true`).split('\n').map(l => l.match(/^(\d+) (.+)$/)).filter(m => m && /download/i.test(m[2])).map(m => ({ name: m[2].split('/').pop(), bytes: +m[1] })); }
   async shot(file) { fs.writeFileSync(file, this.adb('exec-out', 'screencap', '-p')); }
-  stop() { clearInterval(this.timer); try { this.sh(`${this.dev.emulator ? 'svc wifi enable; svc data enable' : `cmd connectivity set-package-networking-enabled true ${APP}; cmd connectivity set-chain3-enabled false`}; am force-stop ${APP}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [port(18200), 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
+  stop() { clearInterval(this.timer); try { this.sh(`${this.dev.emulator ? 'svc wifi enable; svc data enable' : `cmd connectivity set-package-networking-enabled true ${this.app}; cmd connectivity set-chain3-enabled false`}; am force-stop ${this.app}`); const kept = `${HOME}/phone/rotation-${this.dev.id.replace(/\W/g, '_')}`; if (fs.existsSync(kept)) { const [a, u] = fs.readFileSync(kept, 'utf8').split(' '); this.sh(`settings put system user_rotation ${u}; settings put system accelerometer_rotation ${a}`); fs.rmSync(kept); } for (const p of [port(18200), 18400, 18401]) this.adb('reverse', '--remove', `tcp:${p}`); } catch {} }
 }

@@ -52,6 +52,10 @@ It ends in one table, a row per test and condition and a column per device. A de
 
 Each device has a lane (`lib/lane.mjs`): its own sources, accounts, knobs and lines, on ports 1000 higher than the lane before, with its own page of knobs (Windows 18200, Android 19200, iPhone 20200). Breaking something for one leaves the others alone. `set`, `open`, `do` and `close` take `--on iphone` too. In a scenario use `mail('ana')`, never a fixed address: the Social backend is shared, so every lane has its own people.
 
+## Real use, before a release
+
+The lab has its own servers, sources and accounts, so it never meets a real add-on, a debrid service or our hosted servers. `real.mjs` does: the published Debug app on all three devices, signed in to the debug account, used by testers like a person would. No scripts, no verdict; it finds what nobody thought of. Guide: `REAL.md`. After the lab has passed, never at the same time: they share the phones.
+
 ## Bad connections
 
 They belong to whoever holds the device under test: write `me.` and `friend.` in `lib/conditions.mjs`, and `run --set slow-line` or `--set me.ping=300` works too. They begin once the person is signed in, so that a test reaches what it is about; signing in on a bad line is for `wrong-password` and `setup-wizard`, which sign in by themselves. Every result says what went over the bad line; if nothing did, the run counts as failed, because it proved nothing. Downloads are not tried on the slow line: a whole film would take 15 minutes.
