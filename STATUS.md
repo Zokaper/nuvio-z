@@ -36,7 +36,7 @@ Checked against the code of the day and in the lab. The new tests failed on the 
   (`STRANDED_MS`) it is a failure now. Read from the log (place 1200372, buffer 2579988 of 2580021), covered by unit tests. **Seen working on the iPhone** (`ca29626f3`): 20 s, then the next source, in place and paused.
 - `paused-stays-paused` still **fails on the lossy line** (0 of 3 on `ca29626f3`; slow line 2 of 2, `source-goes-silent` slow 2 of 2). Twice the best source was lost early, so
   the last one had already had its fresh link when the test made the links run out again: known and left, point 29 below. Once the lab lost touch with the phone
-  ("fetch failed"); the app's log just stops, and whether it crashed is not known.
+  ("fetch failed"); the phone has no crash report and no memory event from then (its Analytics Data, looked at the same day).
 - **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
   `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
   ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
