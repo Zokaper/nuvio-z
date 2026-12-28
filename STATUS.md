@@ -24,6 +24,9 @@ Checked against the code of the day and in the lab. The new tests failed on the 
   source, and that had not changed. It is opened again now (`launchedAutoPlayStream` in `StreamDestination.kt`). **Not seen working on a device**, and **why
   that player went away is not known.** A guess: it was pushed while the native stack was still popping the one before it.
 - One lossy run ended in "None of these sources would play" with reason: the last source stalled for 35 s.
+- **A paused film went on from 0:00** (iPhone, lossy line, 2 of 3 runs of `9e1a79837`, 2026-12-28; shared code). Its new link opened and never delivered; after 35 s
+  the startup clock gave up on it (`giveUpOnSource`), and that way said neither the place nor the pause. Both ways to the next source go through
+  `handOverToLaunchChain` now. **Not tried on a device yet.** The same build passed on the slow line (2 of 2), and `source-goes-silent` on the lossy one (2 of 2).
 - **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
   `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
   ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
