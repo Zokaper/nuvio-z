@@ -8,7 +8,8 @@ tool. The signer is now pinned to `5c7e7cab` (isideload 1.0.2), which Apple take
 (signer `c3595229`) can neither renew nor update itself, so it stops opening up to 7 days after its last renewal and needs
 Repair from an installer with the same fix, which is not released. Debug builds with signer `c8909c9` can still update with
 the profiles they hold (`sign_with_installed`, never run on an iPhone).
-Not proven yet: a whole sign-in, install and renewal with the new signer.
+Proven 2026-12-28 from the PC: a whole sign-in with a code, signing and installing Debug 132 on the iPhone 14 Pro. Not yet:
+renewing from inside the app (Debug 133 is the first build with the new signer).
 
 ## Real-use testing (2026-12-28)
 
