@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.deeplink.buildDownloadsDeepLinkUrl
+import com.nuvio.app.features.details.parseRuntimeMinutes
 import com.nuvio.app.features.downloads.LocalPlaybackPolicy
 import com.nuvio.app.features.playback.PlaybackDurationPlausibility
 import com.nuvio.app.features.playback.PlaybackProblem
@@ -88,9 +89,11 @@ internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemActi
 }
 
 /** An add-on's own clip ("Failed to download", "being prepared") is playing where the title should be. */
-internal fun PlayerScreenRuntime.isPlayingNoticeClip(): Boolean = PlaybackDurationPlausibility.isImplausiblyShort(
+internal fun PlayerScreenRuntime.isPlayingNoticeClip(): Boolean = PlaybackDurationPlausibility.isNoticeClip(
     reportedDurationMs = playbackSnapshot.durationMs,
     expectedRuntimeMinutes = args.expectedRuntimeMinutes,
+    titleRuntimeMinutes = parseRuntimeMinutes(playerMeta?.runtime),
+    isSpecial = activeSeasonNumber == 0,
 )
 
 /** Moves to [stream] without losing the viewer's place, or starting a film they had paused. */

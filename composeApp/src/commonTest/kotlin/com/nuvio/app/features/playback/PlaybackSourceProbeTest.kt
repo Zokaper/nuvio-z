@@ -126,6 +126,19 @@ class PlaybackSourceProbeTest {
     }
 
     @Test
+    fun `an episode without a length of its own is judged by the series`() {
+        fun clip(ms: Long, episode: Int?, series: Int?, special: Boolean = false) =
+            PlaybackDurationPlausibility.isNoticeClip(ms, episode, series, special)
+        assertTrue(clip(30_000L, null, 43))
+        // A mini-series that states its whole length must not lose its short episodes.
+        assertFalse(clip(8L * 60_000L, null, 330))
+        // Specials can be this short, and an episode's own length knows better.
+        assertFalse(clip(30_000L, null, 43, special = true))
+        assertFalse(clip(90_000L, 2, 43))
+        assertFalse(clip(30_000L, null, null))
+    }
+
+    @Test
     fun `verdict log keys are stable`() {
         assertEquals("pass", PlaybackProbeVerdict.Pass.logKey())
         assertEquals("dead:http_403", PlaybackProbeVerdict.Dead("http_403").logKey())

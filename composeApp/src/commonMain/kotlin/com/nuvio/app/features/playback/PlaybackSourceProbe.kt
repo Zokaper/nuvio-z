@@ -209,4 +209,22 @@ object PlaybackDurationPlausibility {
         val expectedMs = expectedMinutes.toLong() * 60L * 1000L
         return reportedDurationMs < expectedMs / IMPLAUSIBLE_RATIO
     }
+
+    /**
+     * Whether an add-on's own clip ("Failed to download", "being prepared") plays where the title should be.
+     *
+     * Many episodes come without a length of their own ([expectedRuntimeMinutes] null). The series' usual one,
+     * [titleRuntimeMinutes], says less about a single episode, so it only judges clips of two minutes at most,
+     * and never a special: those really can be that short.
+     */
+    fun isNoticeClip(
+        reportedDurationMs: Long,
+        expectedRuntimeMinutes: Int?,
+        titleRuntimeMinutes: Int?,
+        isSpecial: Boolean,
+    ): Boolean = isImplausiblyShort(reportedDurationMs, expectedRuntimeMinutes) ||
+        (expectedRuntimeMinutes == null && !isSpecial && reportedDurationMs <= NOTICE_CLIP_MAX_MS &&
+            isImplausiblyShort(reportedDurationMs, titleRuntimeMinutes))
+
+    private const val NOTICE_CLIP_MAX_MS = 121_000L
 }
