@@ -52,7 +52,7 @@ class RealAndroid extends guarded(Phone) {
   async click(...a) { this.front(); return super.click(...a); }
   async at01(x, y) { this.front(); this.sh(`input tap ${x} ${y}`); }
   async scroll(way = 'down') { this.front(); const [W, H] = await this.size(), [a, b] = way === 'up' ? [0.35, 0.7] : [0.7, 0.35]; this.sh(`input swipe ${W >> 1} ${Math.round(H * a)} ${W >> 1} ${Math.round(H * b)} 700`); await sleep(700); }
-  async net(up) { this.note(up ? 'internet back' : 'internet cut'); this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${this.app}`); }
+  async net(up) { this.note(up ? 'internet back' : 'internet cut'); this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${this.app}${up ? " || true" : ""}`); }
   stop() { this.sh(`cmd connectivity set-package-networking-enabled true ${this.app}; cmd connectivity set-chain3-enabled false; am force-stop ${this.app}`); }
 }
 class RealIPhone extends guarded(IPhone) {
@@ -83,7 +83,7 @@ try {
     const c = make().attach(), name = { tap: 'tap01' }[cmd] || cmd;
     if (cmd === 'close') c.stop();
     else if (cmd === 'errors') console.log(c.log.split('\n').filter(l => /\b(error|exception|fatal|failed)\b/i.test(l) && !/token|apikey|authorization/i.test(l)).slice(-(+rest[0] || 25)).map(l => l.slice(0, 300)).join('\n'));
-    else { if (!['texts', 'click', 'type', 'tap01', 'scroll', 'shot', 'player', 'send', 'inPlayer', 'press', 'key', 'net', 'back'].includes(name)) throw new Error(`no command "${cmd}"`); if (cmd === 'texts') c.looking = true; const v = await c[name](...rest.map(a => /^~./.test(a) ? new RegExp(a.slice(1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : a)); if (v !== undefined && !['click', 'press'].includes(cmd)) console.log(typeof v === 'string' ? v : JSON.stringify(v)); }
+    else { if (!['texts', 'click', 'type', 'tap01', 'scroll', 'shot', 'player', 'send', 'inPlayer', 'press', 'key', 'net', 'back'].includes(name)) throw new Error(`no command "${cmd}"`); if (cmd === 'texts') c.looking = true; const v = await c[name](...rest.map(a => a === 'true' ? true : a === 'false' ? false : /^~./.test(a) ? new RegExp(a.slice(1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : a)); if (v !== undefined && !['click', 'press'].includes(cmd)) console.log(typeof v === 'string' ? v : JSON.stringify(v)); }
   }
   await leave(0);
 } catch (e) { console.log(`NO: ${e.message}`); await leave(1); }

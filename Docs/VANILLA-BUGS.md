@@ -127,3 +127,16 @@ its next-up cards only while it is on screen. Patched 2026-12-24.
 **Reproduced by a unit test; not seen in an app.** `TraktSyncRepository` marked its snapshot unloaded and cleared it in two steps, and a
 refresh could start before the new profile's snapshot was in. Trakt looked empty until the next full sync; the account was never touched.
 Patched 2026-12-25 (state is cleared and published under `loadLock`). It first showed as a flaky `TraktHistoryServiceTest`.
+
+## V14: tapping the seek bar does nothing in the old player layout and the trailer player
+
+**Reproduced in Debug 132 on the S20+ (2026-12-28); the line is upstream's, not tried on a vanilla build.** Dragging works.
+`PlayerSeekBar` in `PlayerControls.kt` ends a scrub at `displayedPositionMs`; a tap changes and ends the value in one go,
+before that is drawn again, so it seeks to where it already was. `PlayerTimeline`, the default layout, keeps the scrubbed
+position itself. The same three lines would fix it. Not patched: the old layout is off unless chosen.
+
+## V15: small things in the phone player's panels
+
+**Seen in Debug 132 (2026-12-28); upstream's code.** The audio list opens at the top, so with many tracks the one playing is
+out of sight (the desktop list too). The heading of the audio and subtitle panels is drawn over the dimmed film title. A
+film's paused screen shows the source's name where an episode's number goes, which with us reads "Nuvio Z Recommended".
