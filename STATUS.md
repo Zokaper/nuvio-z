@@ -1,5 +1,13 @@
 Last updated: 2026-12-28
 
+## iPhones cannot sign in or renew with an older signer (2026-12-28)
+
+Since 2026-12-26 Apple refuses every sign-in that does not name its app and give a serial number, in every sideloading
+tool. The signer is now pinned to `5c7e7cab` (isideload 1.0.2), which Apple takes again; the story is in nuviozinstaller's
+`STATUS.md`. **Every iPhone needs one renewal by hand, with a code from Apple, after this update,** and an iPhone on an
+older build cannot sign in to get it: it updates with the profiles it already holds (`sign_with_installed`), or by Repair.
+Not proven yet: a whole sign-in, install and renewal with the new signer.
+
 ## Real-use testing (2026-12-28)
 
 `lab/real.mjs` drives the published Debug app on the real servers with the debug account; `lab/REAL.md` is the guide for the testers, one per device.

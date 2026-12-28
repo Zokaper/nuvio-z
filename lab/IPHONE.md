@@ -30,7 +30,7 @@ Its builds have no Trakt key, so Trakt cannot be tried on the iPhone.
 
 ## From nothing
 
-1. `iphone-signin.ps1`: the maintainer types the Apple ID. **Do not try a refused password again**, that locks the account. Apple may answer 503 right after several sign-ins: wait some minutes, then try once.
+1. `iphone-signin.ps1`: the maintainer types the Apple ID. **Do not try a refused password again**, that locks the account. The tool says at which step Apple refused. "Before the password" means Apple does not take the signer itself, whatever it says about the login: look at `nab138/iloader`'s newest release before asking the maintainer to type anything (2026-12-28: it was isideload being too old).
 2. `install wda\helper.ipa`, and the owner trusts it on the phone: Settings, General, VPN & Device Management.
 3. A free account holds three apps on a phone. On this one: Nuvio Z Debug (real servers, before a release), the helper, the lab app. The normal Nuvio Z was removed for it, decided by the maintainer 2026-12-25.
 4. `install ios\lab.ipa`. The first start asks for the local network: Allow.

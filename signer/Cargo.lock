@@ -65,6 +65,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aho-corasick"
+version = "1.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "anyhow"
 version = "1.0.104"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -72,14 +81,15 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "apple-codesign-quick"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "519defc726db80b8a43836bbd6f69eb606a42783db799716a103436042593f0b"
+checksum = "4d2ad0018e2b53b13039497c3d2763830e775ce4e1929267c790718f9725270f"
 dependencies = [
  "byteorder",
  "cms 0.2.3",
  "const-oid 0.9.6",
  "der 0.7.10",
+ "macho-ac",
  "memmap2",
  "pem-rfc7468 0.7.0",
  "plist",
@@ -1511,9 +1521,9 @@ checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 
 [[package]]
 name = "isideload"
-version = "0.6.4"
+version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8dfa79c8a03726544c1a5d01036a3fc2706b793d8827729a8c6eabe2ffe2de3c"
+checksum = "2fcbbe9e7027fc94abfc89d6e8d74c10c0fd9e4d77c767fd98102b69ac37e3dd"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm",
@@ -1534,6 +1544,7 @@ dependencies = [
  "plist-macro",
  "rand 0.8.8",
  "rcgen",
+ "regex",
  "reqwest",
  "reqwest-middleware",
  "ring",
@@ -1738,6 +1749,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
+name = "macho-ac"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4cceaab785285c00f8e7725c86b04407447231a4388e6d99943ddbdffd3ca48c"
+dependencies = [
+ "byteorder",
+ "thiserror",
+]
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1916,7 +1937,7 @@ dependencies = [
 [[package]]
 name = "nuvioz-installer-core"
 version = "3.1.0-alpha.2"
-source = "git+https://github.com/Zokaper/nuviozinstaller?rev=c8909c9d213bd0bee0b6a88af6b2442ebcf99f35#c8909c9d213bd0bee0b6a88af6b2442ebcf99f35"
+source = "git+https://github.com/Zokaper/nuviozinstaller?rev=5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8#5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8"
 dependencies = [
  "apple-codesign-quick",
  "base64 0.22.1",
@@ -1942,7 +1963,7 @@ dependencies = [
 [[package]]
 name = "nuvioz-signer"
 version = "3.1.0-alpha.2"
-source = "git+https://github.com/Zokaper/nuviozinstaller?rev=c8909c9d213bd0bee0b6a88af6b2442ebcf99f35#c8909c9d213bd0bee0b6a88af6b2442ebcf99f35"
+source = "git+https://github.com/Zokaper/nuviozinstaller?rev=5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8#5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8"
 dependencies = [
  "nuvioz-installer-core",
  "serde_json",
@@ -2435,6 +2456,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "regex"
+version = "1.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857"
+dependencies = [
+ "aho-corasick",
+ "memchr",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
+name = "regex-automata"
+version = "0.4.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
+dependencies = [
+ "aho-corasick",
+ "memchr",
+ "regex-syntax",
+]
+
+[[package]]
+name = "regex-syntax"
+version = "0.8.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
 name = "reqwest"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2486,6 +2536,7 @@ dependencies = [
  "async-trait",
  "http",
  "reqwest",
+ "serde",
  "thiserror",
  "tower-service",
 ]
