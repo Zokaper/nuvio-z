@@ -55,6 +55,22 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import androidx.compose.material3.CircularProgressIndicator
+import com.nuvio.app.core.debug.SigningTunnel
+import nuvio.composeapp.generated.resources.selfsign_connect_first
+import nuvio.composeapp.generated.resources.selfsign_connection_done
+import nuvio.composeapp.generated.resources.selfsign_connection_waiting
+import nuvio.composeapp.generated.resources.selfsign_connection_why
+import nuvio.composeapp.generated.resources.selfsign_localdevvpn_connect
+import nuvio.composeapp.generated.resources.selfsign_localdevvpn_open
+import nuvio.composeapp.generated.resources.selfsign_step_connection
+import nuvio.composeapp.generated.resources.selfsign_use_localdevvpn
+import nuvio.composeapp.generated.resources.selfsign_use_wireguard
+import nuvio.composeapp.generated.resources.selfsign_wireguard_add
+import nuvio.composeapp.generated.resources.selfsign_wireguard_add_button
+import nuvio.composeapp.generated.resources.selfsign_wireguard_get
+import nuvio.composeapp.generated.resources.selfsign_wireguard_get_button
+import nuvio.composeapp.generated.resources.selfsign_wireguard_turn_on
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.selfsign_account_heading
@@ -66,7 +82,6 @@ import nuvio.composeapp.generated.resources.selfsign_certs_title
 import nuvio.composeapp.generated.resources.selfsign_certs_unknown_tool
 import nuvio.composeapp.generated.resources.selfsign_code_label
 import nuvio.composeapp.generated.resources.selfsign_code_prompt
-import nuvio.composeapp.generated.resources.selfsign_connect_vpn_first
 import nuvio.composeapp.generated.resources.selfsign_daily_cover_body
 import nuvio.composeapp.generated.resources.selfsign_daily_intro
 import nuvio.composeapp.generated.resources.selfsign_done_set_up
@@ -114,7 +129,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The first thing a self-signing build shows, over everything (the account sign-in included) until it is done on
- * this iPhone: save the Apple Account Nuvio Z renews itself with, then set up the daily refresh. "Later" hides it
+ * this iPhone: get the VPN that leads back to it, save the Apple Account Nuvio Z renews itself with, then set up the daily refresh. "Later" hides it
  * until the next launch; done is remembered per device (see `SelfSigningPlatform.automationSetUp`). Presented by
  * SelfSigning.swift (`selfSigningSetup()`). The rest of the feature is the "Keep Nuvio Z working" settings page.
  */
@@ -129,23 +144,28 @@ internal fun SelfSigningSetupScreen(platform: SelfSigningPlatform, onClose: () -
             Text(stringResource(Res.string.selfsign_title), fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text(stringResource(Res.string.selfsign_intro))
 
-            StepHeading(1, stringResource(Res.string.selfsign_step_account), done = saved != null)
+            val connection = rememberConnection(platform)
+            StepHeading(1, stringResource(Res.string.selfsign_step_connection), done = connection.made)
+            ConnectionSetup(platform, connection)
+
+            StepHeading(2, stringResource(Res.string.selfsign_step_account), done = saved != null)
             val account = saved
             if (account != null) {
                 Text(stringResource(Res.string.selfsign_saved_on_iphone, account), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (!connection.made) {
+                Text(stringResource(Res.string.selfsign_connect_first), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(stringResource(Res.string.selfsign_connect_vpn_first), fontSize = 14.sp)
                 AppleAccountRenewal(platform, onRenewed = { saved = platform.savedAccount() })
             }
 
-            StepHeading(2, stringResource(Res.string.selfsign_step_daily), done = false)
+            StepHeading(3, stringResource(Res.string.selfsign_step_daily), done = false)
             Text(stringResource(Res.string.selfsign_daily_cover_body))
             val uriHandler = LocalUriHandler.current
             OutlinedButton(onClick = { uriHandler.openUri("shortcuts://") }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(Res.string.selfsign_open_shortcuts))
             }
             var showHere by remember { mutableStateOf(false) }
-            if (showHere) DailyRefreshSteps()
+            if (showHere) DailyRefreshSteps(connection.tunnel)
             else TextButton(onClick = { showHere = true }) { Text(stringResource(Res.string.selfsign_show_steps_here)) }
 
             Button(
@@ -163,10 +183,87 @@ internal fun SelfSigningSetupScreen(platform: SelfSigningPlatform, onClose: () -
     }
 }
 
+/** Which VPN is used and whether it has answered, asked again and again while a screen shows it. */
+internal class SigningConnection(tunnel: SigningTunnel) {
+    var tunnel by mutableStateOf(tunnel)
+    /** Null until the first answer. */
+    var up by mutableStateOf<Boolean?>(null)
+    /** It worked once while this was on screen. The VPN may be off again by the time the person reads on. */
+    var made by mutableStateOf(false)
+}
+
+@Composable
+internal fun rememberConnection(platform: SelfSigningPlatform): SigningConnection {
+    val connection = remember { SigningConnection(platform.tunnel()) }
+    LaunchedEffect(connection.tunnel) {
+        while (true) {
+            val up = platform.vpnReachable()
+            connection.up = up
+            if (up) connection.made = true
+            delay(if (up) 5_000 else 1_000)
+        }
+    }
+    return connection
+}
+
+/** Getting the VPN that leads back to this iPhone: WireGuard with Nuvio Z's own file, or LocalDevVPN for who still has it. */
+@Composable
+internal fun ConnectionSetup(platform: SelfSigningPlatform, connection: SigningConnection) {
+    val uriHandler = LocalUriHandler.current
+    var problem by remember { mutableStateOf<String?>(null) }
+    fun use(tunnel: SigningTunnel) { platform.useTunnel(tunnel); connection.tunnel = tunnel; connection.up = null }
+    Text(stringResource(Res.string.selfsign_connection_why), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SigningSection {
+        when (connection.tunnel) {
+            SigningTunnel.WireGuard -> {
+                Text(stringResource(Res.string.selfsign_wireguard_get))
+                OutlinedButton(onClick = { uriHandler.openUri(WIREGUARD_IN_APP_STORE) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.selfsign_wireguard_get_button))
+                }
+                Text(stringResource(Res.string.selfsign_wireguard_add), modifier = Modifier.padding(top = 8.dp))
+                Button(onClick = { problem = platform.shareWireGuardFile() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.selfsign_wireguard_add_button))
+                }
+                problem?.let { Text(stringResource(Res.string.selfsign_err_other, it), color = MaterialTheme.colorScheme.error) }
+                Text(stringResource(Res.string.selfsign_wireguard_turn_on, connection.tunnel.vpnName), modifier = Modifier.padding(top = 8.dp))
+            }
+            SigningTunnel.LocalDevVpn -> {
+                Text(stringResource(Res.string.selfsign_localdevvpn_connect))
+                OutlinedButton(onClick = { uriHandler.openUri("localdevvpn://") }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.selfsign_localdevvpn_open))
+                }
+            }
+        }
+        ConnectionStatus(connection.up == true)
+    }
+    if (connection.tunnel == SigningTunnel.LocalDevVpn) {
+        TextButton(onClick = { use(SigningTunnel.WireGuard) }) { Text(stringResource(Res.string.selfsign_use_wireguard)) }
+    } else if (remember { platform.localDevVpnInstalled() }) {
+        TextButton(onClick = { use(SigningTunnel.LocalDevVpn) }) { Text(stringResource(Res.string.selfsign_use_localdevvpn)) }
+    }
+}
+
+private const val WIREGUARD_IN_APP_STORE = "https://apps.apple.com/app/wireguard/id1441195209"
+
+@Composable
+private fun ConnectionStatus(up: Boolean) {
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (up) {
+            Box(Modifier.size(20.dp).background(Done, CircleShape), contentAlignment = Alignment.Center) {
+                Text("✓", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        } else {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(if (up) Res.string.selfsign_connection_done else Res.string.selfsign_connection_waiting), fontWeight = FontWeight.SemiBold)
+    }
+}
+
 @Composable
 private fun StepHeading(n: Int, title: String, done: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(28.dp).background(if (done) Color(0xFF34C759) else Accent, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(28.dp).background(if (done) Done else Accent, CircleShape), contentAlignment = Alignment.Center) {
             Text(if (done) "✓" else "$n", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
         Spacer(Modifier.width(10.dp))
@@ -337,7 +434,7 @@ private fun CertificateChooser(list: List<JsonObject>, platform: SelfSigningPlat
  * The drawn screens keep iOS's own English labels, like the installer's pictures: they show the phone, not our text.
  */
 @Composable
-internal fun DailyRefreshSteps() {
+internal fun DailyRefreshSteps(tunnel: SigningTunnel) {
     val uriHandler = LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(Res.string.selfsign_daily_intro))
@@ -352,12 +449,12 @@ internal fun DailyRefreshSteps() {
         )
         GuideStep(4, stringResource(Res.string.selfsign_guide_4), MockScreen("Get Started", listOf(MockRow("Create New Shortcut", highlight = true))))
         GuideStep(
-            5, stringResource(Res.string.selfsign_guide_5),
-            MockScreen("New automation", listOf(MockRow("Connect to LocalDevVPN", highlight = true), MockRow("Refresh Nuvio Z", highlight = true))),
+            5, stringResource(Res.string.selfsign_guide_5, tunnel.vpnName),
+            MockScreen("New automation", listOf(MockRow("Connect to ${tunnel.vpnName}", highlight = true), MockRow("Refresh Nuvio Z", highlight = true))),
         )
         GuideStep(
-            6, stringResource(Res.string.selfsign_guide_6),
-            MockScreen("New automation", listOf(MockRow("Connect to LocalDevVPN"), MockRow("Refresh Nuvio Z"), MockRow("Disconnect from LocalDevVPN", highlight = true))),
+            6, stringResource(Res.string.selfsign_guide_6, tunnel.vpnName),
+            MockScreen("New automation", listOf(MockRow("Connect to ${tunnel.vpnName}"), MockRow("Refresh Nuvio Z"), MockRow("Disconnect from ${tunnel.vpnName}", highlight = true))),
         )
         Text(stringResource(Res.string.selfsign_guide_footer), fontSize = 13.sp)
     }
@@ -369,6 +466,7 @@ private data class MockScreen(val title: String, val rows: List<MockRow>)
 
 private val IosBlue = Color(0xFF0A84FF)
 private val Accent = Color(0xFF8F78FF)
+private val Done = Color(0xFF34C759)
 
 /** One step: its number, what to do, and the iOS screen drawn small with the thing to tap ringed. */
 @Composable
@@ -431,7 +529,7 @@ internal suspend fun describeRenew(json: String, platform: SelfSigningPlatform):
             "codeNeeded" -> getString(Res.string.selfsign_err_code_needed)
             "refused" -> getString(Res.string.selfsign_err_refused)
             "wrongPassword" -> getString(Res.string.selfsign_err_wrong_password)
-            "network" -> getString(Res.string.selfsign_err_vpn)
+            "network" -> getString(Res.string.selfsign_err_vpn, platform.tunnel().vpnName)
             "identityRejected" -> getString(Res.string.selfsign_err_identity)
             "otherAccount" -> getString(Res.string.selfsign_err_other_account)
             "needsRepair" -> getString(Res.string.selfsign_err_needs_repair)

@@ -3,10 +3,12 @@ package com.nuvio.app.features.updater
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.debug.SelfSigningSpike
 import com.nuvio.app.core.debug.selfSigningActive
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -90,7 +92,7 @@ actual object AppUpdaterPlatform {
             return Result.failure(IllegalStateException(getString(Res.string.updates_ios_no_account)))
         }
         if (!platform.vpnReachable()) {
-            return Result.failure(IllegalStateException(getString(Res.string.updates_ios_connect_vpn)))
+            return Result.failure(IllegalStateException(getString(Res.string.updates_ios_connect_vpn, withContext(Dispatchers.Main) { platform.tunnel() }.vpnName)))
         }
         onProgress(AppUpdateInstallStage.Download, 0f)
         val raw = coroutineScope {

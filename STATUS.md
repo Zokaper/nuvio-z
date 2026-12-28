@@ -11,6 +11,19 @@ the profiles they hold (`sign_with_installed`, never run on an iPhone).
 Proven 2026-12-28 from the PC: a whole sign-in with a code, signing and installing Debug 132 on the iPhone 14 Pro, and Repair with the
 installer 3.1.0-alpha.2, published the same day. Not yet: renewing from inside the app (Debug 133 is the first build with the new signer and is on that iPhone).
 
+## Self-renewal without LocalDevVPN (2026-12-28, for the next release)
+
+The maintainer decided it: the next release ships renewal that works for people who never had LocalDevVPN, through the App Store's WireGuard app and
+the small server inside Nuvio Z (nuviozinstaller `core/src/loopback.rs`). First in Debug 134.
+- Set-up cover: a new first step, "Connect this iPhone to itself" (`ConnectionSetup`): get WireGuard, "Add to WireGuard" (share sheet), turn `NuvioZ`
+  on; it says Connected by itself, and only then asks for the Apple Account. The same page opens from the VPN row in Settings › Keep Nuvio Z working.
+- `SigningTunnel` is which VPN this iPhone uses: what the person chose (`nzs.tunnel`), else LocalDevVPN if it is installed and no WireGuard file was
+  made, else WireGuard. Every text, the daily-refresh pictures and the update banner name that one. Nothing changes for LocalDevVPN users.
+- The installer's steps for it are on nuviozinstaller `claude/wireguard-renewal`, unpublished: publish them with this release, not before.
+- **The tunnel has never run on an iPhone.** To prove, in this order: connect, renew by hand, renew from Shortcuts with the app closed.
+- WireGuard is not in the App Store of China; such people still need Repair every 7 days.
+- `SelfSigningRenderHarness` draws the set-up cover without an iPhone.
+
 ## Real-use testing (2026-12-28)
 
 `lab/real.mjs` drives the published Debug app on the real servers with the debug account; `lab/REAL.md` is the guide for the testers, one per device.
@@ -177,7 +190,7 @@ evidence.** A friend's iPhone could not renew and was told the account was wrong
   keeps its old expiry, so `settleUpdate` compares the version as well.
 - Server addresses and client info for Apple's sign-in come from the installer repository's `signing.json` on `main`.
 - **LocalDevVPN is off the App Store** since about 2026-12-09. Phones that have it are fine; a new iPhone cannot set up
-  self-renewal until there is another way in. The maintainer has to decide (WireGuard with a server inside the app).
+  self-renewal until there is another way in: WireGuard, see "Self-renewal without LocalDevVPN" at the top.
 - Nothing here has run on an iPhone yet.
 - Debug **126** has it without the upstream sync. Merged into `claude/upstream-sync-2026-12`; debug **127** is the first with both.
 - Debug **128** adds two shared fixes found by running the desktop app (2026-12-25): Undo after an automatic switch no longer runs out
@@ -205,7 +218,7 @@ evidence.** A friend's iPhone could not renew and was told the account was wrong
     `unattended`). A quality the viewer tapped is still asked about.
   - **A removal from Continue Watching could come back** if the store was reopened while it was being saved (`loadFromDisk`).
   - Developer row "Use WireGuard instead of LocalDevVPN" (iPhone, debug): hands over a set-up file and renews through a server inside Nuvio Z
-    (`Zokaper/nuviozinstaller` `claude/wireguard-renewal`). **Never run on an iPhone.** The real set-up screens still need a design.
+    (`Zokaper/nuviozinstaller` `claude/wireguard-renewal`). **Never run on an iPhone.** Replaced by real screens in Debug 134.
   - **"Try again" opened the same dead links**, so it could not help when all of them had died at once, for example
     after the IP address changed. It asks for fresh ones now (`PlaybackLinkAges.noteExpired`).
   - **Watch data is saved one at a time, and never while a profile is loading** (`persist` in both repositories). Two saves at once could end

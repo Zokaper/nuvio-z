@@ -48,6 +48,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.rounded.VpnKey
+import com.nuvio.app.core.debug.SigningTunnel
+import nuvio.composeapp.generated.resources.selfsign_step_connection
+import nuvio.composeapp.generated.resources.selfsign_vpn_in_wireguard
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.selfsign_checking
@@ -75,7 +80,6 @@ import nuvio.composeapp.generated.resources.selfsign_trigger_app
 import nuvio.composeapp.generated.resources.selfsign_trigger_background
 import nuvio.composeapp.generated.resources.selfsign_trigger_open
 import nuvio.composeapp.generated.resources.selfsign_trigger_shortcut
-import nuvio.composeapp.generated.resources.selfsign_vpn
 import nuvio.composeapp.generated.resources.selfsign_vpn_connected
 import nuvio.composeapp.generated.resources.selfsign_vpn_not_connected
 import androidx.compose.foundation.text.KeyboardOptions
@@ -105,7 +109,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings › Keep Nuvio Z working (iPhone builds that sign themselves only): when this copy stops opening, the last
- * renewal, LocalDevVPN, renewing by hand, the daily refresh, and help (a report to send, resetting the sign-in).
+ * renewal, the VPN it needs, renewing by hand, the daily refresh, and help (a report to send, resetting the sign-in).
  * Debug builds add a Developer section with the update test and the route probe; those strings stay literal, like
  * the other debug rows. The launch set-up shares its pieces from SelfSigningSetup.kt.
  */
@@ -128,6 +132,8 @@ private fun SigningStatus(platform: SelfSigningPlatform, isTablet: Boolean) {
     val generation = SigningStatusRefresh.generation
     val until by produceState<String?>(null, generation) { value = platform.signedUntilLabel() }
     val vpn by produceState<Boolean?>(null, generation) { value = platform.vpnReachable() }
+    val tunnel = remember(generation) { platform.tunnel() }
+    var showConnection by remember { mutableStateOf(false) }
     val last = remember(generation) { describeLast(platform) }
     val lastText by produceState<String?>(null, last) { value = last() }
     val checking = stringResource(Res.string.selfsign_checking)
@@ -150,15 +156,41 @@ private fun SigningStatus(platform: SelfSigningPlatform, isTablet: Boolean) {
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
-                title = stringResource(Res.string.selfsign_vpn),
+                title = if (tunnel == SigningTunnel.WireGuard) stringResource(Res.string.selfsign_vpn_in_wireguard, tunnel.vpnName) else tunnel.vpnName,
                 description = when (vpn) {
                     true -> stringResource(Res.string.selfsign_vpn_connected)
                     false -> stringResource(Res.string.selfsign_vpn_not_connected)
                     null -> checking
                 },
+                icon = Icons.Rounded.VpnKey,
                 isTablet = isTablet,
-                onClick = { SigningStatusRefresh.bump() },
+                onClick = { showConnection = true },
             )
+        }
+    }
+    if (showConnection) {
+        val close = { showConnection = false; SigningStatusRefresh.bump() }
+        SigningGuideDialog(stringResource(Res.string.selfsign_step_connection), onClose = close) {
+            ConnectionSetup(platform, rememberConnection(platform))
+            Spacer(Modifier.size(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SigningGuideDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close)) }
+                }
+                content()
+            }
         }
     }
 }
@@ -200,23 +232,12 @@ private fun DailyRefreshSection(platform: SelfSigningPlatform, isTablet: Boolean
         }
     }
     if (showGuide) {
-        Dialog(onDismissRequest = { showGuide = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(
-                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(Res.string.selfsign_set_up_daily), fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { showGuide = false }) { Text(stringResource(Res.string.action_close)) }
-                    }
-                    DailyRefreshSteps()
-                    Button(onClick = { platform.markAutomationSetUp(true); automation = true; showGuide = false }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(Res.string.selfsign_done_set_up))
-                    }
-                    Spacer(Modifier.size(24.dp))
-                }
+        SigningGuideDialog(stringResource(Res.string.selfsign_set_up_daily), onClose = { showGuide = false }) {
+            DailyRefreshSteps(platform.tunnel())
+            Button(onClick = { platform.markAutomationSetUp(true); automation = true; showGuide = false }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.selfsign_done_set_up))
             }
+            Spacer(Modifier.size(24.dp))
         }
     }
 }
@@ -355,7 +376,6 @@ private fun SigningDeveloperTools(platform: SelfSigningPlatform, isTablet: Boole
     var updateUrl by remember { mutableStateOf("") }
     var updateSha by remember { mutableStateOf("") }
     val updateIpa = remember { platform.updateTestIpa() }
-    var wireGuard by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(running) {
         while (running) {
             progress = platform.updateProgress()?.let(::parseSigningJson)?.let { p ->
@@ -402,17 +422,8 @@ private fun SigningDeveloperTools(platform: SelfSigningPlatform, isTablet: Boole
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
-                title = "Use WireGuard instead of LocalDevVPN",
-                description = wireGuard ?: if (platform.wireGuardSetUp()) "File made on this iPhone. In WireGuard turn NuvioZ on, then Reach this iPhone. Tap to share the file again."
-                else "For an iPhone that can't get LocalDevVPN. Install WireGuard, tap here, choose WireGuard, then turn NuvioZ on there.",
-                icon = Icons.Rounded.Link,
-                isTablet = isTablet,
-                onClick = { wireGuard = platform.shareWireGuardFile()?.let { "Didn't work: $it" } },
-            )
-            SettingsGroupDivider(isTablet = isTablet)
-            SettingsNavigationRow(
                 title = "Reach this iPhone",
-                description = probe ?: "Connects through LocalDevVPN or WireGuard by both routes and lists the apps.",
+                description = probe ?: "Connects through the VPN by both routes and lists the apps.",
                 icon = Icons.Rounded.Router,
                 isTablet = isTablet,
                 onClick = { probe = "Connecting…"; scope.launch { probe = describeProbe(platform.probe()) } },

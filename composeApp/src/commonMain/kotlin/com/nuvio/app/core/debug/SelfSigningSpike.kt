@@ -11,8 +11,21 @@ internal object SelfSigningSpike {
     var platform: SelfSigningPlatform? = null
 }
 
+/** The VPN app that leads back to this iPhone. Apple removed LocalDevVPN from the App Store in December 2026. */
+internal enum class SigningTunnel(
+    /** What the VPN is called in Shortcuts, and in WireGuard's own list (`TUNNEL_NAME` in the signer). */
+    val vpnName: String,
+) { LocalDevVpn("LocalDevVPN"), WireGuard("NuvioZ") }
+
 internal interface SelfSigningPlatform {
-    /** Connects to the phone through LocalDevVPN by both routes and lists its apps. */
+    /** What this iPhone uses: what the person chose, else LocalDevVPN where it is installed, else WireGuard. Main thread. */
+    fun tunnel(): SigningTunnel
+
+    fun useTunnel(tunnel: SigningTunnel)
+
+    fun localDevVpnInstalled(): Boolean
+
+    /** Connects to the phone through the VPN by both routes and lists its apps. */
     suspend fun probe(): String
 
     /** This app's bundle ids and when the profile embedded in it expires. Reads the bundle only. */
@@ -30,16 +43,13 @@ internal interface SelfSigningPlatform {
     /** The same with the time ("25 Oct 2026, 04:00"). */
     fun localDateTime(iso: String): String?
 
-    /** The newest profile the phone has installed for each of this app's bundle ids, over LocalDevVPN. */
+    /** The newest profile the phone has installed for each of this app's bundle ids, over the VPN. */
     suspend fun installedProfiles(): String
 
-    /** Whether this iPhone was ever given a file for the WireGuard app, the way in without LocalDevVPN. */
-    fun wireGuardSetUp(): Boolean
-
-    /** Makes that file and opens the share sheet, where WireGuard takes it. Call on the main thread. Null, or what went wrong. */
+    /** Makes this iPhone's file for the WireGuard app and opens the share sheet, where WireGuard takes it. Call on the main thread. Null, or what went wrong. */
     fun shareWireGuardFile(): String?
 
-    /** Whether LocalDevVPN's address answers right now (a quick connect, no Apple). */
+    /** Whether the phone answers through the VPN right now (a quick connect, no Apple). */
     suspend fun vpnReachable(): Boolean
 
     /**

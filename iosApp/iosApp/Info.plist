@@ -66,6 +66,7 @@
 		<string>vlc-x-callback</string>
 		<string>outplayer</string>
 		<string>open-vidhub</string>
+		<string>localdevvpn</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

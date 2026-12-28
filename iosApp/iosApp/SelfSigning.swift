@@ -56,12 +56,12 @@ enum SelfSigningBackground {
     }
 }
 
-/// "Refresh Nuvio Z" in Shortcuts. Runs in the background without opening the app; LocalDevVPN has to be connected
-/// (the daily shortcut connects it first with Set VPN).
+/// "Refresh Nuvio Z" in Shortcuts. Runs in the background without opening the app; the VPN has to be on
+/// (the daily shortcut turns it on first with Set VPN).
 @available(iOS 16.0, *)
 struct RefreshNuvioZIntent: AppIntent {
     static var title: LocalizedStringResource = "Refresh Nuvio Z"
-    static var description = IntentDescription("Renews Nuvio Z’s 7-day signature so it keeps opening. Connect LocalDevVPN first.")
+    static var description = IntentDescription("Renews Nuvio Z’s 7-day signature so it keeps opening. Turn on its VPN first.")
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {

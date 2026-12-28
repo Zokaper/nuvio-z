@@ -175,7 +175,12 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         }
     }
 
-    override fun wireGuardSetUp(): Boolean = nzs_wireguard_set_up()
+    override fun localDevVpnInstalled(): Boolean = NSURL.URLWithString("localdevvpn://")?.let { UIApplication.sharedApplication.canOpenURL(it) } == true
+
+    override fun tunnel(): SigningTunnel = SigningTunnel.entries.firstOrNull { it.name == defaults.stringForKey("nzs.tunnel") }
+        ?: if (!nzs_wireguard_set_up() && localDevVpnInstalled()) SigningTunnel.LocalDevVpn else SigningTunnel.WireGuard
+
+    override fun useTunnel(tunnel: SigningTunnel) = defaults.setObject(tunnel.name, "nzs.tunnel")
 
     /** The file holds a private key, so it is only on disk while the share sheet is open. */
     override fun shareWireGuardFile(): String? {
@@ -209,7 +214,7 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
 
     override suspend fun refreshSaved(trigger: String): String {
         val account = SelfSigningKeychain.read()
-        // The daily automation connects LocalDevVPN one action earlier; give the tunnel up to 10 s to come up.
+        // The daily automation turns the VPN on one action earlier; give the tunnel up to 10 s to come up.
         if (account != null && trigger == "shortcut") {
             for (attempt in 1..10) {
                 if (vpnReachable()) break
@@ -358,7 +363,7 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
                 return@launch
             }
             if (!vpnReachable()) {
-                NuvioToastController.show(getString(Res.string.selfsign_toast_connect_vpn, days), durationMillis = 8_000)
+                NuvioToastController.show(getString(Res.string.selfsign_toast_connect_vpn, withContext(Dispatchers.Main) { tunnel() }.vpnName, days), durationMillis = 8_000)
                 defaults.setDouble(0.0, "nzs.openCheckAt")
                 return@launch
             }
@@ -431,7 +436,7 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         lines += "This copy's own signature (embedded profile): expires ${day(status?.str("expires"))}; bundle ids ${status?.get("bundleIds")?.let { (it as? JsonArray)?.size } ?: 0}"
 
         val vpn = vpnReachable()
-        lines += "VPN reachable: ${if (vpn) "yes" else "no"} (${if (wireGuardSetUp()) "WireGuard file made here" else "LocalDevVPN"})"
+        lines += "VPN reachable: ${if (vpn) "yes" else "no"} (${withContext(Dispatchers.Main) { tunnel() }}, WireGuard file ${if (nzs_wireguard_set_up()) "made" else "not made"})"
         if (vpn) {
             val probe = obj(probe())
             val routes = probe?.get("probe")?.jsonObject?.get("routes") as? JsonArray
