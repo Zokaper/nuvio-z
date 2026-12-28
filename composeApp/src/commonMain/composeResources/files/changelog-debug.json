@@ -273,6 +273,10 @@
     {
       "build": 131,
       "text": "The faults from the big test are fixed: places and marks reach your account again after an outage, a broken connection no longer ends a film or empties the source list, and downloads carry on after being closed. A paused film also stays paused when its source is replaced, and a source with sound but no picture is swapped for another."
+    },
+    {
+      "build": 132,
+      "text": "More from the iPhone tests: a paused film keeps its place and stays paused when its source is replaced, an endless spinner or an endless \"Starting playback\" now moves on to the next source, and a closing player no longer empties the next one's source list."
     }
   ]
 }
