@@ -2,15 +2,20 @@ Last updated: 2026-12-28
 
 ## The five faults noted earlier (2026-12-28, Debug 131)
 
-Checked against the code of the day and in the lab. The new tests failed on the Windows build before and pass on Windows and the S20+ now; **not yet on the iPhone**.
+Checked against the code of the day and in the lab. The new tests failed on the Windows build before and pass on Windows and the S20+ now; the iPhone is below.
 
 - **A paused film stays paused when its source is replaced** (`paused-stays-paused`). Every new source started by itself, also a silently renewed link.
   `sourceReplacedForVideoId` says that the app, not the viewer, changed the source; `FailoverResume` carries the pause to a player opened anew.
   A source picked by hand still starts, and in a party the party decides.
+  **On the iPhone it stood at 0:00 on a slow line** (Debug 131, 3 of 3 on 2026-12-28; never on a good or shaky one). Paused and still opening was reported as
+  "not loading", so the resume seek went out before mpv could take it, and it is sent once. `isPlayerLoading` includes `isOpeningFile` now. **Not in a
+  published build and not tried on the iPhone yet.** Android and Windows give the place with the file itself.
 - **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
   `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
   ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
 - **The download button** is read out as "Download", and as "Queued" while it waits (`download-button`). That it stays on "Downloading" was not seen again.
+- S20+ on the code of 131: all three and `source-goes-silent` passed on good, slow, shaky and lossy lines (15 of 15; downloads are not run on the slow
+  one). iPhone 131: `no-picture` and `source-goes-silent` passed on a good and a slow line; the rest is open, the phone's test service got stuck.
 - Desktop only: Start with Windows, and the freeze at the start. See desktop `STATUS.md`.
 - Known and left: on Android the play button of a headset does nothing right after a paused film got a new source; the one on the screen works. Android gives
   the button to the player that last made a sound.

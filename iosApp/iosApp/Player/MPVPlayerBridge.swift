@@ -1310,7 +1310,9 @@ final class MPVPlayerViewController: UIViewController {
         cacheBufferingState = snapshot.cacheBuffering
         videoWidth = snapshot.videoWidth
         videoHeight = snapshot.videoHeight
-        isPlayerLoading = (snapshot.idle && !snapshot.paused && !snapshot.ended) ||
+        // A file that is still opening counts as loading while paused too. Reported as ready, it was sent
+        // the resume seek before mpv could take one, and the film stood at its beginning.
+        isPlayerLoading = isOpeningFile || (snapshot.idle && !snapshot.paused && !snapshot.ended) ||
             snapshot.seeking || snapshot.pausedForCache
         isPlayerPlaying = !snapshot.paused && !snapshot.idle && !snapshot.ended
 
