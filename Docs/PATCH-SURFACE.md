@@ -673,6 +673,7 @@ its factory wrapped in `RedirectMemoryDataSourceFactory` (`RedirectMemoryDataSou
 `PlaybackUrlCredentials.kt`, `PlayerCredentialRefresh.kt`, `PlayerReplacementSource.kt` and `PrematureEndOfStreamGuard.kt` (`PlayerSeekLog`).
 Seams in upstream files:
 - `StreamsRepository.kt`, `PlayerStreamsRepository.kt`: note when a link was handed out.
+- `PlayerStreamsRepository.kt`, `PlayerScreenRuntimeEffects.kt`: `playerOpened` / `playerClosed` instead of a bare `clearAll` (`PlayerScreenTurns.kt`, 2026-12-28).
 - `PlayerScreenRuntimeEffects.kt`: a same-address answer is reopened, and the error waits up to 4 s when another source is taking over.
 - `PlayerScreenRuntimeState.kt`, `PlayerScreenRuntimeUi.kt`: the renewal budget and its refund.
 - `PlayerEngine.kt`: `PlayerEngineController.seekLog`. `PlayerEngine.android.kt` (libmpv) and `PlayerEngine.ios.kt` log every seek; on

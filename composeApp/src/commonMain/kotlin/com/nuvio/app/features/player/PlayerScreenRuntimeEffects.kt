@@ -909,7 +909,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     DisposableEffect(Unit) {
-        PlayerStreamsRepository.pauseSearchForPlayback()
+        val streamsTurn = PlayerStreamsRepository.playerOpened()
         onDispose {
             args.launchId?.let { launchId ->
                 PlayerLaunchStore.update(launchId) { currentLaunch(it) }
@@ -921,7 +921,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             playerController?.clearNowPlayingInfo()
             P2pStreamingEngine.shutdown()
             cancelNextEpisodePreload()
-            PlayerStreamsRepository.clearAll()
+            PlayerStreamsRepository.playerClosed(streamsTurn)
         }
     }
 }

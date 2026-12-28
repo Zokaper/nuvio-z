@@ -54,6 +54,8 @@ object PlayerStreamsRepository {
     private val log = Logger.withTag("PlayerStreamsRepo")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val screens = PlayerScreenTurns()
+
     // source panel
     private val _sourceState = MutableStateFlow(StreamsUiState())
     val sourceState: StateFlow<StreamsUiState> = _sourceState.asStateFlow()
@@ -215,7 +217,19 @@ object PlayerStreamsRepository {
         _episodeStreamsState.value = StreamsUiState()
     }
 
-    fun clearAll() {
+    /** A player came on screen. Its answer goes back to [playerClosed]. */
+    fun playerOpened(): Int {
+        if (screens.isTaken) clearAll() // what the player before it left behind
+        pauseSearchForPlayback()
+        return screens.take()
+    }
+
+    /** That player is gone. Clears everything, unless the next player is already here: then this is its search now. */
+    fun playerClosed(turn: Int) {
+        if (screens.giveBack(turn)) clearAll()
+    }
+
+    private fun clearAll() {
         PluginRepository.setLocalPluginSearchPaused(true)
         sourceJob?.cancel()
         sourceBadges?.cancel()

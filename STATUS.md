@@ -10,6 +10,11 @@ Checked against the code of the day and in the lab. The new tests failed on the 
   **On the iPhone it stood at 0:00 on a slow line** (Debug 131, 3 of 3 on 2026-12-28; never on a good or shaky one). Paused and still opening was reported as
   "not loading", so the resume seek went out before mpv could take it, and it is sent once. `isPlayerLoading` includes `isOpeningFile` now. **Not in a
   published build and not tried on the iPhone yet.** Android and Windows give the place with the file itself.
+  The iPhone keeps the place since `4d2ecbc35` (3 of 3 on the slow line, 2026-12-28).
+- **"None of these sources would play" although the next source only needed a fresh link** (`paused-stays-paused` on the iPhone's slow line, 3 of 3 on
+  2026-12-28, shared code). The player that was closing cleared the shared source search the next player had just started. `PlayerScreenTurns`: only the
+  last player to come on screen clears it. **Not tried on a device yet.** `P2pStreamingEngine.shutdown()` stands in the same place and could do the same
+  to a torrent the next player opens; never seen, not changed.
 - **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
   `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
   ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
