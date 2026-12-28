@@ -41,7 +41,12 @@ alphabetical order; an empty month has no grid; nothing hints at star ratings. i
 Watch"; the audio panel covers the controls; in landscape the Sources header leaves room for one source; Social shows a letter instead of the avatar.
 Still to try: one person on two devices, Watch Together on the real servers, star ratings, library filters, chapters.
 
-## Release build of the iPhone app (2026-12-28): links, not tried on a phone yet
+## Release build of the iPhone app (2026-12-28): runs on the iPhone 14 Pro
+
+As the lab app (`ca29626f3`), 29 playback, track, title and starting tests: 26 passed at once. `source-goes-silent` passed on two later runs (the PC
+was busy the first time). `notice-clip` needs the fix that came after this build. `subtitles-broken` fails only because a release build writes no log and
+the message is gone before a phone hands its screen over: pictures show "Couldn't load these subtitles. Try others." Speed is not compared yet, and
+the lab app on that iPhone is still this release build.
 
 `linkReleaseFrameworkIosArm64` ran out of memory in the compiler's `DevirtualizationAnalysis`, on GitHub's 14G Intel Mac: at 12G after 40 minutes
 (run 52265725602), at 13G with the compacting collector after 3 h 34 (52312291537), and 20G swapped until the machine stopped answering (52274821883).
