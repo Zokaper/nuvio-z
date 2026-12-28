@@ -4,8 +4,10 @@ Last updated: 2026-12-28
 
 Since 2026-12-26 Apple refuses every sign-in that does not name its app and give a serial number, in every sideloading
 tool. The signer is now pinned to `5c7e7cab` (isideload 1.0.2), which Apple takes again; the story is in nuviozinstaller's
-`STATUS.md`. **Every iPhone needs one renewal by hand, with a code from Apple, after this update,** and an iPhone on an
-older build cannot sign in to get it: it updates with the profiles it already holds (`sign_with_installed`), or by Repair.
+`STATUS.md`. **Every iPhone needs one renewal by hand, with a code from Apple, after this update.** An iPhone on the released app
+(signer `c3595229`) can neither renew nor update itself, so it stops opening up to 7 days after its last renewal and needs
+Repair from an installer with the same fix, which is not released. Debug builds with signer `c8909c9` can still update with
+the profiles they hold (`sign_with_installed`, never run on an iPhone).
 Not proven yet: a whole sign-in, install and renewal with the new signer.
 
 ## Real-use testing (2026-12-28)
