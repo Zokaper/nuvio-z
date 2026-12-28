@@ -52,6 +52,9 @@ internal interface SelfSigningPlatform {
     /** Whether the phone answers through the VPN right now (a quick connect, no Apple). */
     suspend fun vpnReachable(): Boolean
 
+    /** The same through [tunnel] itself: with WireGuard, LocalDevVPN being on doesn't count. */
+    suspend fun reachableThrough(tunnel: SigningTunnel): Boolean
+
     /**
      * Renews this app the way SideStore does (Apple sign-in, fresh profiles installed on the phone), waiting for a
      * person: Apple's code is answered through [waitingForCode] and [answerCode]. A null [password] means the saved

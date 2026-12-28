@@ -3896,7 +3896,7 @@
     <string name="selfsign_use_wireguard">Use WireGuard instead</string>
     <string name="selfsign_use_localdevvpn">Use LocalDevVPN instead</string>
     <string name="selfsign_connection_waiting">Waiting for the connection…</string>
-    <string name="selfsign_connection_done">Connected. Leave it on until you’ve renewed below.</string>
+    <string name="selfsign_connection_done">Connected. Leave it on until you’ve renewed.</string>
     <string name="selfsign_connect_first">Do step 1 first.</string>
     <string name="selfsign_step_daily">The daily refresh</string>
     <string name="selfsign_daily_cover_body">One Shortcuts automation renews Nuvio Z every day. Make it in the Shortcuts app while you follow the installer on your computer: its last screens show every tap. Then come back and tap Done.</string>

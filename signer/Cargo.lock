@@ -1937,7 +1937,7 @@ dependencies = [
 [[package]]
 name = "nuvioz-installer-core"
 version = "3.1.0-alpha.2"
-source = "git+https://github.com/Zokaper/nuviozinstaller?rev=5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8#5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8"
+source = "git+https://github.com/Zokaper/nuviozinstaller?rev=37323d78bd1eb07c5f99724a7750f1f1496db59b#37323d78bd1eb07c5f99724a7750f1f1496db59b"
 dependencies = [
  "apple-codesign-quick",
  "base64 0.22.1",
@@ -1963,7 +1963,7 @@ dependencies = [
 [[package]]
 name = "nuvioz-signer"
 version = "3.1.0-alpha.2"
-source = "git+https://github.com/Zokaper/nuviozinstaller?rev=5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8#5c7e7cab36dd24427c2d52041cdcfcc0fefdacc8"
+source = "git+https://github.com/Zokaper/nuviozinstaller?rev=37323d78bd1eb07c5f99724a7750f1f1496db59b#37323d78bd1eb07c5f99724a7750f1f1496db59b"
 dependencies = [
  "nuvioz-installer-core",
  "serde_json",

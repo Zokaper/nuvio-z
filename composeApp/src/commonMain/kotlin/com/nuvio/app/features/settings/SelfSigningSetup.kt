@@ -197,7 +197,7 @@ internal fun rememberConnection(platform: SelfSigningPlatform): SigningConnectio
     val connection = remember { SigningConnection(platform.tunnel()) }
     LaunchedEffect(connection.tunnel) {
         while (true) {
-            val up = platform.vpnReachable()
+            val up = platform.reachableThrough(connection.tunnel)
             connection.up = up
             if (up) connection.made = true
             delay(if (up) 5_000 else 1_000)
@@ -211,7 +211,7 @@ internal fun rememberConnection(platform: SelfSigningPlatform): SigningConnectio
 internal fun ConnectionSetup(platform: SelfSigningPlatform, connection: SigningConnection) {
     val uriHandler = LocalUriHandler.current
     var problem by remember { mutableStateOf<String?>(null) }
-    fun use(tunnel: SigningTunnel) { platform.useTunnel(tunnel); connection.tunnel = tunnel; connection.up = null }
+    fun use(tunnel: SigningTunnel) { platform.useTunnel(tunnel); connection.tunnel = tunnel; connection.up = null; connection.made = false }
     Text(stringResource(Res.string.selfsign_connection_why), color = MaterialTheme.colorScheme.onSurfaceVariant)
     SigningSection {
         when (connection.tunnel) {

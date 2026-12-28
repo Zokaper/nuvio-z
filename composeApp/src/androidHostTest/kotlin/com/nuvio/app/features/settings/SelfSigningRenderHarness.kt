@@ -61,6 +61,7 @@ private class FakeSigning(private var tunnel: SigningTunnel, private val up: Boo
     override suspend fun installedProfiles() = "{}"
     override fun shareWireGuardFile(): String? = null
     override suspend fun vpnReachable() = up
+    override suspend fun reachableThrough(tunnel: SigningTunnel) = up
     override suspend fun refresh(email: String, password: String?, remember: Boolean) = "{}"
     override suspend fun refreshSaved(trigger: String) = "{}"
     override fun waitingForCode() = false

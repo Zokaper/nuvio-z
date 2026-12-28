@@ -28,6 +28,7 @@ import com.nuvio.app.selfsigning.native.nzs_update_progress
 import com.nuvio.app.selfsigning.native.nzs_version
 import com.nuvio.app.selfsigning.native.nzs_vpn_reachable
 import com.nuvio.app.selfsigning.native.nzs_wireguard_config
+import com.nuvio.app.selfsigning.native.nzs_wireguard_reachable
 import com.nuvio.app.selfsigning.native.nzs_wireguard_set_up
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ByteVar
@@ -201,6 +202,11 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
     }
 
     override suspend fun vpnReachable(): Boolean = withContext(Dispatchers.Default) { nzs_vpn_reachable(null) }
+
+    override suspend fun reachableThrough(tunnel: SigningTunnel): Boolean = when (tunnel) {
+        SigningTunnel.LocalDevVpn -> vpnReachable()
+        SigningTunnel.WireGuard -> withContext(Dispatchers.Default) { nzs_wireguard_reachable() }
+    }
 
     override suspend fun refresh(email: String, password: String?, remember: Boolean): String {
         val secret = password ?: SelfSigningKeychain.read()?.password
@@ -436,7 +442,7 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         lines += "This copy's own signature (embedded profile): expires ${day(status?.str("expires"))}; bundle ids ${status?.get("bundleIds")?.let { (it as? JsonArray)?.size } ?: 0}"
 
         val vpn = vpnReachable()
-        lines += "VPN reachable: ${if (vpn) "yes" else "no"} (${withContext(Dispatchers.Main) { tunnel() }}, WireGuard file ${if (nzs_wireguard_set_up()) "made" else "not made"})"
+        lines += "VPN reachable: ${if (vpn) "yes" else "no"} (${withContext(Dispatchers.Main) { tunnel() }}, WireGuard file ${if (nzs_wireguard_set_up()) "made" else "not made"}, through WireGuard ${if (reachableThrough(SigningTunnel.WireGuard)) "yes" else "no"})"
         if (vpn) {
             val probe = obj(probe())
             val routes = probe?.get("probe")?.jsonObject?.get("routes") as? JsonArray

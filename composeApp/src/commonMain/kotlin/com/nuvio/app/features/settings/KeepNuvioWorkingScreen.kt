@@ -131,8 +131,8 @@ private object SigningStatusRefresh {
 private fun SigningStatus(platform: SelfSigningPlatform, isTablet: Boolean) {
     val generation = SigningStatusRefresh.generation
     val until by produceState<String?>(null, generation) { value = platform.signedUntilLabel() }
-    val vpn by produceState<Boolean?>(null, generation) { value = platform.vpnReachable() }
     val tunnel = remember(generation) { platform.tunnel() }
+    val vpn by produceState<Boolean?>(null, generation) { value = platform.reachableThrough(tunnel) }
     var showConnection by remember { mutableStateOf(false) }
     val last = remember(generation) { describeLast(platform) }
     val lastText by produceState<String?>(null, last) { value = last() }

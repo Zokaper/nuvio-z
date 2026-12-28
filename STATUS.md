@@ -21,6 +21,8 @@ the small server inside Nuvio Z (nuviozinstaller `core/src/loopback.rs`). First 
   made, else WireGuard. Every text, the daily-refresh pictures and the update banner name that one. Nothing changes for LocalDevVPN users.
 - The installer's steps for it are on nuviozinstaller `claude/wireguard-renewal`, unpublished: publish them with this release, not before.
 - **The tunnel has never run on an iPhone.** To prove, in this order: connect, renew by hand, renew from Shortcuts with the app closed.
+- Debug 134 is on the iPhone 14 Pro and shows the new page. It said "Connected" with WireGuard chosen because LocalDevVPN was on: both answer at the
+  same address. After 134 only a connection that leaves from WireGuard's own address counts (`reachableThrough`, signer `37323d78`).
 - WireGuard is not in the App Store of China; such people still need Repair every 7 days.
 - `SelfSigningRenderHarness` draws the set-up cover without an iPhone.
 
