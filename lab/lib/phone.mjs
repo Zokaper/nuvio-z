@@ -16,7 +16,8 @@ export async function device(which = 'auto', taken = []) {
   const cold = !free().some(d => d.emulator); if (cold) { console.log('starting an emulator'); spawn(EMULATOR, ['-avd', process.env.LAB_AVD || 'S25plus', '-no-snapshot-save', '-no-audio', '-memory', '3072', '-read-only'], { detached: true, stdio: 'ignore' }).unref(); }
   const e = await until('the emulator', () => { const d = free().find(d => d.emulator); return d && execFileSync(ADB, ['-s', d.id, 'shell', 'getprop sys.boot_completed']).toString().trim() === '1' && d; }, { t: 180000, every: 3000 });
   // For a minute or so after it starts it takes the whole PC, and then a Windows app next to it freezes twice as long as it would.
-  if (cold) await until('the emulator to calm down', () => +execFileSync(ADB, ['-s', e.id, 'shell', 'cat /proc/loadavg']).toString().split(' ')[0] < 3, { t: 150000, every: 5000 }).catch(() => console.log('the emulator is still busy; freezes on Windows may be its doing')); return e;
+  if (cold) await until('the emulator to calm down', () => +execFileSync(ADB, ['-s', e.id, 'shell', 'cat /proc/loadavg']).toString().split(' ')[0] < 3, { t: 150000, every: 5000 }).catch(() => console.log('the emulator is still busy; freezes on Windows may be its doing'));
+  execFileSync(ADB, ['-s', e.id, 'shell', 'settings put global hide_error_dialogs 1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS']); return e; // "System UI isn't responding", from a slow start, lay over the app for good
 }
 const unxml = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 export class Phone extends Client {
