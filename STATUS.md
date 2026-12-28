@@ -1,9 +1,13 @@
 Last updated: 2026-12-28
 
-## Release build of the iPhone app (2026-12-28)
+## Release build of the iPhone app (2026-12-28): **does not link**
 
-The optimised link needs more than 12G of heap now (run 52265725602, `DevirtualizationAnalysis`). `android-release.yml` gives it 20G and the compacting
-parallel collector; the runner has 14G and swaps the rest. **Trial run 52274821883 is not finished.** Until one passes there is no iPhone release.
+There is no iPhone release until this is solved. `linkReleaseFrameworkIosArm64` runs out of memory in the compiler's `DevirtualizationAnalysis`, on GitHub's 14G Intel Mac.
+
+- 12G heap: `OutOfMemoryError` after 40 minutes (run 52265725602). 20G (what `android-release.yml` on this branch still says): swapped for 3 h 45 until the machine
+  stopped answering (52274821883). Do not go above the machine's own memory again.
+- Two trials, `build-only`: `claude/ios-link-parallel` (13G, compacting collector, run 52312291537) and `claude/ios-link-phases` (12G, that analysis switched off for
+  release, run 52312297096). In Kotlin 2.4.10 the later phases read its result from the call sites and take the safe answer when there is none; the app gets larger.
 
 ## The five faults noted earlier (2026-12-28, Debug 131)
 
@@ -26,7 +30,10 @@ Checked against the code of the day and in the lab. The new tests failed on the 
 - One lossy run ended in "None of these sources would play" with reason: the last source stalled for 35 s.
 - **A paused film went on from 0:00** (iPhone, lossy line, 2 of 3 runs of `9e1a79837`, 2026-12-28; shared code). Its new link opened and never delivered; after 35 s
   the startup clock gave up on it (`giveUpOnSource`), and that way said neither the place nor the pause. Both ways to the next source go through
-  `handOverToLaunchChain` now. **Not tried on a device yet.** The same build passed on the slow line (2 of 2), and `source-goes-silent` on the lossy one (2 of 2).
+  `handOverToLaunchChain` now. **Not seen working on a device:** it did not come up in 6 runs of `991bee8e3`. The same build passed on the slow line (2 of 2), and `source-goes-silent` on the lossy one (2 of 2).
+- **A paused film under a spinner without end** (iPhone, lossy line, 2 of 4 runs of `991bee8e3`, 2026-12-28; shared code). The new link lost its connection on the way
+  to 20:00. mpv then stands at the very end and, paused, never says that it has ended; `PrematureEndOfStreamGuard` held that back for good. After 8 s
+  (`STRANDED_MS`) it is a failure now. Read from the log (place 1200372, buffer 2579988 of 2580021), covered by unit tests. **Not tried on a device yet.**
 - **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
   `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
   ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
