@@ -20,6 +20,10 @@ const json = (r, o, c = 200) => { r.writeHead(c, { 'content-type': 'application/
 /** For `no-picture`: where a film names the format of its picture, so that it can be sent out under a name nobody knows. The sound stays good. */
 const names = {}; const nameOf = m => names[m.p] ??= (() => { const b = Buffer.alloc(4 << 20), f = fs.openSync(m.p, 'r'); fs.readSync(f, b, 0, b.length, 0); fs.closeSync(f); const at = b.indexOf('V_MPEG'); let n = at; while (/[A-Z0-9_/]/.test(String.fromCharCode(b[n]))) n++; return { at, with: Buffer.from('V_NOSUCHFORMAT'.padEnd(n - at, 'X').slice(0, n - at)) }; })();
 
+/** For `notice`: the clip an add-on sends when it has no film, "Failed to download" and the like. The film goes out saying it is 30 seconds long. */
+const lengths = {}; const lengthOf = m => lengths[m.p] ??= (() => { const b = Buffer.alloc(65536), f = fs.openSync(m.p, 'r'); fs.readSync(f, b, 0, b.length, 0); fs.closeSync(f); const at = b.indexOf(Buffer.from([0x44, 0x89, 0x88])), w = Buffer.alloc(8); if (at < 0) throw new Error(`no length in ${m.p}`); w.writeDoubleBE(30000); return { at: at + 3, with: w }; })();
+const PATCHES = { 'no-picture': nameOf, notice: lengthOf };
+
 export const asked = [];
 function serveFile(q, r, s) {
   const m = M(s.media), mode = s.mode;
@@ -50,7 +54,7 @@ function serveFile(q, r, s) {
     if (s.trunc && sent >= s.trunc) { log('truncated', s.id, 'after', sent); return q.socket.destroy(); }
     const bps = s.bps, n = Math.min(bps ? Math.max(4096, bps / 10 | 0) : 262144, end - pos + 1);
     if (n <= 0) return r.end();
-    const b = Buffer.allocUnsafe(n); fs.readSync(f, b, 0, n, pos); if (mode === 'no-picture') { const o = nameOf(m), from = Math.max(pos, o.at), to = Math.min(pos + n, o.at + o.with.length); if (from < to) o.with.copy(b, from - pos, from - o.at, to - o.at); } pos += n; sent += n;
+    const b = Buffer.allocUnsafe(n); fs.readSync(f, b, 0, n, pos); if (PATCHES[mode]) { const o = PATCHES[mode](m), from = Math.max(pos, o.at), to = Math.min(pos + n, o.at + o.with.length); if (from < to) o.with.copy(b, from - pos, from - o.at, to - o.at); } pos += n; sent += n;
     const ok = r.write(b); if (bps) setTimeout(step, 100); else if (ok) setImmediate(step); else r.once('drain', step);
   };
   step();

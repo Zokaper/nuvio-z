@@ -7,6 +7,7 @@ const leave = async code => { await new Promise(r => setTimeout(r, 300)); proces
 const { LAB_ALLOW_STALE } = process.env;
 // A slip in the lab itself must not end a run of hours without a word: it is written down, and the test it happened in counts as failed.
 const slips = [], slip = e => { const t = String(e?.stack || e); slips.push(t); console.log(`  THE LAB SLIPPED: ${t}`); try { fs.appendFileSync(`${process.env.LAB_DIR || HOME}/slips.txt`, `${new Date().toISOString()} ${t}\n\n`); } catch {} };
+if (process.argv.includes('--help')) process.argv.length = 2; // it began a run of everything
 if (['test', 'run'].includes(process.argv[2])) { process.on('unhandledRejection', slip); process.on('uncaughtException', slip); }
 const [cmd, ...rest] = process.argv.slice(2), here = import.meta.dirname, flag = (n, d) => { const i = rest.indexOf('--' + n); return i < 0 ? d : rest.splice(i, 2)[1]; };
 const all = async () => { const r = []; for (const f of fs.readdirSync(`${here}/scenarios`).filter(f => f.endsWith('.mjs')).sort()) r.push(...(await import(pathToFileURL(`${here}/scenarios/${f}`))).default); return r; };
