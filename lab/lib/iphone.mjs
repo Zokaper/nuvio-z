@@ -120,7 +120,7 @@ export class IPhone extends Client {
     if (cmd === 'playNextEpisode') return tap(await this.buttons('Next Episode'));
     if (cmd !== 'scrubFinish') throw new Error(`the iPhone cannot "${cmd}" yet`);
     for (let i = 0; i < 3; i++) { // the buttons can fade just before the tap, which then only brings them back
-      const n = await this.buttons('Playback position'), dur = this.length(n.words) * 1000; if (!dur) throw new Error('the player shows no length'); const edge = n.cw * 0.015; await this.press(Math.round((n.x + edge + (n.cw - 2 * edge) * v / dur) * 100) / 100, Math.round(n.y + n.ch / 2));
+      const n = await this.buttons('Playback position'), dur = this.length(n.words) * 1000; if (!dur && i) break; /* the first press took: another source is opening, and the test looks at the place it ends up at */ if (!dur) throw new Error('the player shows no length'); const edge = n.cw * 0.015; await this.press(Math.round((n.x + edge + (n.cw - 2 * edge) * v / dur) * 100) / 100, Math.round(n.y + n.ch / 2));
       if (Math.abs(+n.value - v) < 60000 || await until('it', async () => { const p = await this.player(); return !p || p.loading || Math.abs(p.pos * 1000 - v) < 60000; }, { t: 3000 }).then(() => true, () => false)) break;
     }
   }
