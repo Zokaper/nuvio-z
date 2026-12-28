@@ -65,12 +65,12 @@ class RealIPhone extends guarded(IPhone) {
 const make = () => on === 'windows' ? new RealWindows() : on === 'android' ? new RealAndroid() : on === 'iphone' ? new RealIPhone() : null;
 /** The newest published Debug build, onto the device. An app that is there keeps its sign-in. */
 async function fetchBuild() {
-  const repo = on === 'windows' ? 'Zokaper/nuviozdesktop' : 'Zokaper/nuvio-z', what = { windows: '*Windows-x64*.msi', android: '*.apk', iphone: '*.ipa' }[on], tag = JSON.parse(run('gh', ['release', 'list', '-R', repo, '-L', '20', '--json', 'tagName'])).map(r => r.tagName).filter(t => t.startsWith('debug-v')).sort((a, b) => +b.split('.').pop() - +a.split('.').pop())[0], to = `${AT}/get/${on}-${tag}`;
-  if (!fs.existsSync(to)) { console.log(`downloading ${tag}`); fs.mkdirSync(`${to}.part`, { recursive: true }); run('gh', ['release', 'download', tag, '-R', repo, '-p', what, '-D', `${to}.part`, '--clobber']); fs.renameSync(`${to}.part`, to); }
-  const file = path.resolve(to, fs.readdirSync(to)[0]);
+  const repo = on === 'windows' ? 'Zokaper/nuviozdesktop' : 'Zokaper/nuvio-z', what = { windows: '*Windows-x64*.msi', android: '*.apk', iphone: '*.ipa' }[on], tag = JSON.parse(run('gh', ['release', 'list', '-R', repo, '-L', '20', '--json', 'tagName'])).map(r => r.tagName).filter(t => t.startsWith('debug-v')).sort((a, b) => +b.split('.').pop() - +a.split('.').pop())[0], given = rest[0], to = `${AT}/get/${on}-${tag}`; // `get <file>`: a build GitHub has made but not published yet, for want of a Mac
+  if (!given && !fs.existsSync(to)) { console.log(`downloading ${tag}`); fs.mkdirSync(`${to}.part`, { recursive: true }); run('gh', ['release', 'download', tag, '-R', repo, '-p', what, '-D', `${to}.part`, '--clobber']); fs.renameSync(`${to}.part`, to); }
+  const file = given ? path.resolve(given) : path.resolve(to, fs.readdirSync(to)[0]), label = given ? path.basename(file) : tag;
   if (on === 'windows') { if (await make().alive()) throw new Error('close it first'); fs.rmSync(`${AT}/app`, { recursive: true, force: true }); run('powershell', ['-NoProfile', '-Command', `exit (Start-Process msiexec -ArgumentList '/a','"${file}"','/qn','TARGETDIR="${path.resolve(AT, 'app')}"' -Wait -PassThru).ExitCode`]); }
   else if (on === 'android') make().adb('install', '-r', file); else console.log(bridge(installed()[DEBUG] ? 'again' : 'install', file));
-  fs.writeFileSync(`${AT}/${on}.txt`, tag); console.log(`${on}: ${tag}`);
+  fs.writeFileSync(`${AT}/${on}.txt`, label); console.log(`${on}: ${label}`);
 }
 if (!['windows', 'android', 'iphone'].includes(on) || !cmd) { console.log('node real.mjs <windows|android|iphone> get | open | close | texts | click "Library" | type "words" "~Search" (~ : part of the words is enough) | tap 0.5 0.9 | scroll down|up | shot C:/full/path.png | player | send toggle | inPlayer | press "Subtitles" | key ESCAPE | errors      REAL.md explains it'); await leave(on ? 1 : 0); }
 fs.mkdirSync(AT, { recursive: true });
