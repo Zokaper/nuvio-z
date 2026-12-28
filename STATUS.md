@@ -22,7 +22,9 @@ the small server inside Nuvio Z (nuviozinstaller `core/src/loopback.rs`). First 
 - The installer's steps for it are on nuviozinstaller `claude/wireguard-renewal`, unpublished: publish them with this release, not before.
 - **Proven on the iPhone 14 Pro (Debug 134, 2026-12-28/29):** connecting through WireGuard (its own counters: 110 KB in, 126 KB out), renewing by hand
   with Apple's new sign-in, and twice from Shortcuts with Nuvio Z closed, once from NuvioZ off: it turned on, renewed in seconds, turned off again.
-  Not tried: a run by the clock on a locked phone, installing an update over WireGuard, and a first install guided by the new installer.
+  Debug 134 updated itself to 135 from its own banner over WireGuard in about a minute. In 135 the VPN row says Connected with NuvioZ on and Off with
+  LocalDevVPN on, and the daily-refresh row names the VPN to change.
+  Not tried: a run by the clock on a locked phone, and a first install guided by the new installer.
 - Somebody who changes to WireGuard still has LocalDevVPN in their automation; from Debug 135 the daily-refresh row says so (`automationTunnel`).
 - `lab` note: the iPhone's Shortcuts and WireGuard can be driven through the helper; two "Refresh Nuvio Z" actions are Nuvio Z Debug and the lab app.
 - Debug 134 is on the iPhone 14 Pro and shows the new page. It said "Connected" with WireGuard chosen because LocalDevVPN was on: both answer at the
