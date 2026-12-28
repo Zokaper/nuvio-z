@@ -110,4 +110,7 @@ internal interface SelfSigningPlatform {
     fun automationSetUp(): Boolean
 
     fun markAutomationSetUp(done: Boolean)
+
+    /** The VPN the daily refresh was set up with, or null when it is not set up. Another one than [tunnel] has to be changed in Shortcuts. */
+    fun automationTunnel(): SigningTunnel?
 }

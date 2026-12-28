@@ -20,9 +20,13 @@ the small server inside Nuvio Z (nuviozinstaller `core/src/loopback.rs`). First 
 - `SigningTunnel` is which VPN this iPhone uses: what the person chose (`nzs.tunnel`), else LocalDevVPN if it is installed and no WireGuard file was
   made, else WireGuard. Every text, the daily-refresh pictures and the update banner name that one. Nothing changes for LocalDevVPN users.
 - The installer's steps for it are on nuviozinstaller `claude/wireguard-renewal`, unpublished: publish them with this release, not before.
-- **The tunnel has never run on an iPhone.** To prove, in this order: connect, renew by hand, renew from Shortcuts with the app closed.
+- **Proven on the iPhone 14 Pro (Debug 134, 2026-12-28/29):** connecting through WireGuard (its own counters: 110 KB in, 126 KB out), renewing by hand
+  with Apple's new sign-in, and twice from Shortcuts with Nuvio Z closed, once from NuvioZ off: it turned on, renewed in seconds, turned off again.
+  Not tried: a run by the clock on a locked phone, installing an update over WireGuard, and a first install guided by the new installer.
+- Somebody who changes to WireGuard still has LocalDevVPN in their automation; from Debug 135 the daily-refresh row says so (`automationTunnel`).
+- `lab` note: the iPhone's Shortcuts and WireGuard can be driven through the helper; two "Refresh Nuvio Z" actions are Nuvio Z Debug and the lab app.
 - Debug 134 is on the iPhone 14 Pro and shows the new page. It said "Connected" with WireGuard chosen because LocalDevVPN was on: both answer at the
-  same address. After 134 only a connection that leaves from WireGuard's own address counts (`reachableThrough`, signer `37323d78`).
+  same address. From Debug 135 only a connection that leaves from WireGuard's own address counts (`reachableThrough`, signer `37323d78`).
 - WireGuard is not in the App Store of China; such people still need Repair every 7 days.
 - `SelfSigningRenderHarness` draws the set-up cover without an iPhone.
 

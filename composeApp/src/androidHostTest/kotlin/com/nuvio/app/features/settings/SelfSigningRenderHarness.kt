@@ -79,4 +79,5 @@ private class FakeSigning(private var tunnel: SigningTunnel, private val up: Boo
     override suspend fun testReport() = ""
     override fun automationSetUp() = false
     override fun markAutomationSetUp(done: Boolean) = Unit
+    override fun automationTunnel(): SigningTunnel? = null
 }

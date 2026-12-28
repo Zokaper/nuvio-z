@@ -60,6 +60,7 @@ import nuvio.composeapp.generated.resources.selfsign_copy_report
 import nuvio.composeapp.generated.resources.selfsign_copy_report_description
 import nuvio.composeapp.generated.resources.selfsign_daily_off
 import nuvio.composeapp.generated.resources.selfsign_daily_on
+import nuvio.composeapp.generated.resources.selfsign_daily_other_vpn
 import nuvio.composeapp.generated.resources.selfsign_done_set_up
 import nuvio.composeapp.generated.resources.selfsign_last_failed
 import nuvio.composeapp.generated.resources.selfsign_last_ok
@@ -218,13 +219,19 @@ private fun describeLast(platform: SelfSigningPlatform): suspend () -> String = 
 
 @Composable
 private fun DailyRefreshSection(platform: SelfSigningPlatform, isTablet: Boolean) {
-    var automation by remember { mutableStateOf(platform.automationSetUp()) }
+    val generation = SigningStatusRefresh.generation
+    val automation = remember(generation) { platform.automationTunnel() }
+    val tunnel = remember(generation) { platform.tunnel() }
     var showGuide by remember { mutableStateOf(false) }
     SettingsSection(title = stringResource(Res.string.selfsign_section_daily), isTablet = isTablet) {
         SettingsGroup(isTablet = isTablet) {
             SettingsNavigationRow(
-                title = stringResource(if (automation) Res.string.selfsign_show_steps else Res.string.selfsign_set_up_daily),
-                description = stringResource(if (automation) Res.string.selfsign_daily_on else Res.string.selfsign_daily_off),
+                title = stringResource(if (automation == tunnel) Res.string.selfsign_show_steps else Res.string.selfsign_set_up_daily),
+                description = when (automation) {
+                    tunnel -> stringResource(Res.string.selfsign_daily_on)
+                    null -> stringResource(Res.string.selfsign_daily_off)
+                    else -> stringResource(Res.string.selfsign_daily_other_vpn, automation.vpnName, tunnel.vpnName)
+                },
                 icon = Icons.Rounded.Schedule,
                 isTablet = isTablet,
                 onClick = { showGuide = true },
@@ -233,8 +240,8 @@ private fun DailyRefreshSection(platform: SelfSigningPlatform, isTablet: Boolean
     }
     if (showGuide) {
         SigningGuideDialog(stringResource(Res.string.selfsign_set_up_daily), onClose = { showGuide = false }) {
-            DailyRefreshSteps(platform.tunnel())
-            Button(onClick = { platform.markAutomationSetUp(true); automation = true; showGuide = false }, modifier = Modifier.fillMaxWidth()) {
+            DailyRefreshSteps(tunnel)
+            Button(onClick = { platform.markAutomationSetUp(true); SigningStatusRefresh.bump(); showGuide = false }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(Res.string.selfsign_done_set_up))
             }
             Spacer(Modifier.size(24.dp))

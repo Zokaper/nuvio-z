@@ -292,7 +292,14 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
 
     override fun automationSetUp(): Boolean = defaults.boolForKey("nzs.automation.done")
 
-    override fun markAutomationSetUp(done: Boolean) = defaults.setBool(done, "nzs.automation.done")
+    override fun markAutomationSetUp(done: Boolean) {
+        defaults.setBool(done, "nzs.automation.done")
+        if (done) defaults.setObject(tunnel().name, "nzs.automation.tunnel")
+    }
+
+    /** Set up before WireGuard was possible (nothing remembered) means LocalDevVPN. */
+    override fun automationTunnel(): SigningTunnel? = if (!automationSetUp()) null
+    else SigningTunnel.entries.firstOrNull { it.name == defaults.stringForKey("nzs.automation.tunnel") } ?: SigningTunnel.LocalDevVpn
 
     // ---- What is remembered ----
 
@@ -319,7 +326,9 @@ internal class IosSelfSigning private constructor() : SelfSigningPlatform {
         if (trigger == "shortcut" && ok) {
             // A by-hand run is one day; renewals from the action on two different days mean an automation runs it.
             val previous = defaults.stringForKey("nzs.intent.lastOkRun")
-            if (previous != null && previous.take(10) != now().toString().take(10)) markAutomationSetUp(true)
+            if (previous != null && previous.take(10) != now().toString().take(10) && !automationSetUp()) {
+                scope.launch(Dispatchers.Main) { markAutomationSetUp(true) }
+            }
             defaults.setObject(now().toString(), "nzs.intent.lastOkRun")
         }
         if (trigger == "shortcut") defaults.setObject(now().toString(), "nzs.intent.lastRun")

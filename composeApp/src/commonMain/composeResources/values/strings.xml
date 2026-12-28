@@ -3960,6 +3960,7 @@
     <string name="selfsign_vpn_not_connected">Off. That’s normal between renewals. Tap to set it up or turn it on.</string>
     <string name="selfsign_section_daily">Daily refresh</string>
     <string name="selfsign_daily_on">Set up on this iPhone.</string>
+    <string name="selfsign_daily_other_vpn">Set up with %1$s. In Shortcuts, change both Set VPN actions of your automation to %2$s.</string>
     <string name="selfsign_daily_off">Not set up yet. A Shortcuts automation renews Nuvio Z every day so it never runs out.</string>
     <string name="selfsign_show_steps">Show the set-up steps</string>
     <string name="selfsign_set_up_daily">Set up daily refresh</string>
