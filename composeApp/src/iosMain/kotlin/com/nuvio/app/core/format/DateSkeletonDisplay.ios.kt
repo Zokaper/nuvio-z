@@ -1,10 +1,11 @@
 package com.nuvio.app.core.format
 
+import com.nuvio.app.core.time.gregorianCalendar
+import com.nuvio.app.core.time.gregorianLocale
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import platform.Foundation.NSCalendar
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
-import platform.Foundation.NSLocale
 import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeZoneForSecondsFromGMT
@@ -13,7 +14,8 @@ internal actual fun formatDateSkeleton(isoDate: String, localeTag: String, skele
     val epochMs = parseEpisodeReleaseEpochMs(isoDate) ?: return isoDate
     val date = NSDate.dateWithTimeIntervalSince1970(epochMs / 1_000.0)
     return NSDateFormatter().apply {
-        locale = NSLocale(localeIdentifier = localeTag)
+        locale = gregorianLocale(localeTag)
+        calendar = gregorianCalendar()
         timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
         setLocalizedDateFormatFromTemplate(skeleton)
     }.stringFromDate(date)

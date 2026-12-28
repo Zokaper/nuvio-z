@@ -33,7 +33,6 @@ import com.nuvio.app.features.p2p.P2pStreamingEngine
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.core.network.NetworkThroughputMeter
 import com.nuvio.app.features.playback.PlaybackAttemptLog
-import com.nuvio.app.features.playback.PlaybackDurationPlausibility
 import com.nuvio.app.features.playback.PlaybackProbeOutcome
 import com.nuvio.app.features.playback.PlaybackProbeVerdict
 import com.nuvio.app.features.playback.logKey
@@ -641,12 +640,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             // is just not the film. *The Secret Woman* reported `duration=120960` against a
             // feature and the chain stopped there, satisfied. The only fact that disagrees is the
             // duration, so it has to be read before "it is playing" is allowed to end the check.
-            if (
-                hasChain && PlaybackDurationPlausibility.isImplausiblyShort(
-                    reportedDurationMs = snapshot.durationMs,
-                    expectedRuntimeMinutes = args.expectedRuntimeMinutes,
-                )
-            ) {
+            if (isPlayingNoticeClip()) {
                 startupLog.w {
                     "abandoning $activeStreamTitle: reason=ImplausibleDuration " +
                         "attempt=${activePlaybackAttempt} " +
@@ -655,6 +649,13 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                         "engine=${snapshot.engineName}"
                 }
                 val reasonText = getString(Res.string.playback_startup_wrong_length)
+                if (offersOnly) {
+                    // Z: picked by hand, so it is not switched. The clip would play on under the message.
+                    playerController?.pause()
+                    errorMessage = reasonText
+                    controlsVisible = !playerControlsLocked
+                    return@LaunchedEffect
+                }
                 StreamsRepository.noteAutoPickFailureReason(reasonText)
                 if (tryNextEpisodeFallback()) return@LaunchedEffect
                 giveUpOnSource(reasonText)

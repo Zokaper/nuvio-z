@@ -107,5 +107,6 @@ private fun PlayerScreenRuntime.replacementContext(): PlaybackSelectionContext {
 
 /** Where to carry on. An engine that has failed often reports zero. */
 internal fun PlayerScreenRuntime.placeToKeepMs(): Long =
-    maxOf(playbackSnapshot.positionMs, lastPlayedPositionMs).takeIf { it > 0L }
+    // Seconds into an add-on's notice clip are nobody's place in the film.
+    maxOf(playbackSnapshot.positionMs, lastPlayedPositionMs).takeIf { it > 0L && !isPlayingNoticeClip() }
         ?: activeInitialPositionMs.coerceAtLeast(0L)

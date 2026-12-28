@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.deeplink.buildDownloadsDeepLinkUrl
 import com.nuvio.app.features.downloads.LocalPlaybackPolicy
+import com.nuvio.app.features.playback.PlaybackDurationPlausibility
 import com.nuvio.app.features.playback.PlaybackProblem
 import com.nuvio.app.features.playback.PlaybackProblemAction
 import com.nuvio.app.features.playback.PlaybackProblemKind
@@ -40,7 +41,7 @@ private fun PlayerScreenRuntime.playbackProblem(cannotDecodeMessage: String): Pl
         kind = when {
             LocalPlaybackPolicy.isLocalSource(activeSourceUrl) -> PlaybackProblemKind.DamagedDownload
             cannotDecode -> PlaybackProblemKind.CannotDecode
-            firstFrameReached -> PlaybackProblemKind.StoppedWorking
+            firstFrameReached && !isPlayingNoticeClip() -> PlaybackProblemKind.StoppedWorking
             triedCount > 0 -> PlaybackProblemKind.NoneWouldPlay
             else -> PlaybackProblemKind.DidNotStart
         },
@@ -85,6 +86,12 @@ internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemActi
         PlaybackProblemAction.GoBack -> requestBack()
     }
 }
+
+/** An add-on's own clip ("Failed to download", "being prepared") is playing where the title should be. */
+internal fun PlayerScreenRuntime.isPlayingNoticeClip(): Boolean = PlaybackDurationPlausibility.isImplausiblyShort(
+    reportedDurationMs = playbackSnapshot.durationMs,
+    expectedRuntimeMinutes = args.expectedRuntimeMinutes,
+)
 
 /** Moves to [stream] without losing the viewer's place, or starting a film they had paused. */
 internal fun PlayerScreenRuntime.switchToReplacement(stream: StreamItem) {
