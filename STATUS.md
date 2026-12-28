@@ -1,5 +1,10 @@
 Last updated: 2026-12-28
 
+## Release build of the iPhone app (2026-12-28)
+
+The optimised link needs more than 12G of heap now (run 52265725602, `DevirtualizationAnalysis`). `android-release.yml` gives it 20G and the compacting
+parallel collector; the runner has 14G and swaps the rest. **Trial run 52274821883 is not finished.** Until one passes there is no iPhone release.
+
 ## The five faults noted earlier (2026-12-28, Debug 131)
 
 Checked against the code of the day and in the lab. The new tests failed on the Windows build before and pass on Windows and the S20+ now; the iPhone is below.
@@ -8,19 +13,24 @@ Checked against the code of the day and in the lab. The new tests failed on the 
   `sourceReplacedForVideoId` says that the app, not the viewer, changed the source; `FailoverResume` carries the pause to a player opened anew.
   A source picked by hand still starts, and in a party the party decides.
   **On the iPhone it stood at 0:00 on a slow line** (Debug 131, 3 of 3 on 2026-12-28; never on a good or shaky one). Paused and still opening was reported as
-  "not loading", so the resume seek went out before mpv could take it, and it is sent once. `isPlayerLoading` includes `isOpeningFile` now. **Not in a
-  published build and not tried on the iPhone yet.** Android and Windows give the place with the file itself.
-  The iPhone keeps the place since `4d2ecbc35` (3 of 3 on the slow line, 2026-12-28).
+  "not loading", so the resume seek went out before mpv could take it, and it is sent once. `isPlayerLoading` includes `isOpeningFile` now. Android
+  and Windows give the place with the file itself. Not in a published build yet. The iPhone keeps the place since `4d2ecbc35` (3 of 3 on the slow line, 2026-12-28).
 - **"None of these sources would play" although the next source only needed a fresh link** (`paused-stays-paused` on the iPhone's slow line, 3 of 3 on
   2026-12-28, shared code). The player that was closing cleared the shared source search the next player had just started. `PlayerScreenTurns`: only the
-  last player to come on screen clears it. **Not tried on a device yet.** `P2pStreamingEngine.shutdown()` stands in the same place and could do the same
+  last player to come on screen clears it. **iPhone, `5924b4b83`: 6 of 6 on the slow line and 6 of 6 on a good one** (before: 5 of 13 failed). `P2pStreamingEngine.shutdown()` stands in the same place and could do the same
   to a torrent the next player opens; never seen, not changed.
+- **"Starting playback" for ever after a source died** (iPhone, lossy line, once in 15 runs of `5924b4b83`; never seen before). The next player went away
+  after 0.9 s without reporting an error, and the stream route noted a retry that nothing carried out: the effect that opens players watches the
+  source, and that had not changed. It is opened again now (`launchedAutoPlayStream` in `StreamDestination.kt`). **Not seen working on a device**, and **why
+  that player went away is not known.** A guess: it was pushed while the native stack was still popping the one before it.
+- One lossy run ended in "None of these sources would play" with reason: the last source stalled for 35 s.
 - **Sound without a picture counts as a source that does not play** (`no-picture`). `PlayerPictureCheck.kt` asks mpv whether it dropped the picture by itself:
   `vid` is `no` while `options/vid` is not. No timer. ⚠ On Android mpv then opens an empty window, and `video-out-params` gives that window's size.
   ExoPlayer leaves out formats it does not know without a word, so in Auto such a file goes to libmpv first. New names for the iPhone's property cache: `vid`, `options/vid`, `track-list`.
 - **The download button** is read out as "Download", and as "Queued" while it waits (`download-button`). That it stays on "Downloading" was not seen again.
 - S20+ on the code of 131: all three and `source-goes-silent` passed on good, slow, shaky and lossy lines (15 of 15; downloads are not run on the slow
   one). iPhone 131: `no-picture` and `source-goes-silent` passed on a good and a slow line; the rest is open, the phone's test service got stuck.
+  On `3d83ed805` those two and `download-button` passed on all lines tried (2026-12-28). Windows, desktop 149: all four passed, 15 of 15.
 - Desktop only: Start with Windows, and the freeze at the start. See desktop `STATUS.md`.
 - Known and left: on Android the play button of a headset does nothing right after a paused film got a new source; the one on the screen works. Android gives
   the button to the player that last made a sound.
