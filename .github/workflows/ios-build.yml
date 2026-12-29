@@ -15,6 +15,8 @@ name: iOS build
 on:
   workflow_dispatch:
   push:
+    # Without this line every pushed tag started a Mac build as well.
+    branches: ['**']
     paths:
       - 'iosApp/**'
       - 'scripts/ios-rc-regressions/**'

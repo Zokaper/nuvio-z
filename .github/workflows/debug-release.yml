@@ -16,6 +16,10 @@ on:
         description: 'Build only an iOS diagnostic artifact; no release or update-feed changes'
         type: boolean
         default: false
+      fresh:
+        description: 'Ignore the Android work saved by earlier runs and build from scratch'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -82,6 +86,9 @@ jobs:
     if: ${{ !inputs.diagnostic_ios_only }}
     needs: prepare
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write  # removes older saved work
     env:
       LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       # Official builds must bundle a working TMDB key; the build refuses a blank one.
@@ -103,6 +110,30 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      # Downloads change rarely and are saved once per set of versions. Compiled work is saved after every run, so the next
+      # Debug build only compiles what changed. Debug only: real releases build from scratch in android-release.yml.
+      - name: Restore downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: debug-apk-downloads-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: debug-apk-downloads-
+
+      - name: Restore saved work
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .gradle
+            build
+            */build
+          key: debug-apk-work-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: debug-apk-work-
 
       - name: Cap Gradle memory for hosted runners
         run: |
@@ -110,6 +141,161 @@ jobs:
           {
             echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
             echo 'kotlin.daemon.jvmargs=-Xmx6g'
+            echo 'kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform=true'
+          } >> "${HOME}/.gradle/gradle.properties"
+
+      - name: Configure runtime properties
+        run: |
+          if [[ -z "${LOCAL_PROPERTIES_BASE64}" ]]; then
+            echo "::warning::NUVIO_LOCAL_PROPERTIES_BASE64 is not set; building without backend configuration."
+            : > local.properties
+            exit 0
+          fi
+
+          normalise_b64() {
+            printf '%s' "$1" | tr '_-' '/+' | LC_ALL=C tr -cd 'A-Za-z0-9+/='
+          }
+          looks_like_properties() {
+            printf '%s' "$1" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*=' \
+              && printf '%s' "$1" | LC_ALL=C grep -q '[:.]'
+          }
+          decode_text_secret() {
+            local name="$1" raw="$2" out="$3" cleaned
+            if looks_like_properties "${raw}"; then
+              echo "::warning::${name} is not base64; storing it as literal file content."
+              printf '%s\n' "${raw}" > "${out}"
+            else
+              cleaned="$(normalise_b64 "${raw}")"
+              echo "${name}: ${#raw} chars raw, ${#cleaned} base64 characters after cleaning"
+              printf '%s' "${cleaned}" | base64 --decode > "${out}"
+            fi
+            if ! grep -Eq '^[A-Za-z_][A-Za-z0-9_]*=.' "${out}"; then
+              echo "${name} did not yield a properties file." >&2
+              exit 1
+            fi
+          }
+
+          decode_text_secret LOCAL_PROPERTIES_BASE64 "${LOCAL_PROPERTIES_BASE64}" local.properties
+          sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_(STORE_FILE|STORE_PASSWORD|KEY_ALIAS|KEY_PASSWORD))[[:space:]]*=/d' local.properties
+
+      # One Gradle call, so the update-channel guard and the APK share a single compile.
+      - name: Build debug APK and guard the update channel
+        run: |
+          set -o pipefail
+          ./gradlew :androidApp:assembleFullDebug :composeApp:testAndroidHostTest --tests 'com.nuvio.app.features.updater.AndroidUpdateChannelTest' -Pnuvio.android.distribution=full --console=plain 2>&1 | tee build.log || {
+            echo "::error::Debug APK build or the debug/stable update channel guard failed"
+            grep -E '^e: |FAILED' build.log | head -60
+            exit 1
+          }
+
+      - name: Identify and stage Android APK
+        run: |
+          set -euo pipefail
+          apk="$(find androidApp/build/outputs/apk/full/debug -name '*.apk' | head -1)"
+          if [[ -z "${apk}" ]]; then
+            echo "::error::No debug APK was produced"
+            exit 1
+          fi
+
+          aapt="$(find "${ANDROID_HOME}/build-tools" -name aapt2 | sort | tail -1 || true)"
+          if [[ -n "${aapt}" ]]; then
+            "${aapt}" dump badging "${apk}" | grep -E "^package:" || true
+          fi
+
+          mkdir -p debug-artifacts
+          cp "${apk}" debug-artifacts/androidApp-full-debug.apk
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-debug-android
+          path: debug-artifacts/androidApp-full-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      # The configuration cache can hold environment values, and a new run cannot use it anyway.
+      - name: Tidy up before saving
+        run: |
+          ./gradlew --stop || true
+          rm -rf .gradle/configuration-cache ~/.gradle/caches/build-cache-1 androidApp/build/outputs composeApp/build/reports composeApp/build/test-results
+          du -sh .gradle build */build ~/.gradle/caches 2>/dev/null || true
+
+      - name: Save work for the next run
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .gradle
+            build
+            */build
+          key: debug-apk-work-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Remove older saved work
+        continue-on-error: true
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key debug-apk-work- --sort created_at --order desc --json id --jq '.[1:][].id' |
+            while read -r id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY"; done
+
+  android_tests:
+    name: Android host tests
+    if: ${{ !inputs.diagnostic_ios_only }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write  # removes older saved work
+    env:
+      LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+      # Official builds must bundle a working TMDB key; the build refuses a blank one.
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      # Firebase config for Social push (androidApp/build.gradle.kts); optional, push is off without it.
+      NUVIO_GOOGLE_SERVICES_JSON: ${{ secrets.NUVIO_GOOGLE_SERVICES_JSON }}
+      NUVIO_REQUIRE_TMDB_API_KEY: "true"
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      # Downloads change rarely and are saved once per set of versions. Compiled work is saved after every run, so the next
+      # Debug build only compiles what changed. Debug only: real releases build from scratch in android-release.yml.
+      - name: Restore downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: debug-tests-downloads-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: debug-tests-downloads-
+
+      - name: Restore saved work
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .gradle
+            build
+            */build
+          key: debug-tests-work-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: debug-tests-work-
+
+      - name: Cap Gradle memory for hosted runners
+        run: |
+          mkdir -p "${HOME}/.gradle"
+          {
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+            echo 'kotlin.daemon.jvmargs=-Xmx6g'
+            echo 'kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform=true'
           } >> "${HOME}/.gradle/gradle.properties"
 
       - name: Configure runtime properties
@@ -155,15 +341,6 @@ jobs:
             exit 1
           }
 
-      - name: Guard the Android update channel (full distribution)
-        run: |
-          set -o pipefail
-          ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full --tests 'com.nuvio.app.features.updater.AndroidUpdateChannelTest' --console=plain 2>&1 | tee build.log || {
-            echo "::error::The Android debug/stable update channel wiring is broken"
-            grep -E '^e: ' build.log | head -60
-            exit 1
-          }
-
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -173,39 +350,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Build debug APK
+      # The configuration cache can hold environment values, and a new run cannot use it anyway.
+      - name: Tidy up before saving
         run: |
-          set -o pipefail
-          ./gradlew :androidApp:assembleFullDebug --console=plain 2>&1 | tee build.log || {
-            echo "::error::Debug APK build failed"
-            grep -E '^e: ' build.log | head -60
-            exit 1
-          }
+          ./gradlew --stop || true
+          rm -rf .gradle/configuration-cache ~/.gradle/caches/build-cache-1 androidApp/build/outputs composeApp/build/reports composeApp/build/test-results
+          du -sh .gradle build */build ~/.gradle/caches 2>/dev/null || true
 
-      - name: Identify and stage Android APK
-        run: |
-          set -euo pipefail
-          apk="$(find androidApp/build/outputs/apk/full/debug -name '*.apk' | head -1)"
-          if [[ -z "${apk}" ]]; then
-            echo "::error::No debug APK was produced"
-            exit 1
-          fi
-
-          aapt="$(find "${ANDROID_HOME}/build-tools" -name aapt2 | sort | tail -1 || true)"
-          if [[ -n "${aapt}" ]]; then
-            "${aapt}" dump badging "${apk}" | grep -E "^package:" || true
-          fi
-
-          mkdir -p debug-artifacts
-          cp "${apk}" debug-artifacts/androidApp-full-debug.apk
-
-      - name: Upload Android artifact
-        uses: actions/upload-artifact@v7
+      - name: Save work for the next run
+        uses: actions/cache/save@v5
         with:
-          name: nuvio-debug-android
-          path: debug-artifacts/androidApp-full-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+          path: |
+            .gradle
+            build
+            */build
+          key: debug-tests-work-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Remove older saved work
+        continue-on-error: true
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key debug-tests-work- --sort created_at --order desc --json id --jq '.[1:][].id' |
+            while read -r id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY"; done
 
   # A friend's Mac, behind a private repository: minutes, where GitHub often has no Mac at all. When it is off or the build
   # fails there, the job below builds on GitHub's Mac as before. Never attach that Mac to this public repository.
@@ -342,9 +507,9 @@ jobs:
           retention-days: 7
 
   publish:
-    if: ${{ !cancelled() && !inputs.diagnostic_ios_only && needs.android_debug.result == 'success' && (needs.ios_private_mac.outputs.built == 'true' || needs.ios_debug.result == 'success') }}
+    if: ${{ !cancelled() && !inputs.diagnostic_ios_only && needs.android_debug.result == 'success' && needs.android_tests.result == 'success' && (needs.ios_private_mac.outputs.built == 'true' || needs.ios_debug.result == 'success') }}
     name: Publish to debug channel
-    needs: [prepare, android_debug, ios_private_mac, ios_debug]
+    needs: [prepare, android_debug, android_tests, ios_private_mac, ios_debug]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
