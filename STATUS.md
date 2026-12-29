@@ -2,7 +2,7 @@ Last updated: 2026-12-29
 
 ## The player says what subtitle sync is doing (2026-12-29)
 
-Not in a Debug build yet when this was written; see the next `chore(debug)` commit. Works in both apps, almost all of it in Z files:
+Debug 141 / 156. Works in both apps, almost all of it in Z files:
 `SubtitleSyncNotice.kt` (the rules, no clock, unit tested) and `PlayerSubtitleSyncNotice.kt` (the runtime).
 
 - **Notice in the player:** after 2 s "Syncing subtitles…", after 5 more only a small turning icon in the corner (for a minute at most), then "Subtitles synced" or "Switched to
