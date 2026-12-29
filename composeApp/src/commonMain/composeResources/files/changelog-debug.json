@@ -297,6 +297,10 @@
     {
       "build": 137,
       "text": "The same app as Debug 136. The iPhone version is now built on our own Mac instead of waiting for one of GitHub's, so new Debug builds come out sooner."
+    },
+    {
+      "build": 138,
+      "text": "New: report a problem from inside the app. Shake the phone, use Settings, or tap \"Report this\" on the error screen. The recent log goes with it, without your keys and names. Also new: a big update now opens as a tour, one feature per page. See it again in Settings, What's New, Show the tour. Its text is still a draft."
     }
   ]
 }

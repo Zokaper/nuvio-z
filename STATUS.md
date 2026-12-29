@@ -12,7 +12,7 @@ on a friend's M5 MacBook Pro first, and on GitHub's Mac only when that one does 
 - Measured there: iPhone Debug 3 min (GitHub 25), desktop Debug 4 min (17), iPhone Release from scratch 16 min (148 on GitHub's Intel Mac).
   Real releases still build on GitHub.
 
-## Report a problem (2026-12-29, on `claude/report-a-problem`, not merged, receiver not deployed)
+## Report a problem (2026-12-29, merged, first in Debug 138)
 
 Asked for by the maintainer; plan and rules in `Nuvio Z/PLAN-report-a-problem.md`. Code: `features/report/` in every source set. How it hangs together:
 - `ProblemReports` is the whole feature: form state, building a report, storing it, sending it. `ReportSurface` draws every page. Each platform only puts
@@ -30,7 +30,7 @@ and `desktopTest` were run for this feature only, not in full.
 Still to do, both with the maintainer's word: deploy `report-problem` (nuvio-z-backend, same branch name) with its migration, and make the private
 repository with its token. Until then a report stays on the device and is tried again.
 
-## What's New as a tour (2026-12-29, branch `claude/whats-new-tour` in both repos, not merged, not in any build)
+## What's New as a tour (2026-12-29, merged, first in Debug 138)
 
 An update with two or more entries that carry `"tour"` in `changelog.json` opens as a tour: one feature per page with a moving picture and a line on how
 to use it, a chapter bar that fills like a seek bar and waits when the video does, and a last page with everything else. Smaller updates keep the
