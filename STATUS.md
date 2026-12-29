@@ -37,8 +37,8 @@ Android emulator (`report-send`, `report-later`, shake, keyboard, sideways, cras
 iPhone yet**, nor on a real Android phone, nor on a Mac (no picture there, on purpose). The lab was only run on a good line. `:composeApp:testAndroidHostTest`
 and `desktopTest` were run for this feature only, not in full.
 **Live since 2026-12-29:** the receiver, its table and the private repository `Zokaper/nuvio-z-reports`. A report from the S20+ (Debug 139) arrived with nothing
-private in its log. Still missing: `REPORTS_GITHUB_TOKEN`, which only the maintainer can make; until then reports are stored and filed later. Not tried on a
-real phone: shaking it.
+private in its log, and reports become issues there. The GitHub token (`REPORTS_GITHUB_TOKEN`) expires around 2027-01-28; without it reports are stored and
+filed later. Not tried on a real phone: shaking it.
 
 ## What's New as a tour (2026-12-29, merged, first in Debug 138)
 
