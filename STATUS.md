@@ -1,5 +1,12 @@
 Last updated: 2026-12-29
 
+## Social says why it cannot connect (2026-12-29)
+
+A tester's network probably blocked `api.zokaper.cc` and all anybody saw was "Could not connect to Social". `ConnectionFailure.kt` now tells an address that
+cannot be found, no answer in time, a failed secure connection, a refused one and a server error apart; the screen names the reason and the address, the log
+gets the reason and the error's class names, never its message (that can carry a key). **No second address on purpose** (maintainer, 2026-12-29): the point of
+`api.zokaper.cc` is that it is ours.
+
 ## Debug builds use a private Mac first (2026-12-29)
 
 GitHub is short of Apple Silicon Macs: in December 105 of 171 jobs were cancelled after 15 minutes without one. `debug-release.yml` now builds the iPhone app
@@ -10,7 +17,9 @@ on a friend's M5 MacBook Pro first, and on GitHub's Mac only when that one does 
   there without the Android signing entries, starts the build and fetches the result. Secret: `MAC_BUILDS_TOKEN`, expires 2027-12-28.
 - Those builds keep their work and recompile only what changed. If a Debug build behaves oddly, run the private workflow once with `fresh=true`.
 - Measured there: iPhone Debug 3 min (GitHub 25), desktop Debug 4 min (17), iPhone Release from scratch 16 min (148 on GitHub's Intel Mac).
-  Real releases still build on GitHub.
+  `android-release.yml` starts there as well since 2026-12-29, from scratch, with GitHub's Mac as the fallback. That path has not run yet.
+- **Android and Windows** keep their work too, in GitHub's cache (`debug-*-work-*`, `debug-*-downloads-*`), and the Android tests run beside the APK instead of
+  before it. `fresh` on the workflow ignores it. A cache belongs to its branch: the first Debug build on a new branch is a slow one, unless `main` has a cache.
 
 ## Report a problem (2026-12-29, merged, first in Debug 138)
 

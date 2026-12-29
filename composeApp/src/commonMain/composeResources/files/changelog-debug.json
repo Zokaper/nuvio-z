@@ -301,6 +301,10 @@
     {
       "build": 138,
       "text": "New: report a problem from inside the app. Shake the phone, use Settings, or tap \"Report this\" on the error screen. The recent log goes with it, without your keys and names. Also new: a big update now opens as a tour, one feature per page. See it again in Settings, What's New, Show the tour. Its text is still a draft."
+    },
+    {
+      "build": 139,
+      "text": "When Social can't connect, it now says why: the address can't be found, no answer in time, a blocked or unsafe connection, or an error from our server. If you see one, send it with Report a problem."
     }
   ]
 }
