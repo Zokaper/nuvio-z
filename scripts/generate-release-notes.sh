@@ -75,7 +75,7 @@ is_release_note() {
     local subject_lower
     local version_bump_pattern='^(bump([[:space:]].*)?version|version[[:space:]]+bump)([[:space:]].*)?$'
     local cleanup_pattern='^cleanup([[:space:][:punct:]].*)?$'
-    local conventional_noise_pattern='^(build|chore|ci|docs|style|test)(\([^)]*\))?:'
+    local conventional_noise_pattern='^(build|chore|ci|docs|lab|style|test|tools)(\([^)]*\))?:'
     subject_lower="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 
     [[ "$subject_lower" != *"[skip release notes]"* ]] || return 1
@@ -169,6 +169,8 @@ while IFS="$separator" read -r commit short_hash subject author_name author_emai
     username="$(resolve_username "$commit" "$author_name" "$author_email")"
     printf -- '- %s %s @%s  \n' "$short_hash" "$display_subject" "$username"
 done < <(
-    git log "${from_ref}..${to_ref}" --no-merges \
+    # First parent only, as on desktop: one line per change on the release line and one per merged
+    # branch. Every commit of every merged branch was 900 lines and 11 minutes of GitHub calls.
+    git log "${from_ref}..${to_ref}" --first-parent \
         --format="%H${separator}%h${separator}%s${separator}%an${separator}%ae"
 )
