@@ -17,10 +17,12 @@ export default [
     await c.send('scrubFinish', 2560000); await until('it to be marked watched', async () => (await person(ANA)).watched.some(r => r.content_id === 'tt1375666'), { t: 60000 }); x.check(true, 'marked watched at the end'); await c.back().catch(() => {}); await sleep(3000); await home(c); await sleep(3000); x.check(!(await c.texts()).includes('Continue Watching'), 'gone from Continue Watching'); } },
   { area: 'titles', name: 'other-film', about: 'The add-on answers with another film of the series, with its year and without: Instant does not play it and says so, and the list is one press away.', async run(x) {
     await clean([ANA]); const c = await x.client(); await enter(c, ANA, 'Instant');
-    for (const film of ['Avengers.Infinity.War.2018', 'Avengers.Infinity.War']) {
-      await set({ 'sources.film': film }); await openFilm(c, 'Avengers: Endgame'); await c.click(/^(Play|Resume)/); await c.see(/^No matching source/, { t: 45000 }); x.check(true, `${film}: says that nothing matches`); if (c.phone) await c.shot(`${c.dir}/other-film.png`).catch(() => {});
-      x.check(!(await c.player().catch(() => null))?.playing, 'and plays nothing'); await c.click(/^Show sources/); await c.see(/^Lab/, { t: 20000 }); x.check(true, 'the sources are there to pick from'); await c.back(); await sleep(1500); await home(c); }
-    await set({ 'sources.film': '' }); await openFilm(c, 'Avengers: Endgame'); await c.click(/^(Play|Resume)/); await c.playing({ t: 60000 }); x.check(true, 'the right film plays'); } },
+    // A film each: the app keeps what it found for one for some minutes.
+    for (const [asked, film] of [['Avengers: Endgame', 'Avengers.Infinity.War.2018'], ['Avengers: Infinity War', 'Avengers.Endgame']]) {
+      await set({ 'sources.film': film }); await openFilm(c, asked); await c.click(/^(Play|Resume)/); await c.see(/^No matching source/, { t: 45000 }); x.check(true, `${film}: says that nothing matches`); if (c.phone) await c.shot(`${c.dir}/other-film.png`).catch(() => {});
+      x.check(!(await c.player().catch(() => null))?.playing, 'and plays nothing'); await c.click(/^Show sources/); await c.see(/^Lab/, { t: 20000 }); x.check(true, 'the sources are there to pick from'); await c.back(); await sleep(1500);
+      await c.click(/^(Play|Resume)/); await c.see(/^No matching source/, { t: 20000 }); x.check(true, 'and the same on the second press, with the sources already known'); await c.click(/^Go back/); await sleep(1500); await home(c); }
+    await set({ 'sources.film': '' }); await openFilm(c, 'Inception'); await c.click(/^(Play|Resume)/); await c.playing({ t: 60000 }); x.check(true, 'the right film plays'); } },
   { area: 'titles', name: 'search-nothing', about: 'A search that finds nothing says so.', async run(x) {
     const c = await start(x); await c.click('Search'); await c.type('zzqqxxkkw', c.phone ? /^Search movies/ : t => t.find(n => n.role === 'text' && /editable/.test(n.st)), { label: 'the search field' }); await c.see(/No results/i, { t: 25000 }); x.check(true, 'says so'); } },
   { area: 'titles', name: 'search-offline', without: ['iphone'], about: 'Searching without internet says that, instead of "no results".', async run(x) {
