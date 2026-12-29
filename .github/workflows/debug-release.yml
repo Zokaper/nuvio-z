@@ -207,9 +207,51 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # A friend's Mac, behind a private repository: minutes, where GitHub often has no Mac at all. When it is off or the build
+  # fails there, the job below builds on GitHub's Mac as before. Never attach that Mac to this public repository.
+  ios_private_mac:
+    name: Build iOS Debug on the private Mac
+    needs: prepare
+    if: ${{ !inputs.diagnostic_ios_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    outputs:
+      built: ${{ steps.check.outputs.built }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+      - name: Build on the private Mac
+        id: build
+        env:
+          GH_TOKEN: ${{ secrets.MAC_BUILDS_TOKEN }}
+          PROPERTIES: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+          PROPERTIES_SECRET: NUVIO_LOCAL_PROPERTIES_BASE64
+          TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: bash scripts/build-on-private-mac.sh iphone-debug.yml ios "$GITHUB_SHA" private-mac
+      - name: Check the result
+        id: check
+        env:
+          BUILT: ${{ steps.build.outputs.built }}
+          EXPECTED: Nuvio-Z-iOS-${{ needs.prepare.outputs.marketing_version }}-${{ needs.prepare.outputs.debug_build }}-debug-unsigned.ipa
+        run: |
+          if [[ "$BUILT" == true && ! -s "private-mac/$EXPECTED" ]]; then
+            echo "::warning::The private Mac returned something other than $EXPECTED. Using GitHub's Mac."
+            BUILT=false
+          fi
+          echo "built=${BUILT:-false}" >> "$GITHUB_OUTPUT"
+      - name: Hand over
+        if: steps.check.outputs.built == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-debug-ios
+          path: private-mac/*
+          if-no-files-found: error
+          retention-days: 7
+
   ios_debug:
     name: Build iOS Debug unsigned IPA
-    needs: prepare
+    needs: [prepare, ios_private_mac]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.ios_private_mac.outputs.built != 'true' }}
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -300,9 +342,9 @@ jobs:
           retention-days: 7
 
   publish:
-    if: ${{ !inputs.diagnostic_ios_only }}
+    if: ${{ !cancelled() && !inputs.diagnostic_ios_only && needs.android_debug.result == 'success' && (needs.ios_private_mac.outputs.built == 'true' || needs.ios_debug.result == 'success') }}
     name: Publish to debug channel
-    needs: [prepare, android_debug, ios_debug]
+    needs: [prepare, android_debug, ios_private_mac, ios_debug]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -337,7 +379,8 @@ jobs:
       - name: Work out the iOS release markers
         id: markers
         env:
-          SELF_SIGNING: ${{ needs.ios_debug.outputs.self_signing }}
+          # The private Mac always links the signer.
+          SELF_SIGNING: ${{ needs.ios_private_mac.outputs.built == 'true' && 'true' || needs.ios_debug.outputs.self_signing }}
         run: |
           set -euo pipefail
           scripts/ios-release-markers.sh "${SELF_SIGNING:-false}" debug-v > "${RUNNER_TEMP}/ios-markers.txt"
@@ -437,7 +480,7 @@ jobs:
       # (Zokaper/nuviozinstaller core/src/nuvio.rs, CONFIG_URL), pinned to its SHA-256. Only a build that renews itself goes
       # there: an IPA without the signer, installed straight from a computer, would stop opening after 7 days.
       - name: Point the iOS installer at this build
-        if: ${{ needs.ios_debug.outputs.self_signing == 'true' }}
+        if: ${{ needs.ios_private_mac.outputs.built == 'true' || needs.ios_debug.outputs.self_signing == 'true' }}
         run: |
           set -euo pipefail
           ipa_name="Nuvio-Z-iOS-${{ needs.prepare.outputs.marketing_version }}-${{ needs.prepare.outputs.debug_build }}-debug-unsigned.ipa"

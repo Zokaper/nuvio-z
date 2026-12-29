@@ -1,4 +1,16 @@
-Last updated: 2026-12-28
+Last updated: 2026-12-29
+
+## Debug builds use a private Mac first (2026-12-29)
+
+GitHub is short of Apple Silicon Macs: in December 105 of 171 jobs were cancelled after 15 minutes without one. `debug-release.yml` now builds the iPhone app
+on a friend's M5 MacBook Pro first, and on GitHub's Mac only when that one does not pick up the build in 4 minutes or the build fails there.
+
+- The Mac belongs to the private repository `Zokaper/nuvioz-mac-builds`. It must stay private, and the Mac must never be attached to a public
+  repository: a stranger's pull request could run code on it. `scripts/build-on-private-mac.sh` (same file in both repositories) copies the app keys
+  there without the Android signing entries, starts the build and fetches the result. Secret: `MAC_BUILDS_TOKEN`, expires 2027-12-28.
+- Those builds keep their work and recompile only what changed. If a Debug build behaves oddly, run the private workflow once with `fresh=true`.
+- Measured there: iPhone Debug 3 min (GitHub 25), desktop Debug 4 min (17), iPhone Release from scratch 16 min (148 on GitHub's Intel Mac).
+  Real releases still build on GitHub.
 
 ## The right title, or none (2026-12-29, for the next release)
 
