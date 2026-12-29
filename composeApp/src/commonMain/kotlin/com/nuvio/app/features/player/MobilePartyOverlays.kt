@@ -1,8 +1,14 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,7 +137,8 @@ internal fun mobilePartyStatusLayout(
     // A locked player draws no chrome whatever `controlsVisible` says, so it gets the compact pill.
     // Z: a question about the source comes up while the controls are hidden, so it keeps its buttons and says
     // what it would switch to.
-    val asksAboutSource = status.action.startsWith("stall")
+    // The same goes for what became of the subtitles.
+    val asksAboutSource = status.standsAlone()
     val compact = locked || (!controlsVisible && !asksAboutSource)
     return MobilePartyStatusLayout(
         compact = compact,
@@ -202,6 +209,22 @@ internal fun BoxScope.MobilePartyOverlays(
             animationSpec = tween(NuvioTokens.Motion.normalMillis, easing = NuvioTokens.Motion.standard),
             label = "partyStatusTop",
         )
+        AnimatedVisibility(
+            visible = partyStatus.visible && partyStatus.kind == SUBTITLE_SYNC_SMALL,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
+                .padding(horizontal = horizontalSafePadding)
+                // Under the row of buttons while the controls are up.
+                .padding(top = if (controlsVisible && !locked) 64.dp else 16.dp, end = 16.dp),
+        ) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.62f)),
+                contentAlignment = Alignment.Center,
+            ) { TurningSyncIcon(18.dp) }
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -212,7 +235,7 @@ internal fun BoxScope.MobilePartyOverlays(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (partyStatus.visible) {
+            if (partyStatus.visible && partyStatus.kind != SUBTITLE_SYNC_SMALL) {
                 StatusPill(partyStatus, layout, onEvent = onEvent)
             }
             // Held across the exit, so the card fades out showing what it showed.
@@ -279,7 +302,7 @@ internal fun StatusPill(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StatusChip(status, toneColor)
+                if (status.kind.startsWith("SubtitleSync")) SubtitleSyncChip(status.kind) else StatusChip(status, toneColor)
                 Column(Modifier.weight(1f, fill = false)) {
                     Text(
                         text = status.text,
@@ -314,6 +337,37 @@ internal fun StatusPill(
                 ) {
                     actions.forEach { OverlayButton(it, onEvent) }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TurningSyncIcon(size: Dp) {
+    val angle by rememberInfiniteTransition(label = "subtitle_sync").animateFloat(
+        initialValue = 0f,
+        targetValue = -360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_400, easing = LinearEasing)),
+        label = "subtitle_sync_angle",
+    )
+    Icon(Icons.Rounded.Sync, contentDescription = null, tint = Color.White, modifier = Modifier.size(size).graphicsLayer { rotationZ = angle })
+}
+
+@Composable
+private fun SubtitleSyncChip(kind: String) {
+    val colors = MaterialTheme.nuvio.colors
+    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        if (kind == SUBTITLE_SYNC_BUSY) {
+            TurningSyncIcon(20.dp)
+        } else {
+            val done = kind == SUBTITLE_SYNC_DONE
+            Box(Modifier.size(22.dp).clip(CircleShape).background(if (done) colors.success else colors.warning), contentAlignment = Alignment.Center) {
+                Icon(
+                    if (done) Icons.Rounded.Check else Icons.Rounded.PriorityHigh,
+                    contentDescription = null,
+                    tint = if (done) Color.White else Color.Black,
+                    modifier = Modifier.size(15.dp),
+                )
             }
         }
     }

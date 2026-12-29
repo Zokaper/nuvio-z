@@ -168,6 +168,7 @@ internal fun WhatsNewTour(
     others: List<WhatsNewEventUi> = emptyList(),
     debugSection: WhatsNewSection? = null,
     onAction: ((ChangelogAction) -> Unit)? = null,
+    onReviewSettings: (() -> Unit)? = null,
     backLeaves: Boolean = true,
 ) {
     val state = rememberSaveable(event.seq, saver = WhatsNewTourState.saver(event.tour.size)) { WhatsNewTourState(event.tour.size) }
@@ -193,6 +194,7 @@ internal fun WhatsNewTour(
                 others = others,
                 debugSection = debugSection,
                 onAction = onAction,
+                onReviewSettings = onReviewSettings,
                 list = list,
                 reducedMotion = rememberReducedMotion(),
             )
@@ -215,6 +217,7 @@ internal fun WhatsNewTourContent(
     others: List<WhatsNewEventUi> = emptyList(),
     debugSection: WhatsNewSection? = null,
     onAction: ((ChangelogAction) -> Unit)? = null,
+    onReviewSettings: (() -> Unit)? = null,
     list: ScrollState = rememberScrollState(),
     reducedMotion: Boolean = false,
     playing: Boolean = true,
@@ -272,7 +275,7 @@ internal fun WhatsNewTourContent(
             exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(350)) + slideOutVertically(tween(500)) { it / 16 },
         ) {
             Box(Modifier.fillMaxSize().background(Color(0xFF0A0A0B)).windowInsetsPadding(safe)) {
-                TourList(event, others, debugSection, onAction, state, scenes, art, layout, list)
+                TourList(event, others, debugSection, onAction, onReviewSettings, state, scenes, art, layout, list)
             }
         }
         Box(Modifier.matchParentSize().windowInsetsPadding(safe)) {
@@ -576,6 +579,7 @@ private fun TourList(
     others: List<WhatsNewEventUi>,
     debugSection: WhatsNewSection?,
     onAction: ((ChangelogAction) -> Unit)?,
+    onReviewSettings: (() -> Unit)?,
     state: WhatsNewTourState,
     scenes: List<ChangelogTourScene>,
     art: TourArt,
@@ -602,6 +606,7 @@ private fun TourList(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             title()
+            onReviewSettings?.let { NewSettingsCard(it) }
             TourRecap(event.tour, scenes, art, state, 1.6f)
             sections()
         }
@@ -617,7 +622,10 @@ private fun TourList(
             Column(
                 Modifier.weight(0.64f).verticalScroll(scroll).padding(end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) { sections() }
+            ) {
+                onReviewSettings?.let { NewSettingsCard(it) }
+                sections()
+            }
         }
     }
 }

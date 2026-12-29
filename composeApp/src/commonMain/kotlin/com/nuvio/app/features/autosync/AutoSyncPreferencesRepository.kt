@@ -26,6 +26,11 @@ internal object AutoSyncPreferencesRepository {
     private val _syncToleranceMs = MutableStateFlow(DEFAULT_SYNC_TOLERANCE_MS)
     val syncToleranceMs: StateFlow<Int> = _syncToleranceMs.asStateFlow()
 
+    /** Z: how long the start of a film may be held for the sync, in seconds; 0 never holds it. */
+    val waitForSyncOptions = listOf(0, 15, 30)
+    private val _waitForSyncSeconds = MutableStateFlow(0)
+    val waitForSyncSeconds: StateFlow<Int> = _waitForSyncSeconds.asStateFlow()
+
     private var loadedProfileId: Int? = null
     private var loadPersistedValue: (() -> Boolean?)? = null
     private var savePersistedValue: ((Boolean) -> Unit)? = null
@@ -33,6 +38,8 @@ internal object AutoSyncPreferencesRepository {
     private var saveAggressiveModePersistedValue: ((Boolean) -> Unit)? = null
     private var loadSyncTolerancePersistedValue: (() -> Int?)? = null
     private var saveSyncTolerancePersistedValue: ((Int) -> Unit)? = null
+    private var loadWaitForSyncPersistedValue: (() -> Int?)? = null
+    private var saveWaitForSyncPersistedValue: ((Int) -> Unit)? = null
     private var lastStartupSessionKey: Int? = null
     private var lastStartupPlaybackKey: String? = null
 
@@ -43,6 +50,8 @@ internal object AutoSyncPreferencesRepository {
         saveAggressiveMode: (Boolean) -> Unit = {},
         loadSyncToleranceMs: () -> Int? = { null },
         saveSyncToleranceMs: (Int) -> Unit = {},
+        loadWaitForSyncSeconds: () -> Int? = { null },
+        saveWaitForSyncSeconds: (Int) -> Unit = {},
     ) {
         loadPersistedValue = load
         savePersistedValue = save
@@ -50,6 +59,8 @@ internal object AutoSyncPreferencesRepository {
         saveAggressiveModePersistedValue = saveAggressiveMode
         loadSyncTolerancePersistedValue = loadSyncToleranceMs
         saveSyncTolerancePersistedValue = saveSyncToleranceMs
+        loadWaitForSyncPersistedValue = loadWaitForSyncSeconds
+        saveWaitForSyncPersistedValue = saveWaitForSyncSeconds
         loadedProfileId = null
     }
 
@@ -58,6 +69,7 @@ internal object AutoSyncPreferencesRepository {
         _preferredSubtitleAutoSyncOnStart.value = true
         _aggressiveMode.value = true
         _syncToleranceMs.value = DEFAULT_SYNC_TOLERANCE_MS
+        _waitForSyncSeconds.value = 0
         lastStartupSessionKey = null
         lastStartupPlaybackKey = null
     }
@@ -70,6 +82,7 @@ internal object AutoSyncPreferencesRepository {
         _aggressiveMode.value = loadAggressiveModePersistedValue?.invoke() ?: true
         _syncToleranceMs.value = loadSyncTolerancePersistedValue?.invoke()
             ?.takeIf { it in syncToleranceOptionsMs } ?: DEFAULT_SYNC_TOLERANCE_MS
+        _waitForSyncSeconds.value = loadWaitForSyncPersistedValue?.invoke()?.takeIf { it in waitForSyncOptions } ?: 0
         loadedProfileId = profileId
         lastStartupSessionKey = null
         lastStartupPlaybackKey = null
@@ -94,6 +107,13 @@ internal object AutoSyncPreferencesRepository {
         if (toleranceMs !in syncToleranceOptionsMs || _syncToleranceMs.value == toleranceMs) return
         _syncToleranceMs.value = toleranceMs
         saveSyncTolerancePersistedValue?.invoke(toleranceMs)
+    }
+
+    fun setWaitForSyncSeconds(seconds: Int) {
+        ensureLoaded()
+        if (seconds !in waitForSyncOptions || _waitForSyncSeconds.value == seconds) return
+        _waitForSyncSeconds.value = seconds
+        saveWaitForSyncPersistedValue?.invoke(seconds)
     }
 
     fun claimStartupRun(sessionKey: Int, playbackKey: String): Boolean {

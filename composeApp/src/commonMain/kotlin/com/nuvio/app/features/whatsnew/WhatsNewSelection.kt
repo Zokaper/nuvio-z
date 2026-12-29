@@ -33,14 +33,19 @@ val ChangelogPlatform.family: String
  * (`"action": "advanced_setup"`); an unknown key drops the action, never the entry, so an older build
  * shows a newer card as an ordinary line.
  */
-enum class ChangelogAction(val key: String) {
+enum class ChangelogAction(
+    val key: String,
+    /** The setup revision whose Advanced Setup areas it opens, for a "Review new settings". */
+    val setupRevision: Int? = null,
+) {
     ADVANCED_SETUP("advanced_setup"),
 
     /**
-     * "Review new settings" (2026-10-20): the setup wizard's steps of the current revision, on demand.
-     * The way back to them after "No" on the "New settings available" offer.
+     * "Review new settings" (2026-10-20), and the way back to them after Done on What's New's own card
+     * ([NewSettingsCard]). One per release that has them: an older entry keeps opening its own.
      */
-    REVIEW_SETTINGS("review_settings"),
+    REVIEW_SETTINGS("review_settings", setupRevision = 11),
+    REVIEW_SUBTITLE_SYNC("review_subtitle_sync", setupRevision = 12),
     ;
 
     companion object {

@@ -1,5 +1,20 @@
 Last updated: 2026-12-29
 
+## The player says what subtitle sync is doing (2026-12-29)
+
+Not in a Debug build yet when this was written; see the next `chore(debug)` commit. Works in both apps, almost all of it in Z files:
+`SubtitleSyncNotice.kt` (the rules, no clock, unit tested) and `PlayerSubtitleSyncNotice.kt` (the runtime).
+
+- **Notice in the player:** after 2 s "Syncing subtitles…", after 5 more only a small turning icon in the corner (for a minute at most), then "Subtitles synced" or "Switched to
+  subtitles that fit" for 3 s, or "Couldn't sync subtitles" with "Choose another" for 6 s. Done within 2 s, or already right: nothing is said.
+- **"Couldn't" comes sooner:** 45 s after the last sample, instead of after 5 minutes. It keeps looking, and says so if it works after all.
+- **"Wait for subtitle sync before playing"** (Off / Up to 15 s / Up to 30 s, Off by default, kept beside the two sync settings): the film stands at its first picture
+  behind the loading screen, with "Play now". Never in Watch Together, for P2P or for files on the device. A film without subtitles waits about half a second. The time runs from when the film could start.
+- **The "New settings available" pop-up is gone.** A card on top of What's New (the tour's last page, or the plain list) opens the same review, and only while there is something to review.
+  "First time on this device" stays. Setup revision is 12 (Subtitle sync is a page of its own); a `ChangelogAction` now names the revision it reviews.
+- **Found on the way, both fixed:** subtitles carried over to the next episode were never synced at all (both apps). On Windows, play or pause asked for while the player was still opening was lost.
+- **Tried:** lab `subtitles-before-start` in the real Windows app. **Not tried:** a phone (compiled, unit tests, drawn by `SubtitleSyncRenderHarness`).
+
 ## Subtitles are matched to the sound by default (2026-12-29)
 
 "Sync subtitles to audio" (upstream, off by default) is now on. It only starts when matching to the video's own subtitles fails or it has none.

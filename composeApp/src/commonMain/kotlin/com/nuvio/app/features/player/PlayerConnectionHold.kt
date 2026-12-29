@@ -109,7 +109,7 @@ private fun PlayerScreenRuntime.reopenAfterHold() {
     errorMessage = null
     playerController?.reopen(
         positionMs = partyNativeStartPosition(positionMs, partyGuestOwnsPosition()) ?: 0L,
-        playWhenReady = shouldPlay,
+        playWhenReady = shouldPlayNow,
     )
 }
 

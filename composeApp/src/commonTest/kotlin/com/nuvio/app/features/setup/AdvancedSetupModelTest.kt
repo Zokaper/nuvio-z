@@ -328,7 +328,7 @@ class AdvancedSetupModelTest {
         assertFalse(AdvancedSetupCategory.Subtitles in advancedSetupCategories(external))
     }
 
-    // --- reviews: what What's New and the "New settings available" offer open (2026-10-22) ----------
+    // --- reviews: what What's New and its new-settings card open (2026-10-22) ----------
 
     @Test
     fun aReviewIsTheChangedAreasWholeInHubOrder() {
@@ -341,6 +341,16 @@ class AdvancedSetupModelTest {
             advancedSetupAreasChangedSince(9, currentRevision = 11),
         )
         assertEquals(emptyList(), advancedSetupAreasChangedSince(11, currentRevision = 11))
+        assertEquals(listOf(AdvancedSetupCategory.Subtitles), advancedSetupAreasChangedSince(11))
+    }
+
+    @Test
+    fun aSubtitleReviewOpensOnTheSyncSettings() {
+        val area = advancedSetupAreasChangedIn(SETUP_WIZARD_REVISION)
+        assertEquals(AdvancedSetupPanel.SubtitleSync, advancedSetupTour(android, area).first().panel)
+        // With syncing off, the two settings that need it are not shown.
+        assertEquals(listOf(AdvancedSetupControl.SubtitleAutoSync), advancedSetupControls(AdvancedSetupPanel.SubtitleSync, desktop.copy(subtitleAutoSync = false)))
+        assertEquals(3, advancedSetupControls(AdvancedSetupPanel.SubtitleSync, desktop).size)
     }
 
     @Test

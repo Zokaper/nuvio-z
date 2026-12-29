@@ -133,6 +133,7 @@ internal class AudioSyncFallback private constructor(
 
     /** Playback time the current takeover has gone without any mapping. */
     private var unmatchedPlayedMs = 0L
+    private var unmatchedAfterSamplingMs = 0L
     private var unmatchedReported = false
     private var lockConfirmed = false
 
@@ -278,6 +279,7 @@ internal class AudioSyncFallback private constructor(
             target.set(Target(url, cues, generation))
             appliedModel = null
             unmatchedPlayedMs = 0L
+            unmatchedAfterSamplingMs = 0L
             unmatchedReported = false
             lockConfirmed = false
             startTicker()
@@ -301,6 +303,7 @@ internal class AudioSyncFallback private constructor(
         target.set(current)
         appliedModel = null
         unmatchedPlayedMs = 0L
+        unmatchedAfterSamplingMs = 0L
         unmatchedReported = false
         lockConfirmed = false
         startTicker()
@@ -429,6 +432,7 @@ internal class AudioSyncFallback private constructor(
                                 lockConfirmed = false
                                 statusRun = AutoSyncSyncedSubtitle.start(current.url, AutoSyncVia.AUDIO)
                                 unmatchedPlayedMs = 0L
+                                unmatchedAfterSamplingMs = 0L
                                 unmatchedReported = false
                             }
                         }
@@ -443,9 +447,10 @@ internal class AudioSyncFallback private constructor(
                 // Still nothing after a while: log it once, and keep searching.
                 if (current != null && target.get() === current && !unmatchedReported && !controller.isModelConfirmed) {
                     if (isPlaying) unmatchedPlayedMs += TICK_MS
-                    if (unmatchedPlayedMs >= UNMATCHED_REPORT_MS) {
+                    if (controller.isSamplingOver) unmatchedAfterSamplingMs += TICK_MS
+                    if (unmatchedPlayedMs >= UNMATCHED_REPORT_MS || unmatchedAfterSamplingMs >= AFTER_SAMPLING_REPORT_MS) {
                         unmatchedReported = true
-                        SyncLog.i("no audio match after ${unmatchedPlayedMs / 1_000}s of playback; still searching")
+                        SyncLog.i("no audio match after ${unmatchedPlayedMs / 1_000}s of playback, ${unmatchedAfterSamplingMs / 1_000}s after sampling; still searching")
                         AutoSyncSyncedSubtitle.fail(statusRun)
                     }
                 }
@@ -598,6 +603,8 @@ internal class AudioSyncFallback private constructor(
         private const val CUES_WAIT_MS = 5_000L
         private const val CUES_POLL_MS = 50L
         private const val UNMATCHED_REPORT_MS = 5 * 60_000L
+        /** Every sample is in and none of the files fits: the matcher only needs a moment to go through them. */
+        private const val AFTER_SAMPLING_REPORT_MS = 45_000L
         private val initialized = AtomicBoolean(false)
 
         /** Settings persistence and the speech model. Safe to call more than once. */

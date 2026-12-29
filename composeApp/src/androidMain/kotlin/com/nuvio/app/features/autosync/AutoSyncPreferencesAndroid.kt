@@ -9,6 +9,7 @@ internal object AutoSyncPreferencesAndroid {
         "preferred_subtitle_auto_sync_on_start"
     private const val aggressiveModeKey = "auto_sync_aggressive_mode"
     private const val syncToleranceMsKey = "auto_sync_tolerance_ms"
+    private const val waitForSyncSecondsKey = "auto_sync_wait_seconds"
 
     fun initialize(context: Context) {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
@@ -49,6 +50,16 @@ internal object AutoSyncPreferencesAndroid {
                 preferences
                     .edit()
                     .putInt(ProfileScopedKey.of(syncToleranceMsKey), toleranceMs)
+                    .apply()
+            },
+            loadWaitForSyncSeconds = {
+                val key = ProfileScopedKey.of(waitForSyncSecondsKey)
+                if (preferences.contains(key)) preferences.getInt(key, 0) else null
+            },
+            saveWaitForSyncSeconds = { seconds ->
+                preferences
+                    .edit()
+                    .putInt(ProfileScopedKey.of(waitForSyncSecondsKey), seconds)
                     .apply()
             },
         )

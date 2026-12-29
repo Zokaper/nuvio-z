@@ -659,6 +659,15 @@ internal class PlayerScreenRuntime(
      */
     var partyStartupHold by mutableStateOf(PartyStartupHold.none)
 
+    /** Z: what the player says about subtitle sync, and the start it may be holding (`PlayerSubtitleSyncNotice.kt`). */
+    var subtitleSyncNotice by mutableStateOf<com.nuvio.app.features.autosync.SubtitleSyncNotice?>(null)
+    var subtitleHoldStartedFor by mutableStateOf<String?>(null)
+    var subtitleHoldOverFor by mutableStateOf<String?>(null)
+    /** Whose first picture [firstFrameReached] is about: it still says yes while the next episode is being opened. */
+    var subtitleHoldFirstFrameFor by mutableStateOf<String?>(null)
+    /** What the loading screen counts down; null while there is nothing to say yet. */
+    var subtitleHoldSecondsLeft by mutableStateOf<Int?>(null)
+
     /** The seek this client has issued and is waiting to see land, or null. Expires on its own. */
     var partyPendingSeek: PendingPartySeek? = null
 

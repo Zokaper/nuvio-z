@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -77,6 +78,7 @@ import nuvio.composeapp.generated.resources.playback_quality_manual
 import nuvio.composeapp.generated.resources.subtitle_language_unknown
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.zsubsync_play_now
 
 /**
  * The one screen between choosing a source and seeing a frame.
@@ -114,6 +116,7 @@ fun PlaybackLoadingScreen(
     horizontalPadding: Dp = 32.dp,
     onBack: (() -> Unit)? = null,
     onChooseManually: (() -> Unit)? = null,
+    onPlayNow: (() -> Unit)? = null,
     /**
      * Replaces the derived stage line when the caller genuinely knows better.
      *
@@ -182,6 +185,7 @@ fun PlaybackLoadingScreen(
             state = state,
             formatSize = formatSize,
             onChooseManually = onChooseManually,
+            onPlayNow = onPlayNow,
             message = message,
             progress = progress,
             modifier = Modifier
@@ -290,6 +294,7 @@ private fun PlaybackLoadingBand(
     state: PlaybackLoadingState,
     formatSize: (Long) -> String,
     onChooseManually: (() -> Unit)?,
+    onPlayNow: (() -> Unit)?,
     message: String?,
     progress: Float?,
     modifier: Modifier = Modifier,
@@ -316,6 +321,16 @@ private fun PlaybackLoadingBand(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        } else if (state.stageDetail != null && onPlayNow != null) {
+            // The band grows upward, so the facts below stay where they are.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(end = 16.dp)) { PlaybackLoadingStageLine(state) }
+                Button(
+                    onClick = onPlayNow,
+                    shape = MaterialTheme.nuvio.shapes.button,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F7F8), contentColor = Color(0xFF111111)),
+                ) { Text(stringResource(Res.string.zsubsync_play_now), fontWeight = FontWeight.SemiBold) }
+            }
         } else {
             PlaybackLoadingStageLine(state)
         }
@@ -407,6 +422,15 @@ private fun PlaybackLoadingStageLine(state: PlaybackLoadingState) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        state.stageDetail?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.72f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         failureText?.let {
             Text(
                 text = it,

@@ -59,6 +59,7 @@ internal fun PlayerScreenRuntime.configureAutoSyncController(
 
 @Composable
 internal fun PlayerScreenRuntime.BindAutoSyncRuntimeEffects() {
+    BindSubtitleSyncNotice()
     val activeController = playerController
     DisposableEffect(activeController) {
         // Runs once playerController is set, which Nuvio only does for the live playback key.

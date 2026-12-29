@@ -109,6 +109,7 @@ internal class MpvSpotAudioSyncFallback(
     private var pendingStatus: AudioSyncStatus? = null
     private var statusRun: AutoSyncSyncedSubtitle.Status? = null
     private var unmatchedPlayedMs = 0L
+    private var unmatchedAfterSamplingMs = 0L
     private var unmatchedReported = false
     private var lockConfirmed = false
 
@@ -245,6 +246,7 @@ internal class MpvSpotAudioSyncFallback(
         target = Target(url, body)
         appliedModel = null
         unmatchedPlayedMs = 0L
+        unmatchedAfterSamplingMs = 0L
         unmatchedReported = false
         lockConfirmed = false
         startTicker()
@@ -299,6 +301,7 @@ internal class MpvSpotAudioSyncFallback(
                                 lockConfirmed = false
                                 statusRun = AutoSyncSyncedSubtitle.start(current.url, AutoSyncVia.AUDIO)
                                 unmatchedPlayedMs = 0L
+                                unmatchedAfterSamplingMs = 0L
                                 unmatchedReported = false
                             }
                         }
@@ -312,9 +315,10 @@ internal class MpvSpotAudioSyncFallback(
                 }
                 if (current != null && target === current && !unmatchedReported && !engine.isModelConfirmed) {
                     if (host.isPlaying()) unmatchedPlayedMs += TICK_MS
-                    if (unmatchedPlayedMs >= UNMATCHED_REPORT_MS) {
+                    if (engine.isSamplingOver) unmatchedAfterSamplingMs += TICK_MS
+                    if (unmatchedPlayedMs >= UNMATCHED_REPORT_MS || unmatchedAfterSamplingMs >= AFTER_SAMPLING_REPORT_MS) {
                         unmatchedReported = true
-                        log("no audio match after ${unmatchedPlayedMs / 1_000}s of playback; still searching")
+                        log("no audio match after ${unmatchedPlayedMs / 1_000}s of playback, ${unmatchedAfterSamplingMs / 1_000}s after sampling; still searching")
                         AutoSyncSyncedSubtitle.fail(statusRun)
                     }
                 }
@@ -383,6 +387,7 @@ internal class MpvSpotAudioSyncFallback(
             target = Target(url, body, replacedSource = current.shownPath ?: current.url)
             appliedModel = null
             unmatchedPlayedMs = 0L
+            unmatchedAfterSamplingMs = 0L
             unmatchedReported = false
             lockConfirmed = false
             host.setSubtitleDelayMs(0)
@@ -417,5 +422,7 @@ internal class MpvSpotAudioSyncFallback(
     private companion object {
         const val TICK_MS = 250L
         const val UNMATCHED_REPORT_MS = 5 * 60_000L
+        /** Every sample is in and none of the files fits: the matcher only needs a moment to go through them. */
+        const val AFTER_SAMPLING_REPORT_MS = 45_000L
     }
 }

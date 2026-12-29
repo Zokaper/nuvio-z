@@ -205,6 +205,12 @@ internal class AudioSubtitleSyncController(
     private var spotSource: SpotSource? = null
     private val spotSamplingStarted = AtomicBoolean(false)
 
+    @Volatile
+    private var spotSamplingOver = false
+
+    /** The samples are all in. Never true where it only listens to what plays: that goes on to the end. */
+    val isSamplingOver: Boolean get() = spotSamplingStarted.get() && spotSamplingOver
+
     /** Bytes sampling has read from this stream so far: later runs share one budget. */
     @Volatile
     private var spotBytesUsed = 0L
@@ -405,6 +411,7 @@ internal class AudioSubtitleSyncController(
         // Spot-only playback never fills the timeline itself, so there is nothing to wait for.
         if (!spotOnly && timeline.knownFrameCount() < SAMPLE_AFTER_FRAMES) return
         if (!spotSamplingStarted.compareAndSet(false, true)) return
+        spotSamplingOver = false
         if (samplingMode == AudioSamplingMode.OFF) {
             SyncLog.i("audio sampling across the film is off")
             spotDeclined = true
@@ -423,7 +430,10 @@ internal class AudioSubtitleSyncController(
             spotDeclined = true
             return
         }
-        Thread({ sampleSpots(source, current) }, "NuvioAudioSyncSpots").apply {
+        Thread({
+            sampleSpots(source, current)
+            if (sourceKey == source.sourceKey) spotSamplingOver = true
+        }, "NuvioAudioSyncSpots").apply {
             isDaemon = true
             start()
         }

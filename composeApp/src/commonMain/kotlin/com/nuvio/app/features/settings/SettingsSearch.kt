@@ -60,6 +60,8 @@ import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.zsubsync_wait_description
+import nuvio.composeapp.generated.resources.zsubsync_wait_title
 
 internal sealed class SettingsSearchTarget {
     data class Page(val page: SettingsPage) : SettingsSearchTarget()
@@ -815,6 +817,7 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_playback_subtitle_strip_sdh_description),
             ),
             PlaybackSearchRow("audio-sync", stringResource(Res.string.audio_sync_setting_title), stringResource(Res.string.audio_sync_setting_description)),
+            PlaybackSearchRow("subtitle-sync-wait", stringResource(Res.string.zsubsync_wait_title), stringResource(Res.string.zsubsync_wait_description)),
         ),
     )
     addPlaybackRows(

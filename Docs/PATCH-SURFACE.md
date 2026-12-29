@@ -268,6 +268,18 @@ them as moved and `FloatingNavigationBar.android.kt` as rewritten - keep `common
 the shared dialog / sheet / menu components were taken from mobile upstream ahead of desktop
 upstream, so desktop's next sync should find them already identical.
 
+### 2026-12-29 subtitle sync notice note
+
+Both repositories. No file joins the surface. The logic is in Z files (`features/autosync/SubtitleSyncNotice.kt`, `features/player/PlayerSubtitleSyncNotice.kt`,
+`features/settings/SubtitleSyncWaitSettings.kt`). Calls into it from upstream files that were on the surface already:
+
+- `PlayerScreenRuntimeUi.kt` - `playWhenReady` reads `shouldPlayNow`, the loading screen also shows for `holdsStartForSubtitles`, and the notice stands behind the connection, stall and party ones.
+- `PlayerScreenRuntimeEffects.kt`, `PlayerScreenRuntimeGestureActions.kt`, `PlayerScreenContent.kt`, `PlayerScreenRuntimeState.kt`, `PlayerRuntimeAutoSync.kt` - one or a few lines each.
+- `PlayerScreenRuntimeTrackActions.kt` - a subtitle carried over to another episode goes through `maybeAutoSyncRestoredSubtitleAtStart`. Drop it if upstream does the same.
+- `AutoSyncPreferencesRepository.kt` and its three platform files - the waiting time.
+- `SpotAudioSyncEngine.kt`, `MpvSpotAudioSyncFallback.kt`, Android `AudioSubtitleSyncController.kt`, `AudioSyncFallback.kt` - `isSamplingOver`, for an earlier "could not".
+- Desktop only: `NativePlayerController.kt` remembers play and pause while the player opens, `PlayerEngine.desktop.kt` opens with the latest wish, and `player-ui/controls.*` draws the notice and "Play now".
+
 ### 2026-10-24 Device Setup redesign note
 
 Both repositories (Social V2 branches). Device Setup became a fixed, per-profile-per-device setup type

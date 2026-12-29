@@ -56,6 +56,7 @@ enum class AdvancedSetupPanel(val category: AdvancedSetupCategory) {
     PlayerTouch(AdvancedSetupCategory.Player),
     SkipSegments(AdvancedSetupCategory.Skipping),
     NextEpisode(AdvancedSetupCategory.Skipping),
+    SubtitleSync(AdvancedSetupCategory.Subtitles),
     SubtitleLook(AdvancedSetupCategory.Subtitles),
     SubtitlePlacement(AdvancedSetupCategory.Subtitles),
     Languages(AdvancedSetupCategory.Language),
@@ -112,6 +113,9 @@ enum class AdvancedSetupControl {
     AutoSkipSegments,
     AutoPlayNextEpisode,
     NextEpisodeThreshold,
+    SubtitleAutoSync,
+    SubtitleAudioSync,
+    SubtitleSyncWait,
     SubtitleSize,
     SubtitleTextColor,
     SubtitleBackground,
@@ -205,6 +209,8 @@ data class AdvancedSetupFacts(
     val offerSocialIdentity: Boolean = false,
     /** An external player is chosen, so the in-app player's own settings do nothing. */
     val externalPlayer: Boolean = false,
+    /** Automatic subtitle sync is on; its other two settings do nothing without it. */
+    val subtitleAutoSync: Boolean = true,
     /**
      * `AppFeaturePolicy.trailerPlaybackMode` is `IN_APP`. Off on Windows, where there is no trailer
      * surface at all - Settings hides the hover-trailer switches there for the same reason.
@@ -248,6 +254,11 @@ fun advancedSetupControls(panel: AdvancedSetupPanel, facts: AdvancedSetupFacts):
             if (facts.isMobile && !facts.externalPlayer) listOf(AdvancedSetupControl.TouchGestures, AdvancedSetupControl.HoldToSpeed, AdvancedSetupControl.HoldSpeed) else emptyList()
         AdvancedSetupPanel.SkipSegments -> listOf(AdvancedSetupControl.SkipIntro, AdvancedSetupControl.AutoSkipSegments)
         AdvancedSetupPanel.NextEpisode -> listOf(AdvancedSetupControl.AutoPlayNextEpisode, AdvancedSetupControl.NextEpisodeThreshold)
+        AdvancedSetupPanel.SubtitleSync -> when {
+            facts.externalPlayer -> emptyList()
+            facts.subtitleAutoSync -> listOf(AdvancedSetupControl.SubtitleAutoSync, AdvancedSetupControl.SubtitleAudioSync, AdvancedSetupControl.SubtitleSyncWait)
+            else -> listOf(AdvancedSetupControl.SubtitleAutoSync)
+        }
         AdvancedSetupPanel.SubtitleLook ->
             if (facts.externalPlayer) emptyList()
             else listOf(AdvancedSetupControl.SubtitleSize, AdvancedSetupControl.SubtitleTextColor, AdvancedSetupControl.SubtitleBackground, AdvancedSetupControl.SubtitleOutline)
@@ -356,8 +367,8 @@ fun advancedSetupTour(facts: AdvancedSetupFacts, areas: List<AdvancedSetupCatego
     }
 
 /**
- * The Advanced Setup areas a setup revision changed. What's New's "Review new settings" and the "New
- * settings available" offer open these, each area whole, rather than a wizard of their own
+ * The Advanced Setup areas a setup revision changed. What's New's "Review new settings"
+ * opens these, each area whole, rather than a wizard of their own
  * (maintainer, 2026-10-22: "it should just trigger the relevant Advanced Setup page"). A new home
  * screen setting, say, brings the user the whole Home area - unchanged neighbours included.
  *
@@ -369,6 +380,7 @@ fun advancedSetupAreasChangedIn(revision: Int): List<AdvancedSetupCategory> = wh
     // This computer (Startup & tray, then Discord) and Notifications arrived with Language; an area
     // with no panel on this platform drops out by itself.
     11 -> listOf(AdvancedSetupCategory.Language, AdvancedSetupCategory.Notifications, AdvancedSetupCategory.Startup)
+    12 -> listOf(AdvancedSetupCategory.Subtitles)
     else -> emptyList()
 }
 

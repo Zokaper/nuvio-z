@@ -169,6 +169,7 @@ internal fun PlayerScreenRuntime.togglePlayback() {
         toggleOwnPlayback()
         return
     }
+    startWithoutWaiting("play pressed")
     val nextIsPlaying = !playbackSnapshot.isPlaying
     val positionMs = if (nextIsPlaying && playbackSnapshot.isEnded) 0L else playbackSnapshot.positionMs
     // The party performs the transport itself, at an instant every member reaches together, so
@@ -189,6 +190,7 @@ internal fun PlayerScreenRuntime.togglePlayback() {
 
 /** Sets the requested state; system controls may send pause, skip and play in a row. */
 internal fun PlayerScreenRuntime.setPlaybackPlaying(playing: Boolean) {
+    if (playing) startWithoutWaiting("play pressed")
     if (playing == shouldPlay) return
     if (isPartyControlLocked) {
         toggleOwnPlayback()
@@ -208,6 +210,7 @@ internal fun PlayerScreenRuntime.setPlaybackPlaying(playing: Boolean) {
 
 internal fun PlayerScreenRuntime.prepareTogglePlaybackForNativeFallback(revealControls: Boolean = true): Boolean {
     val nextIsPlaying = !playbackSnapshot.isPlaying
+    if (nextIsPlaying) startWithoutWaiting("play pressed")
     if (!partyOwnsTransport()) shouldPlay = nextIsPlaying
     // This is the play/pause the desktop user actually presses - the on-screen button and the
     // spacebar both arrive here, and the native controls layer performs the transport itself.

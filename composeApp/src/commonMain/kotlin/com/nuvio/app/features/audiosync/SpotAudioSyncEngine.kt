@@ -101,6 +101,10 @@ internal class SpotAudioSyncEngine(
     private val alignRunning = atomic(false)
     private val recognizerLoading = atomic(false)
     private val spotSamplingStarted = atomic(false)
+    private val spotSamplingOver = atomic(false)
+
+    /** Nothing more of this film will be read, so what has been heard has to be enough. */
+    val isSamplingOver: Boolean get() = spotSamplingStarted.value && spotSamplingOver.value
     private val spotRestarts = atomic(0)
     private val referenceLock = SynchronizedObject()
     private val parsedReferences = HashMap<String, List<Triple<Long, Long, String>>>()
@@ -766,6 +770,7 @@ internal class SpotAudioSyncEngine(
         // The film comes first: reading ahead waits until playback has a comfortable buffer.
         if (!playbackIsComfortable()) return
         if (!spotSamplingStarted.compareAndSet(expect = false, update = true)) return
+        spotSamplingOver.value = true
         spotUnavailableReason?.let { reason ->
             log("audio sampling skipped: $reason")
             return
@@ -781,7 +786,11 @@ internal class SpotAudioSyncEngine(
             return
         }
         val headers = sourceHeaders
-        scope.launch(Dispatchers.IO) { sampleSpots(url, headers, current) }
+        spotSamplingOver.value = false
+        scope.launch(Dispatchers.IO) {
+            sampleSpots(url, headers, current)
+            if (sourceUrl == url) spotSamplingOver.value = true
+        }
     }
 
     private fun sampleSpots(url: String, headers: Map<String, String>, current: Session) {

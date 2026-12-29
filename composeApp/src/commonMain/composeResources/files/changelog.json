@@ -73,6 +73,7 @@
           ],
           "title": "Automatic subtitle sync",
           "body": "Out of sync subtitles can now be synced automatically.",
+          "action": "review_subtitle_sync",
           "tour": {
             "scene": "subtitle_sync",
             "how": "On by default. You can turn it off in Playback settings."

@@ -66,7 +66,7 @@ internal object SetupProfileFlags {
     fun markAdvancedSetupOpened(profileId: Int) =
         DeviceSetupStorage.saveProfileFlag(ADVANCED_SETUP_OPENED, profileId, true)
 
-    /** This profile has answered "New settings available" on debug build [build] (2026-10-24). */
+    /** This profile has answered the offer of new settings on debug build [build] (2026-10-24). */
     fun debugSettingsOfferAnswered(profileId: Int, build: Int): Boolean =
         DeviceSetupStorage.loadProfileFlag("$DEBUG_SETTINGS_OFFER$build", profileId)
 

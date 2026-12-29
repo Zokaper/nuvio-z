@@ -95,7 +95,6 @@ import com.nuvio.app.features.social.SocialFeaturePreferencesRepository
 import com.nuvio.app.features.updater.AppReleaseNotes
 import com.nuvio.app.features.updater.fetchRecentReleaseNotes
 import com.nuvio.app.features.whatsnew.ChangelogAction
-import com.nuvio.app.features.whatsnew.NewSettingsOffer
 import com.nuvio.app.features.whatsnew.ChangelogCatalog
 import com.nuvio.app.features.whatsnew.WhatsNewBadge
 import com.nuvio.app.features.whatsnew.WhatsNewEventUi
@@ -312,8 +311,8 @@ internal fun AppGate(
     // is: the gating showing lives in this function, and one flag for both is what keeps
     // an on-demand run from being confused with the first-launch one.
     var showSetupWizardOnDemand by remember { mutableStateOf(false) }
-    // Z: the "New settings available" offer and what it opens. `whatsNewDecided` holds the offer back
-    // until the post-update What's New has been decided, so it never flashes up before that screen.
+    // Z: holds the "First time on this device" offer back until the post-update What's New has been
+    // decided, so it never flashes up before that screen.
     var whatsNewDecided by remember { mutableStateOf(false) }
     // Z (Device Setup redesign, 2026-10-24): the first launch of the redesign decides what this
     // installation is - fresh, or one that predates it, whose profiles all count as set up here so
@@ -331,8 +330,8 @@ internal fun AppGate(
     // Device Setup on demand: from the "First time on this device" pop-up, or Settings.
     var showDeviceSetup by remember { mutableStateOf(false) }
     var deviceSetupEpoch by remember { mutableStateOf(0) }
-    // Once it has been offered this launch, "New settings available" waits for the next one: the two
-    // pop-ups never follow each other, and a setup never interleaves with another (maintainer).
+    // Once it has been offered this launch, What's New does not offer the new settings as well: a setup
+    // never interleaves with another (maintainer).
     var deviceSetupOfferedThisLaunch by remember { mutableStateOf(false) }
     var arrivalPending by remember {
         mutableStateOf(SetupProfileFlags.arrivalPending(ProfileRepository.activeProfileId))
@@ -432,8 +431,8 @@ internal fun AppGate(
         if (isDeviceSetupStale(DeviceSetupStorage.loadRevision())) DeviceSetupStorage.saveRevision(SETUP_DEVICE_REVISION)
         deviceSetupEpoch++
     }
-    // Z (2026-10-20): an Upgrade no longer gates the app. It is offered after What's New instead -
-    // "New settings available" - unless it carries a cross-family arrival, which is device setup.
+    // Z (2026-10-20): an Upgrade no longer gates the app. What's New offers it instead, on a card
+    // (`NewSettingsCard`), unless it carries a cross-family arrival, which is device setup.
     val upgradeOffered = gateSetupRun == SetupWizardRun.Upgrade && !arrivalPending && !reviewSetupRequested
     // Z (2026-10-24, maintainer): a debug build offers this release's settings again, once per profile
     // per debug build, so a tester who already answered can still walk them. Never on a stable build.
@@ -1039,7 +1038,26 @@ internal fun AppGate(
             }
         }
 
+        val openWhatsNewAction: (ChangelogAction) -> Unit = { action ->
+            action.setupRevision?.let { AdvancedSetupLauncher.review(advancedSetupAreasChangedIn(it)) } ?: AdvancedSetupLauncher.open()
+        }
         if (showWhatsNew && gateScreen == AppGateScreen.Main.name && gatingRun == SetupWizardRun.None) {
+            // Z (2026-12-29): what this profile has not been shown yet, on a card in What's New (`NewSettingsCard`).
+            // Never on a launch that also offers Device Setup: the two would lead into each other.
+            val owedSettings = when {
+                deviceSetupOffered || deviceSetupOfferedThisLaunch -> emptyList()
+                upgradeOffered -> advancedSetupAreasChangedSince(gatePlayerSettings.setupWizardCompletedRevision ?: 0)
+                debugOffered -> advancedSetupAreasChangedIn(SETUP_WIZARD_REVISION)
+                else -> emptyList()
+            }.filterNot { it == AdvancedSetupCategory.Subtitles && gatePlayerSettings.externalPlayerEnabled }
+            // Leaving counts as an answer, whether or not the card was pressed.
+            val leaveWhatsNew: () -> Unit = {
+                acknowledgeWhatsNew()
+                if (owedSettings.isNotEmpty()) {
+                    PlayerSettingsRepository.markSetupWizardCompleted(SETUP_WIZARD_REVISION)
+                    answerDebugOffer()
+                }
+            }
             WhatsNewScreen(
                 versionName = whatsNewIdentity.versionName,
                 events = whatsNewEvents,
@@ -1047,13 +1065,18 @@ internal fun AppGate(
                 // The post-update screen is the missed events; history is for Settings.
                 history = emptyList(),
                 showHistory = false,
-                onContinue = acknowledgeWhatsNew,
+                onContinue = leaveWhatsNew,
                 // "Try Advanced Setup": acknowledge exactly as Done would, close, open the hub.
                 onAction = { action ->
-                    acknowledgeWhatsNew()
-                    when (action) {
-                        ChangelogAction.ADVANCED_SETUP -> AdvancedSetupLauncher.open()
-                        ChangelogAction.REVIEW_SETTINGS -> AdvancedSetupLauncher.review(advancedSetupAreasChangedIn(SETUP_WIZARD_REVISION))
+                    leaveWhatsNew()
+                    openWhatsNewAction(action)
+                },
+                onReviewSettings = if (owedSettings.isEmpty()) {
+                    null
+                } else {
+                    {
+                        leaveWhatsNew()
+                        AdvancedSetupLauncher.review(owedSettings)
                     }
                 },
             )
@@ -1066,10 +1089,7 @@ internal fun AppGate(
                 onContinue = { showWhatsNewOnDemand = false },
                 onAction = { action ->
                     showWhatsNewOnDemand = false
-                    when (action) {
-                        ChangelogAction.ADVANCED_SETUP -> AdvancedSetupLauncher.open()
-                        ChangelogAction.REVIEW_SETTINGS -> AdvancedSetupLauncher.review(advancedSetupAreasChangedIn(SETUP_WIZARD_REVISION))
-                    }
+                    openWhatsNewAction(action)
                 },
             )
         }
@@ -1083,37 +1103,6 @@ internal fun AppGate(
             DeviceSetupOffer(
                 onYes = { showDeviceSetup = true },
                 onNo = declineDeviceSetup,
-            )
-        }
-
-        // Z: "New settings available" (see `NewSettingsOffer`), once What's New is out of the way -
-        // and never on a launch that offered Device Setup.
-        if (
-            (upgradeOffered || debugOffered) && whatsNewDecided && gateScreen == AppGateScreen.Main.name &&
-            !showWhatsNew && !showWhatsNewOnDemand && !showSetupWizardOnDemand && !isAdvancedSetupActive &&
-            !deviceSetupOffered && !deviceSetupOfferedThisLaunch && !showDeviceSetup
-        ) {
-            NewSettingsOffer(
-                // The areas this profile owes, in Advanced Setup (2026-10-22) - not a wizard of their own.
-                // Answering is opening them: the revision is written now, as leaving early always did.
-                onYes = {
-                    // A debug re-offer is for a profile already current: this release's areas.
-                    val owed = if (upgradeOffered) {
-                        advancedSetupAreasChangedSince(gatePlayerSettings.setupWizardCompletedRevision ?: 0)
-                    } else {
-                        advancedSetupAreasChangedIn(SETUP_WIZARD_REVISION)
-                    }
-                    PlayerSettingsRepository.markSetupWizardCompleted(SETUP_WIZARD_REVISION)
-                    answerDebugOffer()
-                    AdvancedSetupLauncher.review(owed)
-                },
-                onNo = {
-                    PlayerSettingsRepository.markSetupWizardCompleted(SETUP_WIZARD_REVISION)
-                    answerDebugOffer()
-                },
-                onBackToWhatsNew = {
-                    if (whatsNewEvents.isNotEmpty() || whatsNewDebug != null) showWhatsNew = true else showWhatsNewOnDemand = true
-                },
             )
         }
 

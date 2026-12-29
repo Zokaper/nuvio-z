@@ -170,7 +170,7 @@ fun legacyLanguageFields(preferences: LanguagePreferences): LegacyLanguageFields
 /**
  * The first load of a profile that has no language preferences yet: read them off upstream's fields
  * so **nobody's playback changes on update**. Every rule below reproduces what the old picker did with
- * the same values; the "New settings available" offer is where a user changes them.
+ * the same values; the review of new settings is where a user changes them.
  */
 fun migrateLegacyLanguageFields(
     preferredAudio: String?,

@@ -160,6 +160,9 @@ data class PlayerControlsZState(
     val openingScale: Float = 1f,
     /** Desktop-native rendering of Phase 2's shared loading band. */
     val openingStageLabel: String = "",
+    /** A start held for its subtitles: how long at most, and the button that ends the wait. Empty otherwise. */
+    val openingDetail: String = "",
+    val openingPlayNowLabel: String = "",
     val openingAttemptLabel: String = "",
     val openingFacts: List<PlayerOpeningFact> = emptyList(),
     val openingOffersManualEscape: Boolean = false,

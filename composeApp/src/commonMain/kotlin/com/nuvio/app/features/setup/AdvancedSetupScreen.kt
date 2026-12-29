@@ -7,6 +7,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CoroutineScope
+import com.nuvio.app.features.audiosync.AudioSyncSettings
+import com.nuvio.app.features.audiosync.ensureAudioSyncInitialized
+import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
+import com.nuvio.app.features.settings.SubtitleSyncWaitChoice
 import com.nuvio.app.features.watchparty.WatchPartySessionCoordinator
 import com.nuvio.app.features.social.holdsLiveParty
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
@@ -177,9 +181,17 @@ import nuvio.composeapp.generated.resources.advanced_setup_panel_notifications_d
 import nuvio.composeapp.generated.resources.advanced_setup_panel_notifications_mobile
 import nuvio.composeapp.generated.resources.advanced_setup_episode_alerts_short
 import nuvio.composeapp.generated.resources.advanced_setup_ui_zoom_detail
+import nuvio.composeapp.generated.resources.audio_sync_setting_description
+import nuvio.composeapp.generated.resources.audio_sync_setting_title
 import nuvio.composeapp.generated.resources.settings_notifications_episode_release_alerts
 import nuvio.composeapp.generated.resources.settings_notifications_episode_release_alerts_description
 import nuvio.composeapp.generated.resources.settings_appearance_desktop_ui_zoom
+import nuvio.composeapp.generated.resources.settings_playback_subtitle_auto_sync
+import nuvio.composeapp.generated.resources.settings_playback_subtitle_auto_sync_description
+import nuvio.composeapp.generated.resources.zsubsync_panel_subtitle
+import nuvio.composeapp.generated.resources.zsubsync_panel_title
+import nuvio.composeapp.generated.resources.zsubsync_wait_description
+import nuvio.composeapp.generated.resources.zsubsync_wait_title
 
 // String keys by wildcard, as `SetupWizardScreen.kt` does: this screen reads about a hundred.
 
@@ -200,7 +212,7 @@ import nuvio.composeapp.generated.resources.settings_appearance_desktop_ui_zoom
  *   hub. It is the same panels, not a second flow.
  * - Always dismissible: ✕, system back from the hub, or Done on the last panel. Its only side
  *   effects are the settings themselves and the "opened" flag behind the Settings badge.
- * - **A review** ([review], 2026-10-22) is what What's New and the "New settings available" offer
+ * - **A review** ([review], 2026-10-22) is what What's New and its new-settings card
  *   open: the areas a release changed, each whole, one after another - then it closes. Back from its
  *   first panel still reaches the hub, so nothing else is out of reach.
  *
@@ -527,6 +539,10 @@ internal fun rememberAdvancedSetupLive(): AdvancedSetupLive {
         EpisodeReleaseNotificationsRepository.uiState
     }.collectAsStateWithLifecycle()
     val uiZoom by remember { ThemeSettingsRepository.desktopUiZoom }.collectAsStateWithLifecycle()
+    val subtitleAutoSync by remember {
+        AutoSyncPreferencesRepository.ensureLoaded()
+        AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart
+    }.collectAsStateWithLifecycle()
 
     val effectiveDownloadMode = downloadPolicy.effectiveMode(player.playbackMode.forDownloads())
     val platformFacts = remember {
@@ -549,6 +565,7 @@ internal fun rememberAdvancedSetupLive(): AdvancedSetupLive {
         socialEnabled = socialPreferences.enabled,
         offerSocialIdentity = socialState.me == null && !socialPreferences.hasKnownIdentity,
         externalPlayer = player.externalPlayerEnabled,
+        subtitleAutoSync = subtitleAutoSync,
     )
     val values = AdvancedSetupValues(
         playbackMode = player.playbackMode,
@@ -1383,7 +1400,7 @@ private val AdvancedSetupPanel.previewKey: String
         AdvancedSetupPanel.DownloadDevice,
         -> "downloads"
         AdvancedSetupPanel.SkipSegments, AdvancedSetupPanel.NextEpisode -> "skip"
-        AdvancedSetupPanel.SubtitleLook, AdvancedSetupPanel.SubtitlePlacement -> "subtitles"
+        AdvancedSetupPanel.SubtitleSync, AdvancedSetupPanel.SubtitleLook, AdvancedSetupPanel.SubtitlePlacement -> "subtitles"
         AdvancedSetupPanel.PosterShape, AdvancedSetupPanel.PosterEffects -> "posters"
         AdvancedSetupPanel.HomeHero, AdvancedSetupPanel.HomeContinueWatching -> "home"
         AdvancedSetupPanel.SocialSharing, AdvancedSetupPanel.SocialIdentity -> "social"
@@ -1405,7 +1422,7 @@ private fun AdvancedSetupPanel.previewHeight(desktop: Boolean): Dp = when (this)
     AdvancedSetupPanel.PlayerTouch -> 250.dp
     AdvancedSetupPanel.SkipSegments -> 150.dp
     AdvancedSetupPanel.NextEpisode -> 230.dp
-    AdvancedSetupPanel.SubtitleLook, AdvancedSetupPanel.SubtitlePlacement -> 210.dp
+    AdvancedSetupPanel.SubtitleSync, AdvancedSetupPanel.SubtitleLook, AdvancedSetupPanel.SubtitlePlacement -> 210.dp
     AdvancedSetupPanel.NavigationStyle -> if (isDesktop) 300.dp else 250.dp
     AdvancedSetupPanel.ThemePalette -> SetupSpecimen.Theme.preferredHeight
     AdvancedSetupPanel.PosterShape, AdvancedSetupPanel.PosterEffects, AdvancedSetupPanel.PosterHover -> 300.dp
@@ -1484,6 +1501,7 @@ internal fun AdvancedPanelPreview(
             thresholdMinutes = p.nextEpisodeThresholdMinutesBeforeEnd,
             scale = scale,
         )
+        AdvancedSetupPanel.SubtitleSync,
         AdvancedSetupPanel.SubtitleLook,
         AdvancedSetupPanel.SubtitlePlacement,
         -> SpecimenSubtitles(style = p.subtitleStyle, renderer = subtitleRendererFor(p), desktop = desktop || facts.isDesktop)
@@ -1941,6 +1959,28 @@ private fun AdvancedControl(
             }
         }
 
+        AdvancedSetupControl.SubtitleAutoSync -> {
+            val on by AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.collectAsStateWithLifecycle()
+            SetupToggleRow(
+                title = stringResource(Res.string.settings_playback_subtitle_auto_sync),
+                description = stringResource(Res.string.settings_playback_subtitle_auto_sync_description),
+                checked = on,
+                onCheckedChange = AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart,
+            )
+        }
+        AdvancedSetupControl.SubtitleAudioSync -> {
+            val on by remember { ensureAudioSyncInitialized(); AudioSyncSettings.fallbackEnabled }.collectAsStateWithLifecycle()
+            SetupToggleRow(
+                title = stringResource(Res.string.audio_sync_setting_title),
+                description = stringResource(Res.string.audio_sync_setting_description),
+                checked = on,
+                onCheckedChange = AudioSyncSettings::setFallbackEnabled,
+            )
+        }
+        AdvancedSetupControl.SubtitleSyncWait -> SetupQuestion(
+            title = stringResource(Res.string.zsubsync_wait_title),
+            detail = stringResource(Res.string.zsubsync_wait_description),
+        ) { SubtitleSyncWaitChoice() }
         AdvancedSetupControl.SubtitleSize -> SetupQuestion(title = stringResource(Res.string.settings_playback_subtitle_size)) {
             val sizes = listOf(14, 18, 24, 30)
             NuvioSegmentedChoice(
@@ -2541,6 +2581,7 @@ internal val AdvancedSetupPanel.titleRes: StringResource
         AdvancedSetupPanel.PlayerTouch -> Res.string.advanced_setup_panel_touch
         AdvancedSetupPanel.SkipSegments -> Res.string.advanced_setup_panel_skip
         AdvancedSetupPanel.NextEpisode -> Res.string.advanced_setup_panel_next_episode
+        AdvancedSetupPanel.SubtitleSync -> Res.string.zsubsync_panel_title
         AdvancedSetupPanel.SubtitleLook -> Res.string.advanced_setup_panel_subtitle_look
         AdvancedSetupPanel.SubtitlePlacement -> Res.string.advanced_setup_panel_subtitle_placement
         AdvancedSetupPanel.DownloadModeChoice -> Res.string.download_mode_title
@@ -2580,6 +2621,7 @@ internal fun AdvancedSetupPanel.subtitleRes(facts: AdvancedSetupFacts): StringRe
     AdvancedSetupPanel.PlayerTouch -> Res.string.advanced_setup_panel_touch_subtitle
     AdvancedSetupPanel.SkipSegments -> Res.string.advanced_setup_panel_skip_subtitle
     AdvancedSetupPanel.NextEpisode -> Res.string.advanced_setup_panel_next_episode_subtitle
+    AdvancedSetupPanel.SubtitleSync -> Res.string.zsubsync_panel_subtitle
     AdvancedSetupPanel.SubtitleLook -> Res.string.advanced_setup_panel_subtitle_look_subtitle
     AdvancedSetupPanel.SubtitlePlacement -> Res.string.advanced_setup_panel_subtitle_placement_subtitle
     AdvancedSetupPanel.DownloadModeChoice -> Res.string.download_mode_subtitle

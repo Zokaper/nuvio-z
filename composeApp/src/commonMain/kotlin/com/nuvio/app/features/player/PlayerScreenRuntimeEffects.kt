@@ -632,7 +632,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 // `PlaybackStartupSample.isHeld` for the two-client failure this closes.
                 // So does a viewer who pauses in the first seconds: after 15 s the source they paused was taken
                 // away as stalled, and the film stood at 0:00.
-                isHeld = partyStartupHold.isHeld || !shouldPlay,
+                isHeld = partyStartupHold.isHeld || !shouldPlayNow,
             )
             // ⚠ **Checked before the watchdog's verdict, because the watchdog would say Started.**
             // A provider's "being prepared" slate plays perfectly: position advances, the buffer
@@ -1745,7 +1745,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             startupLog.i { "same address again: reopening $activeStreamTitle at ${savedPositionMs}ms" }
             // It was just handed out anew. Once it is old again it may be asked for again.
             credentialRefreshAttemptedSourceUrl = null
-            playerController?.reopen(positionMs = savedPositionMs, playWhenReady = shouldPlay)
+            playerController?.reopen(positionMs = savedPositionMs, playWhenReady = shouldPlayNow)
                 ?: failPlaybackFatally(message)
             return@launch
         }

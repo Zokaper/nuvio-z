@@ -82,12 +82,21 @@ class SetupWizardStepsTest {
     }
 
     @Test
-    fun revisionElevenIsTheLanguageRebuild() {
-        assertEquals(11, SETUP_WIZARD_REVISION)
+    fun revisionTwelveIsSubtitleSync() {
+        assertEquals(12, SETUP_WIZARD_REVISION)
         assertTrue(shouldShowSetupWizard(completedRevision = 8))
         assertTrue(shouldShowSetupWizard(completedRevision = 9))
         assertTrue(shouldShowSetupWizard(completedRevision = 10))
-        assertFalse(shouldShowSetupWizard(completedRevision = 11))
+        assertTrue(shouldShowSetupWizard(completedRevision = 11))
+        assertFalse(shouldShowSetupWizard(completedRevision = 12))
+    }
+
+    @Test
+    fun revisionTwelveAddsNoStepOfItsOwn() {
+        // Settings only: What's New offers them in Advanced Setup, the wizard has nothing to ask.
+        assertEquals(SetupWizardRun.Upgrade, setupWizardRun(11))
+        assertEquals(emptyList(), setupWizardSteps(SetupWizardPlan(run = SetupWizardRun.Upgrade, fromRevision = 11)))
+        assertEquals(SETUP_WIZARD_LAST_STEP_REVISION, SetupStep.entries.mapNotNull(::setupStepOfferedOnUpgradeFrom).max())
     }
 
     @Test
@@ -152,8 +161,8 @@ class SetupWizardStepsTest {
     fun aCurrentProfileIsNeverGatedByTheMachine() {
         // The machine's revision no longer starts a run by itself: Device Setup is offered by the
         // pop-up, and a downgrade asks nothing either.
-        assertEquals(SetupWizardRun.None, setupWizardRun(11))
         assertEquals(SetupWizardRun.None, setupWizardRun(12))
+        assertEquals(SetupWizardRun.None, setupWizardRun(13))
     }
 
     @Test
@@ -286,6 +295,8 @@ class SetupWizardStepsTest {
 
     @Test
     fun anArrivalIsADeviceRunUnlessTheProfileOwesMore() {
+        assertEquals(SetupWizardRun.Device, setupWizardRun(12, arrivalPending = true))
+        // One that owes only revision 12 has no step to be asked, so it is a Device run too.
         assertEquals(SetupWizardRun.Device, setupWizardRun(11, arrivalPending = true))
         // The profile's own answers still come first: an imported revision 9 is an Upgrade.
         assertEquals(SetupWizardRun.Upgrade, setupWizardRun(9, arrivalPending = true))

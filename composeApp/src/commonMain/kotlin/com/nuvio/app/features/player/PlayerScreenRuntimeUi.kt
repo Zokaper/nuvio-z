@@ -155,6 +155,9 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.watch_party_cannot_share_source
 import org.jetbrains.compose.resources.getString
 import com.nuvio.app.features.social.OutgoingJoinOutcome
+import nuvio.composeapp.generated.resources.zsubsync_busy
+import nuvio.composeapp.generated.resources.zsubsync_play_now
+import nuvio.composeapp.generated.resources.zsubsync_starts_in
 
 private val playerControlsLog = Logger.withTag("PlayerControls")
 
@@ -562,11 +565,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     // signal alone dissolved onto a black video plane. `firstFrameReached` is the stronger one -
     // see `PlaybackHandover.hasFirstFrame`. `initialLoadCompleted` is left exactly as it was
     // because the seek, subtitle and watchdog paths all read it and mean the weaker thing.
-    val openingOverlayWanted = playerSettingsUiState.showLoadingOverlay &&
-        !firstFrameReached &&
+    // Z: a start held for its subtitles is always explained, whatever the loading screen's own switch says.
+    val holdingForSubtitles = holdsStartForSubtitles
+    val openingOverlayWanted = (holdingForSubtitles || (playerSettingsUiState.showLoadingOverlay && !firstFrameReached)) &&
         (errorMessage == null || launchSourceChainActive)
+    val subtitleHoldSeconds = subtitleHoldSecondsLeft.takeIf { holdingForSubtitles }
+    val subtitleHoldText = subtitleHoldSeconds?.let { stringResource(Res.string.zsubsync_busy) }
+    val subtitleHoldDetail = subtitleHoldSeconds?.let { stringResource(Res.string.zsubsync_starts_in, it) }
     val connectionStatus = rememberConnectionStatus()
     val stallStatus = rememberStallStatus()
+    val subtitleSyncStatus = rememberSubtitleSyncStatus()
     val waitingForHostToPlay = activeParty?.takeIf { party ->
         party.hostProfileId != watchPartyUiState.activeProfileId &&
             party.status in setOf(WatchPartyStatus.lobby, WatchPartyStatus.paused) &&
@@ -579,7 +587,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val openingLoadingState = PlaybackLoadingState(
         step = PlaybackProgressStep.StartingPlayback,
-        stageOverride = waitingForHostToPlay,
+        stageOverride = waitingForHostToPlay ?: subtitleHoldText,
+        stageDetail = subtitleHoldDetail,
         attempt = activePlaybackAttempt,
         facts = activeSourceFacts,
         contentLanguage = args.contentLanguage,
@@ -744,6 +753,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 token = token,
                 actions = PlaybackLoadingActions(
                     onBack = { requestBack() },
+                    onPlayNow = { startWithoutWaiting("play now pressed") },
                     // Signalled and popped, never invoked in place - the same path
                     // `PlayerControlsAction.ChooseManually` takes, and the only one that has ever
                     // worked from inside the player. The route consumes the request when the pop
@@ -1169,7 +1179,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 externalSubtitles = surfaceSource?.externalSubtitles.orEmpty(),
                 streamType = surfaceSource?.streamType,
                 modifier = videoModifier,
-                playWhenReady = shouldPlay && sourceAvailable,
+                playWhenReady = shouldPlayNow && sourceAvailable,
                 initialPositionMs = surfaceSource?.initialPositionMs,
                 // A party guest starts where the party is, never at their own bookmark.
                 initialProgressFraction = activeInitialProgressFraction.takeUnless { partyGuestOwnsPosition() },
@@ -1228,6 +1238,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         )
                     ) {
                         firstFrameReached = true
+                        noteFirstFrameForSubtitleHold()
                     }
                     refreshAudioTracksIfChanged()
                     if (snapshot.isEnded) {
@@ -1297,7 +1308,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         if (!isDesktop && !rememberIsInPictureInPicture()) {
             MobilePartyOverlays(
                 // Unsuppressed: the pill outlives a lock, only its buttons do not.
-                partyStatus = connectionStatus ?: stallStatus ?: partyStatusBridgeState(partyStatusLine),
+                partyStatus = connectionStatus ?: stallStatus
+                    ?: partyStatusBridgeState(partyStatusLine).takeIf { it.visible }
+                    ?: subtitleSyncStatus
+                    ?: PartyStatusBridgeState(),
                 state = playerControlsState,
                 locked = playerControlsLocked,
                 // Density and slot only; whether the pill shows never depends on the chrome.
@@ -1813,6 +1827,12 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
             // and the spacebar, and they are consumed here before `toPlayerControlsAction` ever sees
             // them - which is why routing the *action* through the party left the desktop host
             // pausing silently, its guests learning about it only from the next timeline tick.
+            // The page shows its loading screen while a start is held, so this can only be somebody pressing play.
+            if (holdsStartForSubtitles) {
+                startWithoutWaiting("play pressed")
+                shouldPlay = true
+                return true
+            }
             val nextIsPlaying = value >= 0.5
             if (!submitPartyPlayPause(isPlaying = nextIsPlaying, positionMs = partyPositionNowMs())) {
                 shouldPlay = nextIsPlaying
@@ -1829,6 +1849,7 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
         // engine from a controls state that is only as fresh as the last frame.
         "externalSetPlaybackState" -> {
             val nextIsPlaying = value >= 0.5
+            if (nextIsPlaying) startWithoutWaiting("play pressed outside the player")
             if (submitPartyPlayPause(isPlaying = nextIsPlaying, positionMs = partyPositionNowMs())) return true
             shouldPlay = nextIsPlaying
             return false
@@ -1849,7 +1870,7 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
             val controller = playerController ?: return true
             val party = WatchPartyRepository.uiState.value
             val partyGuest = partyOwnsTransport() && party.party?.hostProfileId != party.activeProfileId
-            if (shouldPlay && !partyHoldingForBarrier && !partyGuest) controller.play() else controller.pause()
+            if (shouldPlayNow && !partyHoldingForBarrier && !partyGuest) controller.play() else controller.pause()
         }
         "reloadSources" -> {
             prepareSourcesForPlayerControls(forceRefresh = true)
@@ -1961,6 +1982,14 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
             WatchPartyRepository.clearError()
         }
         "wtEndConfirm" -> partyEndConfirm = value >= 0.5
+        SUBTITLE_SYNC_CHOOSE -> {
+            subtitleSyncNotice = null
+            if (!isDesktop) {
+                refreshTracks()
+                showSubtitleModal = true
+            }
+        }
+        SUBTITLE_SYNC_PLAY_NOW -> startWithoutWaiting("play now pressed")
         // The status pill's actions.
         "wtChooseSource" -> {
             controlsVisible = true

@@ -31,7 +31,7 @@ object AdvancedSetupLauncher {
         requestChannel.trySend(null)
     }
 
-    /** What's New and the "New settings available" offer: straight onto [areas], closing after them. */
+    /** What's New and its new-settings card: straight onto [areas], closing after them. */
     fun review(areas: List<AdvancedSetupCategory>) {
         requestChannel.trySend(areas)
     }

@@ -106,6 +106,8 @@ fun WhatsNewScreen(
      * an update, acknowledges it - before doing it. Null hides the cards' buttons.
      */
     onAction: ((ChangelogAction) -> Unit)? = null,
+    /** "Review new settings" on the screen's own card; null when this update has none to review. */
+    onReviewSettings: (() -> Unit)? = null,
 ) {
     // Z (2026-12-29): after a big update the tour is the screen; from Settings it is a button on the
     // update's entry, and leaving it comes back to the list.
@@ -119,6 +121,7 @@ fun WhatsNewScreen(
             others = if (dismissible) emptyList() else events.filter { it.seq != toured.seq },
             debugSection = debugSection,
             onAction = onAction,
+            onReviewSettings = onReviewSettings,
             backLeaves = dismissible,
         )
         return
@@ -131,7 +134,7 @@ fun WhatsNewScreen(
             usePlatformDefaultWidth = false,
         ),
     ) {
-        WhatsNewContent(versionName, events, onContinue, debugSection, history, showHistory, onAction, onShowTour = { replayed = it })
+        WhatsNewContent(versionName, events, onContinue, debugSection, history, showHistory, onAction, onShowTour = { replayed = it }, onReviewSettings = onReviewSettings)
     }
 }
 
@@ -149,6 +152,7 @@ internal fun WhatsNewContent(
     imageContent: @Composable (String) -> Unit = { WhatsNewImage(it) },
     /** Plays the tour of the update with this `seq` again; null hides the button. */
     onShowTour: ((Int) -> Unit)? = null,
+    onReviewSettings: (() -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
@@ -171,6 +175,9 @@ internal fun WhatsNewContent(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 item(key = "header") { WhatsNewHeader(versionName, hero, imageContent) }
+                onReviewSettings?.let { review ->
+                    item(key = "settings") { NewSettingsCard(review, Modifier.padding(horizontal = padding)) }
+                }
                 debugSection?.let { section ->
                     item(key = "debug") {
                         Box(Modifier.padding(horizontal = padding)) { WhatsNewSectionContent(section, onAction = null) }
@@ -489,7 +496,7 @@ internal fun WhatsNewActionButton(item: WhatsNewItem, onAction: ((ChangelogActio
             stringResource(
                 when (action) {
                     ChangelogAction.ADVANCED_SETUP -> Res.string.whats_new_action_advanced_setup
-                    ChangelogAction.REVIEW_SETTINGS -> Res.string.zwhatsnew_action_review_settings
+                    ChangelogAction.REVIEW_SETTINGS, ChangelogAction.REVIEW_SUBTITLE_SYNC -> Res.string.zwhatsnew_action_review_settings
                 },
             ),
         )

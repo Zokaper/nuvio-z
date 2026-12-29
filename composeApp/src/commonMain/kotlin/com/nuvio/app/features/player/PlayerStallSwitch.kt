@@ -87,7 +87,7 @@ internal fun PlayerScreenRuntime.BindStallSwitchEffect() {
                     nowMs = now,
                     positionMs = snapshot.positionMs,
                     isWaiting = snapshot.isLoading,
-                    wantsToPlay = shouldPlay && !snapshot.isEnded,
+                    wantsToPlay = shouldPlayNow && !snapshot.isEnded,
                     isExcused = connectionLost || isScrubbingTimeline || errorMessage != null ||
                         stallNotice != null || showSourcesPanel || now < stallSnoozedUntilMs,
                 ),

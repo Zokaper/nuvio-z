@@ -164,4 +164,6 @@ object PlaybackLoadingController {
 data class PlaybackLoadingActions(
     val onBack: (() -> Unit)? = null,
     val onChooseManually: (() -> Unit)? = null,
+    /** Ends a start held for its subtitles. */
+    val onPlayNow: (() -> Unit)? = null,
 )

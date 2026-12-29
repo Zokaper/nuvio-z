@@ -8,6 +8,7 @@ internal object AutoSyncPreferencesIos {
     private const val preferredSubtitleAutoSyncOnStartKey = "preferred_subtitle_auto_sync_on_start"
     private const val aggressiveModeKey = "auto_sync_aggressive_mode"
     private const val syncToleranceMsKey = "auto_sync_tolerance_ms"
+    private const val waitForSyncSecondsKey = "auto_sync_wait_seconds"
 
     private var installed = false
 
@@ -28,6 +29,17 @@ internal object AutoSyncPreferencesIos {
                 NSUserDefaults.standardUserDefaults.setInteger(
                     toleranceMs.toLong(),
                     forKey = ProfileScopedKey.of(syncToleranceMsKey),
+                )
+            },
+            loadWaitForSyncSeconds = {
+                val defaults = NSUserDefaults.standardUserDefaults
+                val key = ProfileScopedKey.of(waitForSyncSecondsKey)
+                if (defaults.objectForKey(key) != null) defaults.integerForKey(key).toInt() else null
+            },
+            saveWaitForSyncSeconds = { seconds ->
+                NSUserDefaults.standardUserDefaults.setInteger(
+                    seconds.toLong(),
+                    forKey = ProfileScopedKey.of(waitForSyncSecondsKey),
                 )
             },
         )

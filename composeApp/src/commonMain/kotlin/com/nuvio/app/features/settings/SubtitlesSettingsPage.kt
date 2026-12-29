@@ -91,6 +91,7 @@ private fun SubtitlesSettingsSection(
                 AutoSyncPlaybackSettingsRows(isTablet = isTablet, enabled = otherSubtitleOptionsEnabled)
                 SettingsGroupDivider(isTablet = isTablet)
                 AudioSyncPlaybackSettingsRows(isTablet = isTablet, enabled = otherSubtitleOptionsEnabled)
+                SubtitleSyncWaitSettingsRow(isTablet = isTablet, enabled = otherSubtitleOptionsEnabled)
                 // Z: "Use Forced Subtitles" is gone - Forced is one of the subtitle choices in
                 // Playback → Language now, per group of titles (`LanguageSettingsSections`).
                 SettingsGroupDivider(isTablet = isTablet)

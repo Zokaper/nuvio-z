@@ -140,7 +140,7 @@ fun PlaybackLoadingHost(modifier: Modifier = Modifier) {
 
         PlaybackLoadingScreen(
             state = PlaybackLoadingController.stageNote
-                ?.let { rendered.renderedState.copy(stageOverride = it) }
+                ?.let { rendered.renderedState.copy(stageOverride = it, stageDetail = null) }
                 ?: rendered.renderedState,
             artwork = rendered.artwork,
             logo = rendered.logo,
@@ -148,6 +148,7 @@ fun PlaybackLoadingHost(modifier: Modifier = Modifier) {
             formatSize = { formatFileSize(it) },
             onBack = actions?.onBack,
             onChooseManually = actions?.onChooseManually?.takeIf { rendered.offersManualEscape },
+            onPlayNow = actions?.onPlayNow,
             entryProgress = entry.value,
         )
     }

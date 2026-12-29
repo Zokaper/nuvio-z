@@ -38,7 +38,14 @@ package com.nuvio.app.features.setup
  * launch - see `mergeMonotonicSyncInt` in `core/sync/SyncPreferenceJson.kt`. When testing this,
  * the launch that proves anything is the **second** one.
  */
-const val SETUP_WIZARD_REVISION: Int = 11
+const val SETUP_WIZARD_REVISION: Int = 12
+
+/**
+ * The last revision that added a wizard **step** ([setupStepOfferedOnUpgradeFrom]). Revision 12 (2026-12-29)
+ * changed settings only - automatic subtitle sync - which What's New offers in Advanced Setup, so a profile
+ * at 11 has nothing left for the wizard itself to ask.
+ */
+const val SETUP_WIZARD_LAST_STEP_REVISION: Int = 11
 
 /**
  * Below this, a profile gets the **whole** wizard; from it up to [SETUP_WIZARD_REVISION], only the
@@ -67,7 +74,7 @@ const val SETUP_DEVICE_REVISION: Int = 11
  *
  * - [Full]: a fresh profile, or one whose answers predate revision 8.
  * - [Upgrade]: revision 8 to 10 - only the steps [setupStepOfferedOnUpgradeFrom] names. Since
- *   2026-10-20 this no longer gates: it is the "New settings available" offer.
+ *   2026-10-20 this no longer gates: What's New offers it (`NewSettingsCard`).
  * - [Device]: **Device Setup** - the per-device steps, once per profile per device. It gates only
  *   for a cross-family arrival here; otherwise it is offered by a pop-up ([shouldOfferDeviceSetup])
  *   and this run is what "Set up" opens.
@@ -99,7 +106,8 @@ fun setupWizardRun(
     val profile = profileRevision ?: 0
     return when {
         profile < minOf(currentRevision, SETUP_WIZARD_FULL_REQUIRED_BELOW) -> SetupWizardRun.Full
-        profile < currentRevision -> SetupWizardRun.Upgrade
+        // An arrival that owes no step goes straight to Device Setup, not to an upgrade with nothing in it.
+        profile < currentRevision && !(arrivalPending && profile >= SETUP_WIZARD_LAST_STEP_REVISION) -> SetupWizardRun.Upgrade
         arrivalPending -> SetupWizardRun.Device
         else -> SetupWizardRun.None
     }

@@ -1,8 +1,10 @@
 package com.nuvio.app.features.whatsnew
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,9 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -38,58 +45,66 @@ import nuvio.composeapp.generated.resources.zdevice_offer_no
 import nuvio.composeapp.generated.resources.zdevice_offer_title_desktop
 import nuvio.composeapp.generated.resources.zdevice_offer_title_mobile
 import nuvio.composeapp.generated.resources.zdevice_offer_yes
-import nuvio.composeapp.generated.resources.zoffer_body
+import nuvio.composeapp.generated.resources.znew_settings_body
+import nuvio.composeapp.generated.resources.znew_settings_title
 import nuvio.composeapp.generated.resources.zoffer_close
-import nuvio.composeapp.generated.resources.zoffer_no
-import nuvio.composeapp.generated.resources.zoffer_review_later
-import nuvio.composeapp.generated.resources.zoffer_title
-import nuvio.composeapp.generated.resources.zoffer_yes
+import nuvio.composeapp.generated.resources.zwhatsnew_action_review_settings
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * "New settings available" (2026-10-20, option A): shown after What's New when the profile owes an
- * upgrade of the setup wizard - which no longer gates the app at launch.
+ * "This update has new settings" (2026-12-29): on the What's New screen itself, at the top of the tour's
+ * last page and of the plain list. It replaced a pop-up that came after What's New and asked again.
  *
- * - **Yes** walks only the steps that changed (the wizard's Upgrade run).
- * - **No** counts as answered: never asked again. The copy says where to review them later - the
- *   event's "Review new settings" card in Settings → What's New.
- * - **X** goes back to What's New; it is not an answer, so the offer comes back when What's New closes.
+ * **Review new settings** opens the changed areas in Advanced Setup. Leaving What's New without pressing it
+ * counts as answered: the update's own entry in Settings → What's New has the same button.
  */
 @Composable
-internal fun NewSettingsOffer(
-    onYes: () -> Unit,
-    onNo: () -> Unit,
-    onBackToWhatsNew: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onBackToWhatsNew,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-        ),
+internal fun NewSettingsCard(onReview: () -> Unit, modifier: Modifier = Modifier) {
+    val tokens = MaterialTheme.nuvio
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF1D2122))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        NewSettingsOfferContent(onYes, onNo, onBackToWhatsNew)
+        val words: @Composable (Modifier) -> Unit = { place ->
+            Column(place, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = stringResource(Res.string.znew_settings_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFF5F7F8),
+                )
+                Text(
+                    text = stringResource(Res.string.znew_settings_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFB8BEC5),
+                )
+            }
+        }
+        val button: @Composable (Modifier) -> Unit = { place ->
+            Button(
+                onClick = onReview,
+                shape = tokens.shapes.button,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F7F8), contentColor = Color(0xFF111111)),
+                modifier = place,
+            ) { Text(stringResource(Res.string.zwhatsnew_action_review_settings), fontWeight = FontWeight.SemiBold) }
+        }
+        // Large system text needs the button on its own row sooner.
+        if (maxWidth < 480.dp * LocalDensity.current.fontScale) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                words(Modifier)
+                button(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                words(Modifier.weight(1f))
+                button(Modifier)
+            }
+        }
     }
-}
-
-/** The production surface, shared with the render harness without a separate Dialog window. */
-@Composable
-internal fun NewSettingsOfferContent(
-    onYes: () -> Unit,
-    onNo: () -> Unit,
-    onBackToWhatsNew: () -> Unit,
-) {
-    SetupOfferContent(
-        title = stringResource(Res.string.zoffer_title),
-        body = stringResource(Res.string.zoffer_body),
-        note = stringResource(Res.string.zoffer_review_later),
-        noLabel = stringResource(Res.string.zoffer_no),
-        yesLabel = stringResource(Res.string.zoffer_yes),
-        onYes = onYes,
-        onNo = onNo,
-        onClose = onBackToWhatsNew,
-    )
 }
 
 /**
@@ -126,7 +141,7 @@ internal fun DeviceSetupOfferContent(onYes: () -> Unit, onNo: () -> Unit) {
     )
 }
 
-/** The two setup offers' one dialog: a question, what it means, where to find it later, two answers. */
+/** A setup offer's dialog: a question, what it means, where to find it later, two answers. */
 @Composable
 private fun SetupOfferContent(
     title: String,
