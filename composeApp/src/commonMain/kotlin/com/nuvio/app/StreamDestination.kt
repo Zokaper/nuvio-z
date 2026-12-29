@@ -1189,27 +1189,33 @@ internal fun StreamDestination(
         OTHER_TITLES_SOURCE_LIST_PATH -> PlaybackProblem(PlaybackProblemKind.OnlyOtherTitles)
         else -> null
     }
-    val picksUntouched = !isPartyResolution && uncoverPath == null && !manualSourceListRequested &&
-        !qualitySheetDismissed && !autoPlaybackStarting && !playbackHandedOff &&
-        (playbackRouteDecision is PlaybackRouteDecision.AutoPick || playbackRouteDecision is PlaybackRouteDecision.ShowQualitySheet)
     // Somebody already partway through has a source that was right, whatever the catalogue says about the date.
     val alreadyBegun = (launch.resumePositionMs ?: 0L) > 0L || (launch.resumeProgressFraction ?: 0f) > 0f
-    // Asked once every source is in, and before Instant or a tapped row picks one: these effects stand above theirs.
-    val untrustedPath = when {
-        !picksUntouched || streamsUiState.requestToken != expectedStreamsRequestToken || streamsUiState.isAnyLoading -> null
-        streamsUiState.groups.isEmpty() && streamsUiState.emptyStateReason == null -> null
-        notOutYet != null && !alreadyBegun && !looksReleased(playbackCandidates, playbackSelectionContext.identity) ->
-            NOT_OUT_YET_SOURCE_LIST_PATH
-        playbackCandidates.isNotEmpty() && playbackQualityOptions.isEmpty() -> OTHER_TITLES_SOURCE_LIST_PATH
-        else -> null
+    /** Why nothing found may play by itself, once every source is in. Null while that is open, or when all is well. */
+    fun untrustedPath(): String? {
+        val picksUntouched = !isPartyResolution && uncoverPath == null && !manualSourceListRequested &&
+            !qualitySheetDismissed && !autoPlaybackStarting && !playbackHandedOff &&
+            (playbackRouteDecision is PlaybackRouteDecision.AutoPick || playbackRouteDecision is PlaybackRouteDecision.ShowQualitySheet)
+        return when {
+            !picksUntouched || streamsUiState.requestToken != expectedStreamsRequestToken || streamsUiState.isAnyLoading -> null
+            streamsUiState.groups.isEmpty() && streamsUiState.emptyStateReason == null -> null
+            notOutYet != null && !alreadyBegun && !looksReleased(playbackCandidates, playbackSelectionContext.identity) ->
+                NOT_OUT_YET_SOURCE_LIST_PATH
+            playbackCandidates.isNotEmpty() && playbackQualityOptions.isEmpty() -> OTHER_TITLES_SOURCE_LIST_PATH
+            else -> null
+        }
     }
-    LaunchedEffect(untrustedPath) {
-        val path = untrustedPath ?: return@LaunchedEffect
+    fun refuseUntrusted(): Boolean {
+        val path = untrustedPath() ?: return false
         instantSelectionHandled = true
         streamlinedSelectionPending = false
         pendingStreamlinedOptionId = null
         giveUpToSourceList(reason = "", path = path)
+        return true
     }
+    // For the quality sheet, which nobody may have touched yet. Instant and a tapped row ask for themselves right before
+    // they pick: with sources that were already known, they decide in the same frame as this and can be first.
+    LaunchedEffect(untrustedPath()) { refuseUntrusted() }
     fun retryExhaustedChain() {
         val chain = StreamsRepository.lastAutoPlayChain
         if (chain.isEmpty()) return
@@ -2185,6 +2191,8 @@ internal fun StreamDestination(
             )
         ) return@LaunchedEffect
 
+        if (refuseUntrusted()) return@LaunchedEffect
+
         // Every exit past this point clears the flag. It gates the sheet's
         // spinner, so a path that returns while it is still set leaves the
         // user looking at disabled rows with nothing left to complete them.
@@ -2255,6 +2263,7 @@ internal fun StreamDestination(
         // for the same reason - and kept because that ordering is the probe's to
         // change, not this effect's.
         if (awaitingMeteredAnswer) return@LaunchedEffect
+        if (refuseUntrusted()) return@LaunchedEffect
 
         instantSelectionHandled = true
         // A resolution ceiling, applied to the derived rows exactly as it used to
