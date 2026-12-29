@@ -1,4 +1,20 @@
-Last updated: 2026-12-28
+Last updated: 2026-12-29
+
+## What's New as a tour (2026-12-29, branch `claude/whats-new-tour` in both repos, not merged, not in any build)
+
+An update with two or more entries that carry `"tour"` in `changelog.json` opens as a tour: one feature per page with a moving picture and a line on how
+to use it, a chapter bar that fills like a seek bar and waits when the video does, and a last page with everything else. Smaller updates keep the
+ordinary screen. Settings -> What's New keeps the list and has a "Show the tour" button.
+
+- **Data:** `"tour": {"scene": ..., "how": ...}`. Older builds ignore it, an unknown scene drops the page and never the entry, and an entry for another
+  platform is not a page here: it stays in the list with its tag. `check-changelog.py` knows the scenes.
+- **Scenes are code** (`WhatsNewTourScenes.kt`), each a function of one clock, so the harness can draw any moment. A new kind of page needs a new scene;
+  the pictures are `files/whatsnew/tour-*.webp` (about 680 KB together).
+- **Seen:** Done counts, and so does closing it on desktop. On a phone, back goes to the page before and does nothing on the first page after an update.
+- **Event 9 is in `changelog.json` as a draft** from `RELEASE-unhappy-paths.md`. A `qa` marker on it makes the release check refuse it until the
+  maintainer has written the final text and the versions are certain. The `how` lines were written by the agent.
+- **S20+ (2026-12-29, build of this branch as `com.nuvio.app.z.tour`):** the first page opens by itself after an update, edge to edge. The phone ran out of
+  battery there, so turning pages, swiping, back and Done have not been tried on a phone yet. The iOS part was written on Windows and has never been compiled; the next iOS build is its first test.
 
 ## The right title, or none (2026-12-29, for the next release)
 
