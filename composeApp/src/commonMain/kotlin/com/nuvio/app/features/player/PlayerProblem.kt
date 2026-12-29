@@ -11,12 +11,19 @@ import com.nuvio.app.features.playback.PlaybackDurationPlausibility
 import com.nuvio.app.features.playback.PlaybackProblem
 import com.nuvio.app.features.playback.PlaybackProblemAction
 import com.nuvio.app.features.playback.PlaybackProblemKind
+import com.nuvio.app.features.playback.PlaybackSourceSelector
 import com.nuvio.app.features.playback.playbackProblemActions
 import com.nuvio.app.features.playback.playbackProblemMinutes
+import com.nuvio.app.features.report.ProblemReports
+import com.nuvio.app.features.report.ReportOrigin
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.watchparty.WatchPartyRepository
 import com.nuvio.app.features.watchparty.matchesPlayback
 import com.nuvio.app.features.watchprogress.ResumePromptRepository
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
@@ -54,6 +61,15 @@ private fun PlayerScreenRuntime.playbackProblem(cannotDecodeMessage: String): Pl
         fromTorbox = TorboxStatus.serves(activeStream, activeSourceFacts, activeSourceUrl),
     )
 }
+
+/** "Report this" on the error screen. */
+internal fun PlayerScreenRuntime.reportPlaybackProblem() = ProblemReports.open(
+    ReportOrigin.PlaybackError,
+    listOfNotNull(
+        args.title, activeEpisodeCode(), PlaybackSourceSelector.describe(activeSourceFacts), args.streamTitle, errorMessage,
+        "started=$firstFrameReached at=${placeToKeepMs() / 1000}s",
+    ).filter { it.isNotBlank() }.joinToString(" | "),
+)
 
 internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemAction) {
     if (replacementJob?.isActive == true && action != PlaybackProblemAction.GoBack) return
@@ -138,6 +154,18 @@ internal fun PlayerScreenRuntime.BindProblemEffects() {
         if (firstFrameReached && problemIsTentative) {
             problemIsTentative = false
             errorMessage = null
+        }
+    }
+    // Somebody writing a report is not watching. A party carries on: pausing would stop it for everyone.
+    LaunchedEffect(Unit) {
+        ProblemReports.state.map { it.isOpen }.distinctUntilChanged().collectLatest { writing ->
+            if (!writing || !shouldPlay || errorMessage != null || partyOwnsTransport()) return@collectLatest
+            shouldPlay = false
+            try {
+                awaitCancellation()
+            } finally {
+                shouldPlay = true
+            }
         }
     }
     LaunchedEffect(activeVideoId) {

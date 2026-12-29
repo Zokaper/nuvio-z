@@ -55,6 +55,8 @@ import com.nuvio.app.features.downloads.downloadModeName
 import com.nuvio.app.features.downloads.forDownloads
 import com.nuvio.app.features.playback.playbackModeName
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.report.ProblemReports
+import com.nuvio.app.features.report.ReportOrigin
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.setup.AdvancedSetupBadge
 import com.nuvio.app.features.whatsnew.WhatsNewBadge
@@ -367,6 +369,25 @@ internal fun LazyListScope.zSettingsRootContent(
                         isTablet = isTablet,
                         trailingContent = if (whatsNewPending) { { ZNewBadge() } } else null,
                         onClick = onWhatsNewClick,
+                    )
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.report_title),
+                    description = stringResource(Res.string.report_settings_description),
+                    icon = Icons.Rounded.BugReport,
+                    isTablet = isTablet,
+                    onClick = { ProblemReports.open(ReportOrigin.Settings) },
+                )
+                if (!isDesktop) {
+                    val shake by ProblemReports.shakeEnabled.collectAsStateWithLifecycle()
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.report_shake_setting),
+                        description = stringResource(Res.string.report_shake_setting_description),
+                        checked = shake,
+                        isTablet = isTablet,
+                        onCheckedChange = ProblemReports::setShakeEnabled,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)

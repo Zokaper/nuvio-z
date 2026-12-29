@@ -70,6 +70,7 @@ internal sealed class SettingsSearchTarget {
     object RunSetupAgain : SettingsSearchTarget()
     // Nuvio Z: Advanced Setup is an overlay, not a page (setup + settings pass).
     object AdvancedSetup : SettingsSearchTarget()
+    object ReportProblem : SettingsSearchTarget()
 }
 
 internal data class SettingsSearchEntry(

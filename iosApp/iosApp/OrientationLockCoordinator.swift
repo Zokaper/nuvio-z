@@ -10,6 +10,7 @@ final class OrientationLockAppDelegate: NSObject, UIApplicationDelegate, UNUserN
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        ReportIosKt.startProblemReports() // Nuvio Z
 #if DEBUG
         FreezeDiagnostics.shared.start()
         DownloadsProbeLog_iosKt.enableDownloadsProbeLog()

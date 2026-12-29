@@ -144,6 +144,7 @@ internal fun PlaybackProblemScreen(
     /** The source it is about, as the loading screen names it. */
     sourceLabel: String? = null,
     onCopyDetails: (() -> Unit)? = null,
+    onReport: (() -> Unit)? = null,
     /** Looking for the next source. Only the first button says so; nothing moves. */
     isSearching: Boolean = false,
     torbox: TorboxState = rememberTorboxState(problem.asksTorbox()),
@@ -221,7 +222,7 @@ internal fun PlaybackProblemScreen(
                     )
                 }
             }
-            ProblemFootnote(sourceLabel, problem.kind, onCopyDetails, roomy)
+            ProblemFootnote(sourceLabel, problem.kind, onCopyDetails, onReport, roomy)
         }
     }
 }
@@ -287,12 +288,13 @@ private fun ProblemFootnote(
     sourceLabel: String?,
     kind: PlaybackProblemKind,
     onCopyDetails: (() -> Unit)?,
+    onReport: (() -> Unit)?,
     roomy: Boolean,
 ) {
     val label = sourceLabel?.takeIf { it.isNotBlank() }?.let {
         if (kind == PlaybackProblemKind.NoneWouldPlay) stringResource(Res.string.problem_last_tried, it) else it
     }
-    if (label == null && onCopyDetails == null) return
+    if (label == null && onCopyDetails == null && onReport == null) return
     val style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = if (roomy) 14.sp else 13.sp)
     FlowRow(
         modifier = Modifier.padding(top = if (roomy) 18.dp else 8.dp),
@@ -302,12 +304,16 @@ private fun ProblemFootnote(
         if (label != null) {
             Text(text = label, style = style, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center)
         }
-        if (onCopyDetails != null) {
+        val links = listOfNotNull(
+            onReport?.let { stringResource(Res.string.report_this) to it },
+            onCopyDetails?.let { stringResource(Res.string.problem_copy_details) to it },
+        )
+        links.forEach { (text, onClick) ->
             Text(
-                text = stringResource(Res.string.problem_copy_details),
+                text = text,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = onCopyDetails)
+                    .clickable(role = Role.Button, onClick = onClick)
                     .padding(horizontal = 6.dp, vertical = 12.dp),
                 style = style.copy(textDecoration = TextDecoration.Underline),
                 color = Color.White.copy(alpha = 0.75f),
