@@ -33,7 +33,7 @@ LABELS = {"desktop": "Desktop", "android": "Android", "ios": "iOS"}
 CATEGORIES = [("feature", "New features"), ("improvement", "Improvements"), ("fix", "Bug fixes")]
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # `ChangelogAction` keys. An unknown one is dropped by the app, but never belongs in the file.
-ACTIONS = ("advanced_setup", "review_settings")
+ACTIONS = ("advanced_setup", "review_settings", "review_subtitle_sync")
 # `ChangelogTourScene` keys: the animated pages the app can draw.
 TOUR_SCENES = ("internet_recovery", "source_switch", "subtitle_sync", "calendar", "controller")
 UNRELEASED = "unreleased"
