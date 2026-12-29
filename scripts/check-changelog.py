@@ -34,6 +34,8 @@ CATEGORIES = [("feature", "New features"), ("improvement", "Improvements"), ("fi
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # `ChangelogAction` keys. An unknown one is dropped by the app, but never belongs in the file.
 ACTIONS = ("advanced_setup", "review_settings")
+# `ChangelogTourScene` keys: the animated pages the app can draw.
+TOUR_SCENES = ("internet_recovery", "source_switch", "subtitle_sync", "calendar", "controller")
 UNRELEASED = "unreleased"
 
 
@@ -62,6 +64,23 @@ def image_problems(where, owner, images):
     if images is not None and not (images / name).is_file():
         return [f"{where} image {name} is missing from {images}"]
     return []
+
+
+def tour_problems(where, entry):
+    """A `tour` is {"scene": one of TOUR_SCENES, "how": an optional line on using the feature}."""
+    if "tour" not in entry:
+        return []
+    page = entry["tour"]
+    if not isinstance(page, dict):
+        return [f"{where} tour must be an object"]
+    problems = []
+    if page.get("scene") not in TOUR_SCENES:
+        problems.append(f"{where} has unknown tour scene '{page.get('scene')}'")
+    if "how" in page and (not isinstance(page["how"], str) or not page["how"].strip()):
+        problems.append(f"{where} tour how must be a non-empty string when present")
+    if not entry.get("body"):
+        problems.append(f"{where} has a tour page but no body")
+    return problems
 
 
 def validate(data, images=None):
@@ -136,6 +155,7 @@ def validate(data, images=None):
             if "action" in entry and entry["action"] not in ACTIONS:
                 problems.append(f"{label} has unknown action '{entry['action']}'")
             problems += image_problems(label, entry, images)
+            problems += tour_problems(label, entry)
             if "qa" in entry and (not isinstance(entry["qa"], str) or not entry["qa"].strip()):
                 problems.append(f"{label} qa must describe the open acceptance item")
     duplicates = sorted({s for s in seqs if seqs.count(s) > 1})

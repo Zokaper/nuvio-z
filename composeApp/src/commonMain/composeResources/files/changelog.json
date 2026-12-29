@@ -7,11 +7,245 @@
     "its own version, release serial and date (\"unreleased\" until that platform's release commit sets it). Android",
     "and iOS ship one mobile version under one serial. Events are listed newest first. category: feature |",
     "improvement | fix; platforms: android | ios | desktop, each one a platform the event ships on. Optional:",
-    "`summary` (one line, not a name), `action` (advanced_setup), `qa` (an open acceptance item: the app ignores it,",
+    "`summary` (one line, not a name), `action` (advanced_setup), `tour` (the entry is a page of the update's tour:",
+    "`scene`, one the app can draw, and `how`, a line on using it), `qa` (an open acceptance item: the app ignores it,",
     "and check-changelog.py refuses to release an event that still has one). Debug-build notes are per repository,",
     "in changelog-debug.json. Run `python3 scripts/check-changelog.py validate` after every edit."
   ],
   "events": [
+    {
+      "seq": 9,
+      "summary": "Better playback recovery, an episode calendar, automatic subtitle sync and controller support.",
+      "image": "unhappy-paths-hero.jpg",
+      "ships": {
+        "android": {
+          "version": "1.1.0-z1",
+          "serial": 135,
+          "date": "unreleased"
+        },
+        "ios": {
+          "version": "1.1.0-z1",
+          "serial": 135,
+          "date": "unreleased"
+        },
+        "desktop": {
+          "version": "0.1.45-beta-z1",
+          "serial": 138,
+          "date": "unreleased"
+        }
+      },
+      "entries": [
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Internet recovery",
+          "body": "If you lose your internet, playback now resumes from the same spot when you reconnect, instead of showing an error.",
+          "tour": {
+            "scene": "internet_recovery",
+            "how": "Nothing to set up."
+          },
+          "qa": "Draft from RELEASE-unhappy-paths.md: the maintainer writes the final text, the `how` lines and the versions."
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Automatic source switching",
+          "body": "If a source fails or keeps buffering, Nuvio Z can switch to another one at the same spot.",
+          "tour": {
+            "scene": "source_switch",
+            "how": "Instant switches for you, with an Undo button. Streamlined and Classic ask first if a source keeps buffering."
+          }
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Automatic subtitle sync",
+          "body": "Out of sync subtitles can now be synced automatically.",
+          "tour": {
+            "scene": "subtitle_sync",
+            "how": "On by default. You can turn it off in Playback settings."
+          }
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Episode calendar",
+          "body": "See upcoming episodes and their release dates.",
+          "tour": {
+            "scene": "calendar",
+            "how": "Open it with the calendar button in your Library."
+          }
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "desktop"
+          ],
+          "title": "Controller support",
+          "body": "Navigate Nuvio Z with a controller or keyboard.",
+          "tour": {
+            "scene": "controller",
+            "how": "Connect a controller and start using it."
+          }
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Expired link recovery",
+          "body": "If a link expires while you're paused, Nuvio Z gets a new one and resumes where you left off."
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "New playback error screen",
+          "body": "If no source works, you now see the reason, with options to try again or choose another source."
+        },
+        {
+          "category": "improvement",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Continue Watching",
+          "body": "Updates as soon as you finish an episode. Anything you watch offline syncs when you reconnect."
+        },
+        {
+          "category": "improvement",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Downloads",
+          "body": "Downloads now continue if their link expires."
+        },
+        {
+          "category": "improvement",
+          "platforms": [
+            "android"
+          ],
+          "title": "Android performance",
+          "body": "Faster video starts, faster seeking and lower CPU usage during playback."
+        },
+        {
+          "category": "improvement",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Watch Together",
+          "body": "If a source doesn't work for a guest, Nuvio Z automatically tries another one."
+        },
+        {
+          "category": "improvement",
+          "platforms": [
+            "desktop"
+          ],
+          "title": "Social pop-ups",
+          "body": "Smoother animations, and you can pause pop-ups for an hour from the tray."
+        },
+        {
+          "category": "improvement",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Updated to Nuvio 1.1.0 / 0.1.45",
+          "body": "Plex and Silo servers, star ratings, chapters, custom subtitle fonts, and more."
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "desktop"
+          ],
+          "title": "Updating on Windows no longer deletes other files in the install folder",
+          "body": "Update from the app, and don't uninstall the old version first."
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Losing your connection no longer marks an episode as watched"
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Creating a profile while offline no longer overwrites your main profile"
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Instant and Streamlined no longer pick the wrong show when names are similar"
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "android"
+          ],
+          "title": "Fixed black blocks in some Blu-ray sources on Samsung phones"
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "desktop"
+          ],
+          "title": "Fixed the preferred audio language not being applied"
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "title": "Playback now pauses when headphones disconnect"
+        },
+        {
+          "category": "fix",
+          "platforms": [
+            "ios"
+          ],
+          "title": "Fixed missing back buttons in Settings"
+        }
+      ]
+    },
     {
       "seq": 8,
       "summary": "Social connects through Nuvio Z's own server address.",

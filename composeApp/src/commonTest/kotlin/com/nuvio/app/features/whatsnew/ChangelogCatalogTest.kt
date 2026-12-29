@@ -42,6 +42,29 @@ class ChangelogCatalogTest {
     }
 
     @Test
+    fun aTourPageIsReadAndAnUnknownSceneCostsOnlyThePage() {
+        val event = ChangelogCatalog.parse(
+            """{"events":[{"seq":9,"ships":{"desktop":{"version":"v","serial":1},"ios":{"version":"v","serial":1}},"entries":[
+              {"category":"feature","platforms":["desktop","ios"],"title":"A","body":"b","tour":{"scene":"calendar","how":"Press it."}},
+              {"category":"feature","platforms":["desktop","ios"],"title":"B","body":"b","tour":{"scene":"internet_recovery","how":" "}},
+              {"category":"feature","platforms":["desktop"],"title":"C","body":"b","tour":{"scene":"controller"}},
+              {"category":"feature","platforms":["ios"],"title":"D","body":"b","tour":{"scene":"hologram"}},
+              {"category":"feature","platforms":["ios"],"title":"E","body":"b","tour":"calendar"}]}]}""",
+        ).single()
+        assertEquals(listOf("A", "B", "C", "D", "E"), event.entries.map { it.title })
+        assertEquals(ChangelogTourPage(ChangelogTourScene.CALENDAR, "Press it."), event.entries[0].tour)
+        assertEquals(ChangelogTourPage(ChangelogTourScene.INTERNET_RECOVERY, null), event.entries[1].tour)
+        assertNull(event.entries[3].tour)
+        assertNull(event.entries[4].tour)
+
+        // A phone skips the desktop page, which stays in its list with its tag.
+        val phone = whatsNewEventsUi(listOf(event), ChangelogPlatform.IOS).single()
+        assertEquals(listOf("A", "B"), phone.tour.map { it.title })
+        assertEquals(listOf("C", "D", "E"), phone.withoutTour().flatMap { it.items }.map { it.title }.sorted())
+        assertEquals(listOf("A", "B", "C"), whatsNewEventsUi(listOf(event), ChangelogPlatform.DESKTOP).single().tour.map { it.title })
+    }
+
+    @Test
     fun anEventOnOnePlatformHasOnlyThatPlatformsVersion() {
         val event = ChangelogCatalog.parse(
             """{"events":[{"seq":3,"ships":{"ios":{"version":"0.5.4-z2","serial":128,"date":"2026-10-20"}},

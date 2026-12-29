@@ -4324,4 +4324,17 @@
     <string name="player_source_away_title">Reconnecting to the source</string>
     <string name="player_source_away_detail">Playback picks up here as soon as it answers</string>
     <string name="compose_player_fetch_subtitles">Tap to fetch subtitles</string>
+    <!-- Nuvio Z: the What's New tour (2026-12-29). -->
+    <string name="zwhatsnew_tour_skip">Skip</string>
+    <string name="zwhatsnew_tour_show">Show the tour</string>
+    <string name="zwhatsnew_tour_rest_title">Also in this update</string>
+    <string name="zwhatsnew_tour_rest_chapter">Everything else</string>
+    <string name="zwhatsnew_tour_more_features">More new features</string>
+    <string name="zwhatsnew_tour_improvements">Improvements</string>
+    <string name="zwhatsnew_tour_fixes">Bug fixes</string>
+    <string name="zwhatsnew_tour_speech">Speech</string>
+    <string name="zwhatsnew_tour_subtitles">Subtitles</string>
+    <string name="zwhatsnew_tour_auto_synced">Auto synced</string>
+    <string name="zwhatsnew_tour_subtitle_line">It's good to see you again.</string>
+    <!-- /Nuvio Z: the What's New tour. -->
 </resources>

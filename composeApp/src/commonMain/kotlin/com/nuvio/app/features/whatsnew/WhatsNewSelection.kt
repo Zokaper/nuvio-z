@@ -48,6 +48,26 @@ enum class ChangelogAction(val key: String) {
     }
 }
 
+/**
+ * Z (2026-12-29): the animated scenes a tour page can show (`WhatsNewTourScenes.kt`). Drawn in code, so
+ * a release that wants a new one adds it there and here; an unknown key drops the page, never the entry.
+ */
+enum class ChangelogTourScene(val key: String) {
+    INTERNET_RECOVERY("internet_recovery"),
+    SOURCE_SWITCH("source_switch"),
+    SUBTITLE_SYNC("subtitle_sync"),
+    CALENDAR("calendar"),
+    CONTROLLER("controller"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): ChangelogTourScene? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** An entry's page in the update's tour. [how] is the one line on how to use the feature. */
+data class ChangelogTourPage(val scene: ChangelogTourScene, val how: String? = null)
+
 data class ChangelogEntry(
     val category: ChangelogCategory,
     val platforms: Set<ChangelogPlatform>,
@@ -59,6 +79,8 @@ data class ChangelogEntry(
      * Optional in the file (`"image": "social.webp"`); an entry without one is a plain line.
      */
     val image: String? = null,
+    /** Optional (`"tour": {"scene": "calendar", "how": "..."}`): the entry gets a page in the tour. */
+    val tour: ChangelogTourPage? = null,
 )
 
 /**
@@ -322,6 +344,17 @@ fun ChangelogEvent.viewFor(platform: ChangelogPlatform): ChangelogEventView {
     val date = ships[platform]?.date ?: ships.values.mapNotNull { it.date }.minOrNull()
     return ChangelogEventView(own, others, versions, date)
 }
+
+/** Fewer pages than this is not a tour: the update shows as the ordinary list. */
+const val MIN_TOUR_PAGES = 2
+
+/**
+ * **The tour rule.** The pages a big update opens with on [platform], in file order: its entries that have
+ * a page and are about this platform. An entry for another platform stays in the list with its tag.
+ * Empty when the update has no tour here.
+ */
+fun ChangelogEvent.tourFor(platform: ChangelogPlatform): List<ChangelogEntry> =
+    entries.filter { it.tour != null && platform in it.platforms }.takeIf { it.size >= MIN_TOUR_PAGES }.orEmpty()
 
 /** The event a release ships: `ships[platform].serial == serial`. The release guard's question. */
 fun changelogEventFor(events: List<ChangelogEvent>, platform: ChangelogPlatform, serial: Int): ChangelogEvent? =

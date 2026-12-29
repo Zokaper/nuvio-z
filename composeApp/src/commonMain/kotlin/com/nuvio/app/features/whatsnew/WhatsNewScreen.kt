@@ -9,18 +9,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import nuvio.composeapp.generated.resources.zwhatsnew_action_review_settings
 import nuvio.composeapp.generated.resources.zwhatsnew_all_platforms
+import nuvio.composeapp.generated.resources.zwhatsnew_tour_show
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +107,22 @@ fun WhatsNewScreen(
      */
     onAction: ((ChangelogAction) -> Unit)? = null,
 ) {
+    // Z (2026-12-29): after a big update the tour is the screen; from Settings it is a button on the
+    // update's entry, and leaving it comes back to the list.
+    var replayed by rememberSaveable { mutableStateOf<Int?>(null) }
+    val toured = if (dismissible) events.firstOrNull { it.seq == replayed } else events.firstOrNull { it.tour.isNotEmpty() }
+    if (toured != null) {
+        WhatsNewTour(
+            versionName = if (dismissible) toured.versions.firstOrNull { it.isViewer }?.version ?: versionName else versionName,
+            event = toured,
+            onFinish = if (dismissible) ({ replayed = null }) else onContinue,
+            others = if (dismissible) emptyList() else events.filter { it.seq != toured.seq },
+            debugSection = debugSection,
+            onAction = onAction,
+            backLeaves = dismissible,
+        )
+        return
+    }
     Dialog(
         onDismissRequest = { if (dismissible) onContinue() },
         properties = DialogProperties(
@@ -112,7 +131,7 @@ fun WhatsNewScreen(
             usePlatformDefaultWidth = false,
         ),
     ) {
-        WhatsNewContent(versionName, events, onContinue, debugSection, history, showHistory, onAction)
+        WhatsNewContent(versionName, events, onContinue, debugSection, history, showHistory, onAction, onShowTour = { replayed = it })
     }
 }
 
@@ -128,6 +147,8 @@ internal fun WhatsNewContent(
     onAction: ((ChangelogAction) -> Unit)? = null,
     modifier: Modifier = Modifier,
     imageContent: @Composable (String) -> Unit = { WhatsNewImage(it) },
+    /** Plays the tour of the update with this `seq` again; null hides the button. */
+    onShowTour: ((Int) -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
@@ -168,7 +189,7 @@ internal fun WhatsNewContent(
                 itemsIndexed(events, key = { _, event -> "event-${event.seq}" }) { index, event ->
                     Box(Modifier.padding(horizontal = padding)) {
                         // The header already shows the newest update's hero.
-                        WhatsNewEventContent(event, onAction, imageContent, showImage = index > 0)
+                        WhatsNewEventContent(event, onAction, imageContent, showImage = index > 0, onShowTour = onShowTour)
                     }
                 }
                 if (showHistory) {
@@ -245,11 +266,12 @@ private fun platformLabel(platform: ChangelogPlatform): String = stringResource(
 )
 
 @Composable
-private fun WhatsNewEventContent(
+internal fun WhatsNewEventContent(
     event: WhatsNewEventUi,
     onAction: ((ChangelogAction) -> Unit)?,
     imageContent: @Composable (String) -> Unit,
     showImage: Boolean = true,
+    onShowTour: ((Int) -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -275,6 +297,21 @@ private fun WhatsNewEventContent(
                     color = tokens.colors.textSecondary,
                 )
             }
+            if (onShowTour != null && event.tour.isNotEmpty()) {
+                Button(
+                    onClick = { onShowTour(event.seq) },
+                    shape = tokens.shapes.button,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.colors.textPrimary.copy(alpha = 0.12f),
+                        contentColor = tokens.colors.textPrimary,
+                    ),
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.zwhatsnew_tour_show))
+                }
+            }
         }
         // Z (2026-10-23): the New features / Improvements / Bug fixes headings are back (maintainer).
         event.sections.forEach { section -> WhatsNewSectionContent(section, onAction, imageContent) }
@@ -282,7 +319,7 @@ private fun WhatsNewEventContent(
 }
 
 @Composable
-private fun WhatsNewSectionContent(
+internal fun WhatsNewSectionContent(
     section: WhatsNewSection,
     onAction: ((ChangelogAction) -> Unit)?,
     imageContent: @Composable (String) -> Unit = { WhatsNewImage(it) },
@@ -391,7 +428,7 @@ private fun WhatsNewPictureCard(
 }
 
 @Composable
-private fun WhatsNewTitleRow(
+internal fun WhatsNewTitleRow(
     item: WhatsNewItem,
     style: androidx.compose.ui.text.TextStyle,
     emphasized: Boolean = true,
@@ -435,7 +472,7 @@ private fun WhatsNewPlatformTags(platforms: List<ChangelogPlatform>) {
 }
 
 @Composable
-private fun WhatsNewActionButton(item: WhatsNewItem, onAction: ((ChangelogAction) -> Unit)?) {
+internal fun WhatsNewActionButton(item: WhatsNewItem, onAction: ((ChangelogAction) -> Unit)?) {
     val action = item.action ?: return
     onAction ?: return
     TextButton(
