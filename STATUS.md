@@ -1,5 +1,16 @@
 Last updated: 2026-12-28
 
+## Report a problem (2026-12-29, on `claude/report-a-problem`, not merged, receiver not deployed)
+
+Asked for by the maintainer; plan and rules in `Nuvio Z/PLAN-report-a-problem.md`. Code: `features/report/` in every source set. How it hangs together:
+- `ProblemReports` is the whole feature: form state, building a report, storing it, sending it. `ReportSurface` draws every page. Each platform only puts
+  it on top: Android a full-screen dialog, iPhone its own see-through view controller, computer its own window (the video is a native picture).
+- `RecentLog` hears every Kermit line and writes it cleaned (`ReportCleaner`), 2 x 250 KB plus the end of the session before. **A new kind of secret
+  in the log needs a line in `ReportCleanerTest` first**, and in `clean.ts` of the receiver if apps already out can write it.
+- `privateValues()` is the second pass: names and keys on this device that have no shape a pattern could know.
+- Android: crashes in Kotlin are noted by our handler, native ones and "not answering" are asked of the system (`ApplicationExitInfo`, Android 11+).
+  iPhone: only Kotlin crashes. A crash in Swift or C is not noticed there.
+
 ## The right title, or none (2026-12-29, for the next release)
 
 Report: two months before "Avengers: Doomsday" came out, playing it opened "Infinity War", under its own honest name. Two causes:
