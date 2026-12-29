@@ -1,9 +1,28 @@
-import { get, sleep, until, set, knob, person } from '../lib/client.mjs'; import { clean, enter, openShow, mode, watching, home, play } from '../lib/steps.mjs'; import { mail, port } from '../lib/lane.mjs'; import { choose, lit, offered } from '../lib/panels.mjs';
-const ANA = mail('ana'), start = async (x, order = 'mb', o = {}) => { await clean([ANA]); await set({ 'sources.order': order }); const c = await x.client(); await watching(c, ANA, o); await sleep(2500); return c; };
+import fs from 'node:fs'; import { HOME, get, sleep, until, set, knob, person } from '../lib/client.mjs'; import { clean, enter, openShow, mode, watching, home, play } from '../lib/steps.mjs'; import { mail, port } from '../lib/lane.mjs'; import { choose, lit, offered } from '../lib/panels.mjs';
+const ANA = mail('ana'), start = async (x, order = 'mb', o = {}, subtitles) => { await clean([ANA]); await set({ 'sources.order': order, ...(subtitles ? { 'sources.subtitles': subtitles } : {}) }); const c = await x.client(); await watching(c, ANA, o); await sleep(2500); return c; };
 /** The file that was asked for last, leaving out the first 32 MB of the best one: that is the app measuring the connection. */
 const film = async () => (await get(`http://127.0.0.1:${port(18200)}/seen`)).files.filter(f => !/=0-33554431$/.test(f.range || '')).at(-1);
 const near = (a, b, d) => Math.abs(a - b) <= d, one = l => l.join(' + ') || 'nothing';
+/** Real talking is needed to match subtitles to the sound, and the lab's own films have none. See "Pieces" in the README. */
+const talking = fs.existsSync(`${HOME}/media/R.mkv`);
+/** What the app says it did with the subtitles, and how long the film stood still meanwhile. */
+const listen = async (c, seconds, done) => {
+  const from = c.log.length; let still = 0, last = null; const until = Date.now() + seconds * 1000;
+  while (Date.now() < until) { const p = await c.player().catch(() => null); if (p && last && (p.loading || p.pos === last.pos)) still += 1; last = p; if (done?.test(c.log.slice(from))) break; await sleep(1000); }
+  return { said: c.log.slice(from).split('\n').filter(l => /NuvioAudioSync/.test(l)).map(l => l.replace(/^.*NuvioAudioSync\W*/, '').slice(0, 200)), still };
+};
 export default [
+  ...(talking ? [
+    { area: 'tracks', name: 'subtitles-by-ear', on: ['windows', 'android'], about: 'The episode has no subtitles of its own and the add-on\'s run 11 to 90 seconds off: the app listens to the talking and puts them right, and the film does not wait for it.', async run(x) {
+      const c = await start(x, 'r', {}, 'speechdrift'); await choose(c, 'Subtitles', /^English/, /Lab/); const r = await listen(c, 420, /LOCK/);
+      const at = r.said.join('\n').match(/LOCK.*scale=([\d.]+) shift=(-?\d+)/); r.said.slice(-6).forEach(l => c.note(l)); x.check(r.still <= 4, `the film stood still for ${r.still} s meanwhile`);
+      // A line with nothing to spare is for the film: then it may go without, but it has to say so.
+      const aside = r.said.some(l => /stepped aside|needed for playback/.test(l)); x.check(at || aside, `found: ${at ? at[0].slice(0, 120) : aside ? 'nothing, it left the line to the film' : r.said.at(-1) || 'nothing at all'}`);
+      if (at) x.check(Math.abs(at[1] - 1.0427) < 0.002 && Math.abs(at[2]) < 2500, `stretched by ${at[1]}, moved by ${at[2]} ms`); } },
+    { area: 'tracks', name: 'subtitles-of-another-film', on: ['windows', 'android'], about: 'The only subtitles are for another film: they are never fitted to this one, and the film does not wait for the listening.', async run(x) {
+      const c = await start(x, 'r', {}, 'otherfilm'); await choose(c, 'Subtitles', /^English/, /Lab/); const r = await listen(c, 150, /LOCK/); r.said.slice(-6).forEach(l => c.note(l));
+      x.check(r.said.length, 'it tried'); x.check(!r.said.some(l => /LOCK/.test(l)), 'left as they were'); x.check(r.still <= 4, `the film stood still for ${r.still} s meanwhile`); } },
+  ] : []),
   { area: 'tracks', name: 'my-language', about: 'The file starts in Japanese and has English: English sound, and only the forced subtitles.', async run(x) {
     const c = await start(x), a = await lit(c, 'Audio'); x.check(a.length === 1 && /English/.test(a[0]), `sound: ${one(a)}`); const s = await lit(c, 'Subtitles'); x.check(s.some(r => /Forced/.test(r)), `subtitles: ${one(s)}`); x.check(!s.some(r => /SDH/.test(r)), 'not the ones for the deaf'); } },
   { area: 'tracks', name: 'chapters', on: ['android', 'iphone'], about: 'A file with chapters: the player lists them, and a press on one goes there.', async run(x) {

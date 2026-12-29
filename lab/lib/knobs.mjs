@@ -24,7 +24,7 @@ for (const k of ['a', 'b', 'c', 'd']) {
   add(`${k}.speed`, 0, 'megabits per second (0 = no limit)', v => { s.bps = v * 125000; });
   add(`${k}.delay`, 0, 'ms before it answers', v => { s.delay = v; });
 }
-add('sources.order', 'abcd', 'which sources the add-on lists, best first (y has chapters, x is another cut, m has Japanese and English sound and five subtitles)', v => { G.order = [...v]; });
+add('sources.order', 'abcd', 'which sources the add-on lists, best first (y has chapters, x is another cut, m has Japanese and English sound and five subtitles, r is a real episode with people talking and no subtitles)', v => { G.order = [...v]; });
 add('sources.subtitles', 'good,late,early,drift,wrong', 'subtitle files it offers', v => { G.subs = v; });
 add('sources.film', '', 'what the sources of a film call themselves, for an add-on that answers with another film: Avengers.Infinity.War.2018, or without a year', v => { G.film = v; });
 add('sources.sizes', 'true', 'the size it states for each file: the real one, or rounded to 0.1 GB, which is up to 3% off', v => { G.sizes = v; }, ['true', 'rounded']);
