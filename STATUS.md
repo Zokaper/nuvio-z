@@ -9,7 +9,8 @@ Report: two months before "Avengers: Doomsday" came out, playing it opened "Infi
 
 Now, in Instant, Streamlined, the next episode and a source replaced mid-film:
 - `ReleaseTitleIdentity.otherFilms`: another film of the series is known **by its title alone**, no date needed (shares a word, lacks one, has one of its
-  own). The film's exact year in the name clears a translated title. A title with only something added plays only when nothing better was found.
+  own). Only the film's exact year in the name clears a translated title: "Infinity War" and "Endgame" are one year apart, which the first
+  version let through and the lab test `other-film` caught. A title with only something added plays only when nothing better was found.
 - Nothing left: "No matching source", with Show sources. Episodes are only refused on search accidents: episode names may be in another language.
 - `UpcomingRelease`: more than 7 days before a film's date (2 for an episode) it says "This isn't out yet". Anything out already is never held up, nor
   is something half watched, and **five properly named sources outweigh the date** (`looksReleased`), because dates can be wrong for a country.

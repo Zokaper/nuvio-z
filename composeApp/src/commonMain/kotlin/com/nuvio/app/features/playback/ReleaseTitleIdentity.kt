@@ -77,11 +77,12 @@ object ReleaseTitleIdentity {
      *
      * The sign is a title that shares a word, lacks one of ours **and has one of its own instead**. A shorter or longer
      * title shows nothing. A translation looks just like it ("Harry Potter e la Pietra Filosofale"), so the
-     * film's exact year in the name clears it; one year off is enough only when nothing better was found.
+     * film's exact year in the name clears it. One year off does not: "Infinity War" and "Endgame" are one year apart.
      * With no [year] known, the releases under the right title tell it.
      *
      * A title with only something *added* is weaker still: "Avengers Infinity War" for "The Avengers", but also "Leon The
-     * Professional" for "Leon". Without the film's year in it, it plays only when nothing better was found.
+     * Professional" for "Leon". Without the film's year in it, it plays only when nothing better was found, and not at all
+     * when what it adds is a sequel's number.
      */
     fun otherFilms(releaseNames: List<String?>, titles: List<String>, year: Int?): OtherFilms {
         val wanted = titles.map(::titleWords).filter { it.isNotEmpty() }.distinct()
@@ -99,14 +100,12 @@ object ReleaseTitleIdentity {
         val likely = mutableSetOf<Int>()
         others.forEach { index ->
             val named = ContentIdentityGuard.yearsNamed(releaseNames[index].orEmpty(), titles)
-            when {
-                named.any { it in rightYears } -> Unit
-                named.any { it - 1 in rightYears || it + 1 in rightYears } -> likely += index
-                else -> certain += index
-            }
+            if (named.none { it in rightYears }) certain += index
         }
-        longer.filterTo(likely) { index ->
-            ContentIdentityGuard.yearsNamed(releaseNames[index].orEmpty(), titles).none { it in rightYears }
+        longer.forEach { index ->
+            val named = ContentIdentityGuard.yearsNamed(releaseNames[index].orEmpty(), titles)
+            if (named.any { it in rightYears }) return@forEach
+            if (wanted.all { isSequel(found[index], it) }) certain += index else likely += index
         }
         return OtherFilms(certain, likely)
     }
@@ -119,6 +118,10 @@ object ReleaseTitleIdentity {
 
     private fun isSibling(title: List<String>, wanted: List<String>): Boolean =
         wanted.any { it.length >= 3 && it in title } && !hasAll(title, wanted) && adds(title, wanted)
+
+    /** "Toy Story 2" for "Toy Story". Not 1: "Dune Part One" is "Dune". */
+    private fun isSequel(title: List<String>, wanted: List<String>): Boolean =
+        title.any { it !in wanted && (it.toIntOrNull() ?: 0) in 2..13 }
 
     private fun hasAll(title: List<String>, wanted: List<String>): Boolean = wanted.all { has(title, it) }
 

@@ -133,6 +133,15 @@ class ReleaseTitleIdentityTest {
     }
 
     @Test
+    fun aSequelOneYearApartIsAnotherFilm() {
+        val war = "Avengers.Infinity.War.2018.BluRay.1080p.mkv"
+        assertEquals(listOf(war), otherFilms("Avengers: Endgame", 2019, war))
+        assertEquals(listOf("The.Lord.of.the.Rings.The.Two.Towers.2002.mkv"), otherFilms("The Lord of the Rings: The Return of the King", 2003, "The.Lord.of.the.Rings.The.Two.Towers.2002.mkv"))
+        assertEquals(listOf("Toy.Story.2.1080p.mkv"), otherFilms("Toy Story", 1995, "Toy.Story.2.1080p.mkv", "Toy.Story.1080p.mkv"))
+        assertEquals(emptyList(), otherFilms("Dune", 2021, "Dune.Part.One.2160p.mkv"))
+    }
+
+    @Test
     fun aLongerTitleGivesWayButIsNotRefused() {
         val names = listOf("Avengers.Infinity.War.1080p.mkv", "The.Avengers.2012.1080p.mkv", "Marvels.The.Avengers.2160p.mkv", "Avengers.Assemble.2012.720p.mkv")
         for (year in listOf(2012, null)) {
