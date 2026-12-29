@@ -4342,7 +4342,7 @@
     <string name="report_form_hint_optional">Anything you remember helps (optional)</string>
     <string name="report_screenshot">Screenshot of the app</string>
     <string name="report_remove_screenshot">Remove the screenshot</string>
-    <string name="report_attached_both">This screenshot and the app's recent log go with it.</string>
+    <string name="report_attached_both">This screenshot and the recent log go with it.</string>
     <string name="report_attached_log">The app's recent log goes with it.</string>
     <string name="report_see_whats_sent">See what's sent</string>
     <string name="report_send">Send</string>

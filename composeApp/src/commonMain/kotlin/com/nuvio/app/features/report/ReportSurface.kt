@@ -44,7 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,8 +59,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -107,6 +111,8 @@ internal fun ReportSurface(state: ReportUiState, actions: ReportActions, modifie
     val isPrompt = step == ReportStep.ShakePrompt || step == ReportStep.CrashPrompt
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
+        // A phone on its side: everything has to fit beside the title and Send.
+        val low = maxHeight < 480.dp
         Box(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = if (isPrompt) 0.35f else 0.6f))
@@ -120,11 +126,11 @@ internal fun ReportSurface(state: ReportUiState, actions: ReportActions, modifie
             ) { Prompt(step, actions) }
 
             wide -> Panel(Modifier.align(Alignment.Center).statusBarsPadding().imePadding().padding(16.dp).widthIn(max = 520.dp)) {
-                Step(step, state, actions)
+                Step(step, state, actions, low)
             }
 
             else -> Panel(Modifier.align(Alignment.BottomCenter).statusBarsPadding().imePadding().navigationBarsPadding().padding(10.dp)) {
-                Step(step, state, actions)
+                Step(step, state, actions, low)
             }
         }
     }
@@ -147,13 +153,13 @@ private fun Panel(modifier: Modifier, color: Color = MaterialTheme.nuvio.colors.
 }
 
 @Composable
-private fun ColumnScope.Step(step: ReportStep, state: ReportUiState, actions: ReportActions) {
+private fun ColumnScope.Step(step: ReportStep, state: ReportUiState, actions: ReportActions, low: Boolean) {
     when (step) {
         ReportStep.WhatsSent -> WhatsSent(actions)
         ReportStep.Log -> LogText(state.log, actions)
         ReportStep.Sent -> Finished(Icons.Rounded.Check, stringResource(Res.string.report_sent_title), stringResource(Res.string.report_sent_body), actions)
         ReportStep.Saved -> Finished(Icons.Rounded.Schedule, stringResource(Res.string.report_saved_title), stringResource(Res.string.report_saved_body), actions)
-        else -> Form(state, actions)
+        else -> Form(state, actions, low)
     }
 }
 
@@ -177,18 +183,20 @@ private fun ColumnScope.Prompt(step: ReportStep, actions: ReportActions) {
 }
 
 @Composable
-private fun ColumnScope.Form(state: ReportUiState, actions: ReportActions) {
+private fun ColumnScope.Form(state: ReportUiState, actions: ReportActions, low: Boolean) {
     val tokens = MaterialTheme.nuvio
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val focus = remember { FocusRequester() }
+    // Coming back to a report half written: carry on at its end.
+    var field by remember { mutableStateOf(TextFieldValue(state.text, TextRange(state.text.length))) }
     // A computer has no keyboard to slide over the form, so it can be ready to type.
     LaunchedEffect(Unit) { if (isDesktop) runCatching { focus.requestFocus() } }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         Heading(stringResource(Res.string.report_form_title), actions.back)
         OutlinedTextField(
-            value = state.text,
-            onValueChange = actions.type,
-            modifier = Modifier.fillMaxWidth().heightIn(min = if (typing) 92.dp else 150.dp, max = 220.dp).focusRequester(focus),
+            value = if (field.text == state.text) field else field.copy(text = state.text),
+            onValueChange = { field = it; actions.type(it.text) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (low) 72.dp else if (typing) 92.dp else 150.dp, max = if (low) 96.dp else 220.dp).focusRequester(focus),
             enabled = !state.sending,
             shape = tokens.shapes.compactCard,
             placeholder = {
