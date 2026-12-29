@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.features.downloads.SourceFacts
 import com.nuvio.app.features.downloads.SourceFactsExtractor
+import com.nuvio.app.features.playback.ContentIdentityGuard
 import com.nuvio.app.features.playback.PlaybackQualityOptions
 import com.nuvio.app.features.playback.PlaybackSelectionContext
 import com.nuvio.app.features.playback.PlaybackSelectionResult
@@ -99,7 +100,9 @@ private fun PlayerScreenRuntime.replacementContext(): PlaybackSelectionContext {
             identity = RequestedContent(
                 season = activeSeasonNumber,
                 episode = activeEpisodeNumber,
-                titles = listOf(title),
+                year = playerMeta?.takeIf { it.type.equals("movie", ignoreCase = true) }
+                    ?.let { it.releaseInfo ?: it.released }?.let(ContentIdentityGuard::parseYear),
+                titles = listOfNotNull(title, playerMeta?.name).distinct(),
             ),
         )
     }

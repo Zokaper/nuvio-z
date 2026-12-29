@@ -103,6 +103,52 @@ class ReleaseTitleIdentityTest {
         assertEquals(emptyList(), wrong("Baki", listOf("Baki.Hanma.S01E01.The.Worlds.Strongest.Senior.mkv"), "Episode 1"))
     }
 
+    private fun otherFilms(title: String, year: Int?, vararg names: String): List<String> =
+        ReleaseTitleIdentity.otherFilms(names.toList(), listOf(title), year).certain.sorted().map { names[it] }
+
+    @Test
+    fun anotherFilmOfTheSeriesIsKnownByItsTitleAlone() {
+        val others = arrayOf(
+            "Avengers.Infinity.War.2018.2160p.BluRay.REMUX.mkv",
+            "Avengers Infinity War 1080p WEB-DL.mkv",
+            "Marvels.Avengers.Endgame.IMAX.2160p.mkv",
+        )
+        for (year in listOf(2026, null)) {
+            assertEquals(others.toList(), otherFilms("Avengers: Doomsday", year, *others))
+            assertEquals(others.toList(), otherFilms("Avengers: Doomsday", year, *others, "Avengers.Doomsday.2026.2160p.WEB-DL.mkv"))
+        }
+        assertEquals(listOf("Iron.Man.2.1080p.mkv"), otherFilms("Iron Man 3", null, "Iron.Man.2.1080p.mkv", "Iron.Man.Three.1080p.mkv"))
+        assertEquals(listOf("Dune.Part.One.2160p.mkv"), otherFilms("Dune: Part Two", 2024, "Dune.Part.One.2160p.mkv", "Dune.Part.II.2160p.mkv"))
+    }
+
+    @Test
+    fun aFilmUnderAnotherSpellingOrLanguageIsStillThatFilm() {
+        assertEquals(emptyList(), otherFilms("Avengers: Doomsday", 2026, "Avengers.Doomsday.IMAX.2160p.mkv", "Avengers.2026.1080p.mkv", "Vengadores.Doomsday.2026.1080p.mkv", "Avengers.Dia.del.Juicio.2026.1080p.mkv"))
+        assertEquals(emptyList(), otherFilms("Harry Potter and the Philosopher's Stone", 2001, "Harry.Potter.and.the.Sorcerers.Stone.2001.1080p.mkv", "Harry.Potter.e.la.Pietra.Filosofale.2001.ITA.mkv"))
+        assertEquals(emptyList(), otherFilms("Spider-Man: No Way Home", null, "Spiderman.No.Way.Home.1080p.mkv", "Spider.Man.No.Way.Home.EXTENDED.2160p.mkv"))
+        assertEquals(emptyList(), otherFilms("Star Wars: Episode IV - A New Hope", 1977, "Star.Wars.1977.1080p.mkv", "Star.Wars.A.New.Hope.1080p.mkv", "Star.Wars.Episode.4.A.New.Hope.1080p.mkv"))
+        assertEquals(emptyList(), otherFilms("Guardians of the Galaxy Vol. 3", null, "Guardians.of.the.Galaxy.3.2160p.mkv", "Guardians.of.the.Galaxy.Volume.3.1080p.mkv"))
+        assertEquals(emptyList(), otherFilms("Mission: Impossible - Fallout", null, "Mission.Impossible.BluRay.1080p.mkv"))
+        assertEquals(emptyList(), otherFilms("Spirited Away", 2001, "Sen.to.Chihiro.no.Kamikakushi.2001.1080p.mkv", "not a release name"))
+    }
+
+    @Test
+    fun aLongerTitleGivesWayButIsNotRefused() {
+        val names = listOf("Avengers.Infinity.War.1080p.mkv", "The.Avengers.2012.1080p.mkv", "Marvels.The.Avengers.2160p.mkv", "Avengers.Assemble.2012.720p.mkv")
+        for (year in listOf(2012, null)) {
+            val found = ReleaseTitleIdentity.otherFilms(names, listOf("The Avengers"), year)
+            assertEquals(emptySet(), found.certain)
+            assertEquals(setOf(0), found.likely)
+        }
+        assertEquals(emptyList(), otherFilms("Leon", null, "Leon.The.Professional.1080p.mkv"))
+        assertEquals(emptyList(), otherFilms("Ocean's Eleven", null, "Oceans.11.1080p.mkv"))
+    }
+
+    @Test
+    fun theYearOfRightlyTitledReleasesClearsATranslation() {
+        assertEquals(emptyList(), otherFilms("Harry Potter and the Chamber of Secrets", null, "Harry.Potter.and.the.Chamber.of.Secrets.2002.mkv", "Harry.Potter.y.la.camara.secreta.2002.mkv"))
+    }
+
     @Test
     fun filmsAreCheckedForSearchAccidentsOnly() {
         val names = listOf("Heathers.1989.1080p.BluRay.mkv", "Heat.1995.2160p.mkv", "Heat.The.Beginning.1995.mkv")

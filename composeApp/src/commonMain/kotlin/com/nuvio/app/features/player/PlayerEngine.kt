@@ -188,6 +188,11 @@ data class PlayerControlsZState(
     val socialNotificationActions: List<String> = emptyList(),
     val showWatchTogether: Boolean = false,
     val watchTogetherLabel: String = "Watch Together",
+    /** TorBox's own status under the error message. Shown and still empty while it is being asked. */
+    val playbackErrorStatusShown: Boolean = false,
+    val playbackErrorStatusTrouble: Boolean = false,
+    val playbackErrorStatusText: String = "",
+    val playbackErrorStatusLink: String = "",
 )
 
 data class PlayerControlsState(

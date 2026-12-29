@@ -101,6 +101,33 @@ object ContentIdentityGuard {
         YEAR.find(releaseName)?.groupValues?.get(1)?.toIntOrNull()
 
     /**
+     * Whether a film's release name carries a year, and it is another film's.
+     *
+     * Any year that fits clears the name: "Blade.Runner.2049.2017" and "1917.2019" put a number of the title first.
+     * A number that belongs to the title says nothing by itself, so "Blade.Runner.2049.2160p" passes too.
+     */
+    private fun namesAnotherYear(name: String, requestedYear: Int, requestedTitles: List<String>): Boolean {
+        val fits = (requestedYear - YEAR_TOLERANCE)..(requestedYear + YEAR_TOLERANCE)
+        val years = ANY_YEAR.findAll(name).map { it.value.toInt() }.toList()
+        if (years.any { it in fits }) return false
+        // "Collection 2012-2019" holds every film in between.
+        if (YEAR_SPAN.findAll(name).any { requestedYear in it.groupValues[1].toInt()..it.groupValues[2].toInt() }) return false
+        val telling = yearsNamed(name, requestedTitles)
+        // A restoration carries the year it came out again.
+        return telling.isNotEmpty() && !(telling.all { it > requestedYear } && REISSUE.containsMatchIn(name))
+    }
+
+    /** The years in a release name, without the numbers of the title itself. */
+    internal fun yearsNamed(name: String, requestedTitles: List<String>): List<Int> {
+        val inTitle = requestedTitles.flatMap { title -> ANY_YEAR.findAll(title).map { it.value.toInt() } }.toSet()
+        return ANY_YEAR.findAll(name).map { it.value.toInt() }.filter { it !in inTitle }.toList()
+    }
+
+    private val ANY_YEAR = Regex("""(?<![0-9a-z])(?:19|20)\d{2}(?![0-9a-z])""", RegexOption.IGNORE_CASE)
+    private val YEAR_SPAN = Regex("""(?<![0-9a-z])((?:19|20)\d{2})[ ._]?-[ ._]?((?:19|20)\d{2})(?![0-9a-z])""", RegexOption.IGNORE_CASE)
+    private val REISSUE = Regex("""remaster|restor|anniversary|criterion|reissue|redux|edition|final.cut|director.?s.cut""", RegexOption.IGNORE_CASE)
+
+    /**
      * Whether this candidate is confidently the wrong content.
      *
      * Every parameter describing the request is nullable, and a null means "not known" - which
@@ -112,6 +139,7 @@ object ContentIdentityGuard {
         requestedSeason: Int?,
         requestedEpisode: Int?,
         requestedYear: Int? = null,
+        requestedTitles: List<String> = emptyList(),
     ): Rejection? {
         val name = releaseName?.takeIf { it.isNotBlank() } ?: return null
 
@@ -146,11 +174,7 @@ object ContentIdentityGuard {
         // loading screen remains the backstop for it, which is why that line exists.
         val isEpisodeRequest = requestedSeason != null || requestedEpisode != null
         if (requestedYear != null && !isEpisodeRequest) {
-            parseYear(name)?.let { year ->
-                if (kotlin.math.abs(year - requestedYear) > YEAR_TOLERANCE) {
-                    return Rejection.WRONG_YEAR
-                }
-            }
+            if (namesAnotherYear(name, requestedYear, requestedTitles)) return Rejection.WRONG_YEAR
         }
 
         return null

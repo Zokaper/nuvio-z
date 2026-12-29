@@ -13,6 +13,8 @@ data class MetaDetails(
     val logo: String? = null,
     val description: String? = null,
     val releaseInfo: String? = null,
+    /** Z: the full release date, where the add-on has one. [releaseInfo] is often only the year. */
+    val released: String? = null,
     /** TV: ISO last air date from TMDB (or addon) for year-range display. */
     val lastAirDate: String? = null,
     val status: String? = null,

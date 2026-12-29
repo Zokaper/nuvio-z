@@ -70,6 +70,26 @@ class ContentIdentityGuardTest {
         )
     }
 
+    /** The year of a film was never checked in the app before 2026-12-29. These would all have been refused. */
+    @Test
+    fun `a number in the title is not the year`() {
+        fun film(name: String, year: Int, title: String) = ContentIdentityGuard.evaluate(name, null, null, year, listOf(title))
+        assertNull(film("Blade.Runner.2049.2017.2160p.mkv", 2017, "Blade Runner 2049"))
+        assertNull(film("Blade.Runner.2049.2160p.mkv", 2017, "Blade Runner 2049"))
+        assertNull(film("1917.2019.1080p.mkv", 2019, "1917"))
+        assertNull(film("1917.1080p.mkv", 2019, "1917"))
+        assertNull(film("Wonder.Woman.1984.2020.mkv", 2020, "Wonder Woman 1984"))
+        assertNull(film("2001.A.Space.Odyssey.1968.mkv", 1968, "2001: A Space Odyssey"))
+        assertEquals(ContentIdentityGuard.Rejection.WRONG_YEAR, film("Blade.Runner.1982.Final.Cut.mkv", 2017, "Blade Runner 2049"))
+        assertEquals(ContentIdentityGuard.Rejection.WRONG_YEAR, film("Blade.Runner.2049.2160p.mkv", 1982, "Blade Runner"))
+    }
+
+    @Test
+    fun `a collection and a restoration are the film`() {
+        assertNull(ContentIdentityGuard.evaluate("Avengers.Collection.2012-2019.2160p.mkv", null, null, 2015))
+        assertNull(ContentIdentityGuard.evaluate("Heat.Remastered.2022.2160p.mkv", null, null, 1995))
+    }
+
     /** `1920x1080` is a resolution, not a year. It used to parse as 1920 and reject outright. */
     @Test
     fun `a WxH resolution token is not read as a year`() {

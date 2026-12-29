@@ -69,6 +69,73 @@ object ReleaseTitleIdentity {
         return wrong
     }
 
+    /** Releases of another film: [certain] ones never play by themselves, [likely] ones only when nothing better is left. */
+    class OtherFilms(val certain: Set<Int>, val likely: Set<Int>)
+
+    /**
+     * Finds another film of the same series: "Avengers Infinity War" in the answer for "Avengers: Doomsday".
+     *
+     * The sign is a title that shares a word, lacks one of ours **and has one of its own instead**. A shorter or longer
+     * title shows nothing. A translation looks just like it ("Harry Potter e la Pietra Filosofale"), so the
+     * film's exact year in the name clears it; one year off is enough only when nothing better was found.
+     * With no [year] known, the releases under the right title tell it.
+     *
+     * A title with only something *added* is weaker still: "Avengers Infinity War" for "The Avengers", but also "Leon The
+     * Professional" for "Leon". Without the film's year in it, it plays only when nothing better was found.
+     */
+    fun otherFilms(releaseNames: List<String?>, titles: List<String>, year: Int?): OtherFilms {
+        val wanted = titles.map(::titleWords).filter { it.isNotEmpty() }.distinct()
+        if (wanted.isEmpty()) return OtherFilms(emptySet(), emptySet())
+        val found = releaseNames.map { name -> name?.let { titleWords(parse(it).title) }.orEmpty() }
+        val others = found.indices.filter { index -> found[index].isNotEmpty() && wanted.all { isSibling(found[index], it) } }
+        val longer = found.indices.filter { index ->
+            found[index].isNotEmpty() && wanted.any { hasAll(found[index], it) } && wanted.all { adds(found[index], it) }
+        }
+        if (others.isEmpty() && longer.isEmpty()) return OtherFilms(emptySet(), emptySet())
+        val rightYears = year?.let(::setOf) ?: found.indices
+            .filter { index -> wanted.any { hasAll(found[index], it) && !adds(found[index], it) } }
+            .flatMap { ContentIdentityGuard.yearsNamed(releaseNames[it].orEmpty(), titles) }.toSet()
+        val certain = mutableSetOf<Int>()
+        val likely = mutableSetOf<Int>()
+        others.forEach { index ->
+            val named = ContentIdentityGuard.yearsNamed(releaseNames[index].orEmpty(), titles)
+            when {
+                named.any { it in rightYears } -> Unit
+                named.any { it - 1 in rightYears || it + 1 in rightYears } -> likely += index
+                else -> certain += index
+            }
+        }
+        longer.filterTo(likely) { index ->
+            ContentIdentityGuard.yearsNamed(releaseNames[index].orEmpty(), titles).none { it in rightYears }
+        }
+        return OtherFilms(certain, likely)
+    }
+
+    /** Whether a release name has every telling word of one of [titles]. */
+    fun carriesTitle(releaseName: String?, titles: List<String>): Boolean {
+        val title = releaseName?.let { titleWords(parse(it).title) }?.takeIf { it.isNotEmpty() } ?: return false
+        return titles.map(::titleWords).any { wanted -> wanted.isNotEmpty() && hasAll(title, wanted) }
+    }
+
+    private fun isSibling(title: List<String>, wanted: List<String>): Boolean =
+        wanted.any { it.length >= 3 && it in title } && !hasAll(title, wanted) && adds(title, wanted)
+
+    private fun hasAll(title: List<String>, wanted: List<String>): Boolean = wanted.all { has(title, it) }
+
+    private fun adds(title: List<String>, wanted: List<String>): Boolean =
+        title.any { !has(wanted, it) && it !in RELEASE_WORDS && it !in EDITION_WORDS }
+
+    /** "Spiderman" has both words of "Spider-Man", and the other way round. A number has to stand alone. */
+    private fun has(title: List<String>, word: String): Boolean =
+        word in title || word.length >= 3 && !word.all(Char::isDigit) && word in title.joinToString("")
+
+    private fun titleWords(text: String): List<String> = titleWords(words(text))
+
+    /** "Part II", "Chapter Two" and "Vol. 2" are all just 2. */
+    private fun titleWords(words: List<String>): List<String> = words
+        .map { NUMBERS[it] ?: it }
+        .filter { word -> word !in COUNTING_WORDS && (word.all(Char::isDigit) || word.length >= 3 && word !in SMALL_WORDS) }
+
     private class Release(val title: List<String>, val all: List<String>, val episodeName: List<String>?)
 
     private fun isSearchAccident(release: Release, wanted: List<String>): Boolean {
@@ -178,6 +245,19 @@ object ReleaseTitleIdentity {
     )
     private val GENERIC_EPISODE_WORDS = setOf(
         "episode", "part", "chapter", "pilot", "finale", "folge", "episodio", "capitulo", "chapitre",
+    )
+
+    private val COUNTING_WORDS = setOf("part", "chapter", "volume", "vol", "episode")
+    private val NUMBERS = buildMap {
+        listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen")
+            .forEachIndexed { index, word -> put(word, "${index + 1}") }
+        // Not "i": it is a word far more often.
+        listOf("ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x").forEachIndexed { index, word -> put(word, "${index + 2}") }
+    }
+    private val EDITION_WORDS = setOf(
+        "imax", "open", "matte", "remastered", "remaster", "restored", "theatrical", "directors", "director", "cut", "edition",
+        "unrated", "final", "ultimate", "special", "anniversary", "criterion", "uhd", "hybrid", "cam", "hdcam", "hdts", "telesync",
+        "www", "com", "org", "net", "movie", "film", "marvel", "marvels", "disney", "disneys", "dc",
     )
 
     /** What follows an episode number when no episode name does. */

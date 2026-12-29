@@ -320,16 +320,22 @@ object PlaybackSourceSelector {
                 requestedSeason = identity.season,
                 requestedEpisode = identity.episode,
                 requestedYear = identity.year,
+                requestedTitles = identity.titles,
             ) == null
         }
         return if (right.isEmpty()) candidates else right + wrong
     }
 
     /**
-     * The catalogue without releases of a different show, as long as something is left.
+     * The catalogue without releases of a different title.
      *
      * Removed rather than moved back, unlike [byContentIdentity]: the quality rows are built from
      * this list, and a row whose only source is another show is an offer to play the wrong thing.
+     *
+     * **This can leave nothing.** It used to give the whole list back when every release was wrong, so asking for a film
+     * two months before it came out played an older one from the same series. Another film's title or year, and a
+     * title that only matched inside a longer word, are certain enough to refuse everything on. Episode names are not:
+     * they may be in another language, so a list judged wrong by those alone still plays.
      */
     fun withoutOtherTitles(
         candidates: List<PlaybackSourceCandidate>,
@@ -344,8 +350,29 @@ object PlaybackSourceSelector {
             episode = identity.episode,
             episodeTitle = identity.episodeTitle,
         )
-        if (wrong.isEmpty() || wrong.size == candidates.size) return candidates
-        return candidates.filterIndexed { index, _ -> index !in wrong }
+        val isFilm = identity.season == null && identity.episode == null
+        val otherYear = if (!isFilm) emptySet() else candidates.indices.filterTo(mutableSetOf()) { index ->
+            ContentIdentityGuard.evaluate(
+                releaseName = candidates[index].facts.filename,
+                requestedSeason = null,
+                requestedEpisode = null,
+                requestedYear = identity.year,
+                requestedTitles = identity.titles,
+            ) != null
+        }
+        val others = if (!isFilm) null else {
+            ReleaseTitleIdentity.otherFilms(candidates.map { it.facts.filename }, identity.titles, identity.year)
+        }
+        val right = candidates.filterIndexed { index, _ ->
+            index !in wrong && index !in otherYear && index !in others?.certain.orEmpty()
+        }
+        val better = if (others == null) right else candidates.filterIndexed { index, candidate ->
+            index !in others.likely && right.any { it === candidate }
+        }
+        if (better.isNotEmpty()) return better
+        if (right.isNotEmpty() || isFilm) return right
+        val certain = ReleaseTitleIdentity.wrongTitles(candidates.map { it.facts.filename }, identity.titles, null, null, null)
+        return candidates.filterIndexed { index, _ -> index !in certain }
     }
 
     /**
@@ -386,6 +413,7 @@ object PlaybackSourceSelector {
                 requestedSeason = identity.season,
                 requestedEpisode = identity.episode,
                 requestedYear = identity.year,
+                requestedTitles = identity.titles,
             )?.let { candidate to it }
         }
     }

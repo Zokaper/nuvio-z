@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.deeplink.buildDownloadsDeepLinkUrl
+import com.nuvio.app.features.debrid.TorboxStatus
 import com.nuvio.app.features.details.parseRuntimeMinutes
 import com.nuvio.app.features.downloads.LocalPlaybackPolicy
 import com.nuvio.app.features.playback.PlaybackDurationPlausibility
@@ -50,6 +51,7 @@ private fun PlayerScreenRuntime.playbackProblem(cannotDecodeMessage: String): Pl
         minutesIn = playbackProblemMinutes(placeToKeepMs()),
         hasNextSource = canSearch && !replacementSearchFailed,
         canChooseSource = activeVideoId != null,
+        fromTorbox = TorboxStatus.serves(activeStream, activeSourceFacts, activeSourceUrl),
     )
 }
 

@@ -40,6 +40,7 @@ import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
+import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.core.language.AudioLanguageOption
 import com.nuvio.app.core.language.normalizeLanguageCode
@@ -61,7 +62,15 @@ import com.nuvio.app.features.playback.PlaybackMode
 import com.nuvio.app.features.playback.FailoverResume
 import com.nuvio.app.features.playback.PlaybackModeRouter
 import com.nuvio.app.features.playback.PlaybackPreferencesDialog
+import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.features.debrid.TorboxStatus
 import com.nuvio.app.features.playback.CHAIN_EXHAUSTED_SOURCE_LIST_PATH
+import com.nuvio.app.features.playback.NOT_OUT_YET_SOURCE_LIST_PATH
+import com.nuvio.app.features.playback.OTHER_TITLES_SOURCE_LIST_PATH
+import com.nuvio.app.features.playback.UpcomingRelease
+import com.nuvio.app.features.playback.looksReleased
+import com.nuvio.app.features.playback.upcomingFilm
+import com.nuvio.app.features.playback.upcomingRelease
 import com.nuvio.app.features.playback.PlaybackProblem
 import com.nuvio.app.features.playback.PlaybackProblemAction
 import com.nuvio.app.features.playback.PlaybackProblemKind
@@ -567,6 +576,10 @@ internal fun StreamDestination(
     var autoPlayRelaunches by remember(route.launchId) { mutableIntStateOf(0) }
     /** The requested title's year, once the meta answers. Null until then, and often for good. */
     var requestedYear by remember(route.launchId) { mutableStateOf<Int?>(null) }
+    /** Z: the film's name as its add-on has it. The page's own may be translated, and release names rarely are. */
+    var catalogueTitle by remember(route.launchId) { mutableStateOf<String?>(null) }
+    /** Z: set when this title or episode is not out yet, so nothing found for it can be trusted. */
+    var notOutYet by remember(route.launchId) { mutableStateOf<UpcomingRelease?>(null) }
     val playerSettings by remember {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState
@@ -642,12 +655,25 @@ internal fun StreamDestination(
             // A movie needs no video-id resolution, so this branch used to return before meta was
             // ever fetched. That is still right for everyone except the one preference that cannot
             // be answered without meta: `original` audio names a language only the title knows.
-            // Fetched here rather than always, because it buys nothing for the other settings.
-            if (normalizeLanguageCode(playerSettings.preferredAudioLanguage) == AudioLanguageOption.ORIGINAL) {
+            // Z: and by the automatic modes, which check what they pick against the film's year and release date.
+            // That check never ran for a film before: the year was only ever looked up for episodes.
+            val picksByItself = playerSettings.playbackMode != PlaybackMode.CLASSIC &&
+                !launch.manualSelection && !launch.downloadIntent
+            if (picksByItself || normalizeLanguageCode(playerSettings.preferredAudioLanguage) == AudioLanguageOption.ORIGINAL) {
                 val metaId = launch.parentMetaId ?: launch.videoId
-                val movieMeta = runCatching {
-                    MetaDetailsRepository.fetch(launch.parentMetaType ?: launch.type, metaId)
-                }.getOrNull()
+                val metaType = launch.parentMetaType ?: launch.type
+                val shown = MetaDetailsRepository.peek(metaType, metaId)
+                fun check(meta: MetaDetails?) {
+                    if (!metaType.equals("movie", ignoreCase = true)) return
+                    requestedYear = (meta?.releaseInfo ?: meta?.released ?: shown?.releaseInfo)
+                        ?.let(ContentIdentityGuard::parseYear)
+                    catalogueTitle = meta?.name
+                    notOutYet = upcomingFilm(meta, shown)
+                }
+                // The details page has it already, so Instant knows before the first source arrives.
+                if (shown != null) check(shown)
+                val movieMeta = runCatching { MetaDetailsRepository.fetch(metaType, metaId) }.getOrNull()
+                if (movieMeta != null) check(movieMeta)
                 contentOriginalLanguage = resolveContentLanguage(
                     language = movieMeta?.language,
                     country = movieMeta?.country,
@@ -678,12 +704,12 @@ internal fun StreamDestination(
             language = meta?.language,
             country = meta?.country,
         )
-        val resolvedVideoId = meta
-        ?.videos
-        ?.firstOrNull { video ->
+        val requestedVideo = meta?.videos?.firstOrNull { video ->
             video.season == launch.seasonNumber &&
                 video.episode == launch.episodeNumber
         }
+        notOutYet = requestedVideo?.let { upcomingRelease(listOf(it.released), isEpisode = true) }
+        val resolvedVideoId = requestedVideo
         ?.id
         ?.takeIf { it.isNotBlank() }
 
@@ -888,6 +914,7 @@ internal fun StreamDestination(
 
     val playbackSelectionContext = remember(
         requestedYear,
+        catalogueTitle,
         contentOriginalLanguage,
         languagePreferences,
         launch.runtimeMinutes,
@@ -925,8 +952,9 @@ internal fun StreamDestination(
                 RequestedContent(
                     season = launch.seasonNumber,
                     episode = launch.episodeNumber,
-                    year = requestedYear,
-                    titles = listOf(launch.title),
+                    // A party's source was chosen by its host; a guest matches that file, whatever its year.
+                    year = requestedYear.takeUnless { isPartyResolution },
+                    titles = listOfNotNull(launch.title, catalogueTitle).distinct(),
                     episodeTitle = launch.episodeTitle,
                 )
             } else {
@@ -1146,9 +1174,42 @@ internal fun StreamDestination(
         if (navController.currentRoute == route) answerManualSourceRequest()
     }
 
-    // Z: every automatic source failed. The list is behind this screen, one button away.
+    // Z: every automatic source failed, or none may be tried. The list is behind this screen, one button away.
     val exhaustedChain = StreamsRepository.lastAutoPlayChain
-    val showChainExhausted = uncoverPath == CHAIN_EXHAUSTED_SOURCE_LIST_PATH && !chainExhaustedDismissed
+    val routeProblem = when (uncoverPath.takeUnless { chainExhaustedDismissed }) {
+        CHAIN_EXHAUSTED_SOURCE_LIST_PATH -> PlaybackProblem(
+            kind = PlaybackProblemKind.NoneWouldPlay,
+            triedCount = exhaustedChain.size,
+            fromTorbox = exhaustedChain.any { TorboxStatus.serves(it) },
+        )
+        NOT_OUT_YET_SOURCE_LIST_PATH -> PlaybackProblem(
+            kind = PlaybackProblemKind.NotOutYet,
+            releaseDate = notOutYet?.date?.let(::formatReleaseDateForDisplay),
+        )
+        OTHER_TITLES_SOURCE_LIST_PATH -> PlaybackProblem(PlaybackProblemKind.OnlyOtherTitles)
+        else -> null
+    }
+    val picksUntouched = !isPartyResolution && uncoverPath == null && !manualSourceListRequested &&
+        !qualitySheetDismissed && !autoPlaybackStarting && !playbackHandedOff &&
+        (playbackRouteDecision is PlaybackRouteDecision.AutoPick || playbackRouteDecision is PlaybackRouteDecision.ShowQualitySheet)
+    // Somebody already partway through has a source that was right, whatever the catalogue says about the date.
+    val alreadyBegun = (launch.resumePositionMs ?: 0L) > 0L || (launch.resumeProgressFraction ?: 0f) > 0f
+    // Asked once every source is in, and before Instant or a tapped row picks one: these effects stand above theirs.
+    val untrustedPath = when {
+        !picksUntouched || streamsUiState.requestToken != expectedStreamsRequestToken || streamsUiState.isAnyLoading -> null
+        streamsUiState.groups.isEmpty() && streamsUiState.emptyStateReason == null -> null
+        notOutYet != null && !alreadyBegun && !looksReleased(playbackCandidates, playbackSelectionContext.identity) ->
+            NOT_OUT_YET_SOURCE_LIST_PATH
+        playbackCandidates.isNotEmpty() && playbackQualityOptions.isEmpty() -> OTHER_TITLES_SOURCE_LIST_PATH
+        else -> null
+    }
+    LaunchedEffect(untrustedPath) {
+        val path = untrustedPath ?: return@LaunchedEffect
+        instantSelectionHandled = true
+        streamlinedSelectionPending = false
+        pendingStreamlinedOptionId = null
+        giveUpToSourceList(reason = "", path = path)
+    }
     fun retryExhaustedChain() {
         val chain = StreamsRepository.lastAutoPlayChain
         if (chain.isEmpty()) return
@@ -2491,16 +2552,13 @@ internal fun StreamDestination(
                 } else null,
             )
         }
-        if (showChainExhausted) {
+        if (routeProblem != null) {
             PlaybackProblemScreen(
-                problem = PlaybackProblem(
-                    kind = PlaybackProblemKind.NoneWouldPlay,
-                    triedCount = exhaustedChain.size,
-                ),
+                problem = routeProblem,
                 onAction = { action ->
                     when (action) {
                         PlaybackProblemAction.TryAgain -> retryExhaustedChain()
-                        PlaybackProblemAction.GoBack -> leaveToDetails("chain_exhausted_back")
+                        PlaybackProblemAction.GoBack -> leaveToDetails("${uncoverPath}_back")
                         else -> chainExhaustedDismissed = true
                     }
                 },
@@ -2508,7 +2566,7 @@ internal fun StreamDestination(
                 logo = launch.logo,
                 artwork = launch.background ?: launch.poster,
                 episodeCode = launch.seasonNumber?.let { season -> launch.episodeNumber?.let { "S$season E$it" } },
-                sourceLabel = exhaustedChain.lastOrNull()?.let {
+                sourceLabel = exhaustedChain.lastOrNull()?.takeIf { routeProblem.kind == PlaybackProblemKind.NoneWouldPlay }?.let {
                     PlaybackSourceSelector.describe(SourceFactsExtractor.extract(it))
                 },
             )

@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -44,6 +45,9 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.features.debrid.TorboxState
+import com.nuvio.app.features.debrid.TorboxStatus
+import com.nuvio.app.features.debrid.rememberTorboxState
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -86,13 +90,34 @@ fun playbackProblemText(problem: PlaybackProblem, episodeCode: String? = null): 
         stringResource(Res.string.problem_download_title),
         stringResource(Res.string.problem_download_body),
     )
+    PlaybackProblemKind.NotOutYet -> PlaybackProblemText(
+        stringResource(Res.string.problem_unreleased_title),
+        problem.releaseDate?.let { stringResource(Res.string.problem_unreleased_body, it) }
+            ?: stringResource(Res.string.problem_unreleased_body_no_date),
+    )
+    PlaybackProblemKind.OnlyOtherTitles -> PlaybackProblemText(
+        stringResource(Res.string.problem_other_titles_title),
+        stringResource(Res.string.problem_other_titles_body),
+    )
+}
+
+/** What TorBox reports about itself, or null when it said nothing. */
+@Composable
+internal fun torboxStatusText(state: TorboxState): String? = when (state) {
+    TorboxState.Trouble -> stringResource(Res.string.problem_torbox_trouble)
+    TorboxState.Fine -> stringResource(Res.string.problem_torbox_fine)
+    TorboxState.Checking, TorboxState.Unknown -> null
 }
 
 @Composable
-fun playbackProblemActionLabel(action: PlaybackProblemAction): String = stringResource(
+fun playbackProblemActionLabel(action: PlaybackProblemAction, kind: PlaybackProblemKind? = null): String = stringResource(
     when (action) {
         PlaybackProblemAction.NextSource -> Res.string.problem_action_next
-        PlaybackProblemAction.ChooseSource -> Res.string.problem_action_choose
+        PlaybackProblemAction.ChooseSource -> when (kind) {
+            // Nothing was tried yet, so there is no "another".
+            PlaybackProblemKind.NotOutYet, PlaybackProblemKind.OnlyOtherTitles -> Res.string.problem_action_show_sources
+            else -> Res.string.problem_action_choose
+        }
         PlaybackProblemAction.TryAgain -> Res.string.problem_action_retry
         PlaybackProblemAction.StreamInstead -> Res.string.problem_action_stream
         PlaybackProblemAction.OpenDownloads -> Res.string.problem_action_downloads
@@ -108,7 +133,7 @@ fun playbackProblemActionLabel(action: PlaybackProblemAction): String = stringRe
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlaybackProblemScreen(
+internal fun PlaybackProblemScreen(
     problem: PlaybackProblem,
     onAction: (PlaybackProblemAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -121,6 +146,7 @@ fun PlaybackProblemScreen(
     onCopyDetails: (() -> Unit)? = null,
     /** Looking for the next source. Only the first button says so; nothing moves. */
     isSearching: Boolean = false,
+    torbox: TorboxState = rememberTorboxState(problem.asksTorbox()),
 ) {
     val text = playbackProblemText(problem, episodeCode)
     val actions = playbackProblemActions(problem)
@@ -172,6 +198,7 @@ fun PlaybackProblemScreen(
                 color = Color.White.copy(alpha = 0.78f),
                 textAlign = TextAlign.Center,
             )
+            if (problem.asksTorbox()) TorboxLine(torbox, roomy)
             FlowRow(
                 modifier = Modifier.padding(top = if (roomy) 28.dp else 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
@@ -183,7 +210,7 @@ fun PlaybackProblemScreen(
                         label = if (isSearching && index == 0) {
                             stringResource(Res.string.problem_searching)
                         } else {
-                            playbackProblemActionLabel(action)
+                            playbackProblemActionLabel(action, problem.kind)
                         },
                         prominence = when {
                             action == PlaybackProblemAction.GoBack -> Prominence.Quiet
@@ -218,6 +245,38 @@ private fun ProblemHeading(title: String?, logo: String?, roomy: Boolean) {
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Keeps its place while TorBox is being asked, so the buttons never move under a finger. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TorboxLine(state: TorboxState, roomy: Boolean) {
+    val uriHandler = LocalUriHandler.current
+    val style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontSize = if (roomy) 16.sp else 14.sp)
+    FlowRow(
+        modifier = Modifier.padding(top = 4.dp).widthIn(max = 520.dp).heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (state == TorboxState.Checking) return@FlowRow
+        torboxStatusText(state)?.let { said ->
+            Text(
+                text = said,
+                style = style.copy(fontWeight = if (state == TorboxState.Trouble) FontWeight.SemiBold else FontWeight.Normal),
+                color = Color.White.copy(alpha = if (state == TorboxState.Trouble) 1f else 0.78f),
+                textAlign = TextAlign.Center,
+            )
+        }
+        Text(
+            text = stringResource(Res.string.problem_torbox_link),
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button) { runCatching { uriHandler.openUri(TorboxStatus.PAGE_URL) } }
+                .padding(horizontal = 6.dp, vertical = 12.dp),
+            style = style.copy(textDecoration = TextDecoration.Underline),
+            color = Color.White,
         )
     }
 }

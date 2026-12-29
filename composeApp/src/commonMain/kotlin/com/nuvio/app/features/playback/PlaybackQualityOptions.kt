@@ -153,6 +153,8 @@ object PlaybackQualityOptions {
             PlaybackSourceSelector.withoutOtherTitles(candidates, context),
             context,
         )
+        // Everything found was a different title. No row is the honest answer; the route says so.
+        if (offered.isEmpty()) return emptyList()
         val allMeasured = offered.map { candidate ->
             val bitrate = bitrateMbps(candidate, context)
             val claimed = candidate.facts.resolution

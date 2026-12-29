@@ -4295,6 +4295,15 @@
     <string name="problem_decode_body">Its video format isn't supported here. Another source should work.</string>
     <string name="problem_download_title">This download is damaged</string>
     <string name="problem_download_body">Download it again, or stream it for now.</string>
+    <string name="problem_unreleased_title">This isn't out yet</string>
+    <string name="problem_unreleased_body">It comes out on %1$s. Sources listed before then are usually something else.</string>
+    <string name="problem_unreleased_body_no_date">Sources listed before a release are usually something else.</string>
+    <string name="problem_other_titles_title">No matching source</string>
+    <string name="problem_other_titles_body">The sources found are for something else, so Nuvio Z didn't play them.</string>
+    <string name="problem_action_show_sources">Show sources</string>
+    <string name="problem_torbox_trouble">TorBox is reporting problems right now.</string>
+    <string name="problem_torbox_fine">TorBox reports no problems right now.</string>
+    <string name="problem_torbox_link">TorBox status</string>
     <string name="problem_last_tried">Last tried: %1$s</string>
     <string name="problem_copy_details">Copy details</string>
     <string name="stall_offer_title">This source keeps stopping</string>
