@@ -1,5 +1,6 @@
 package com.nuvio.app.core.network
 
+import co.touchlab.kermit.Logger
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.user.UserSession
@@ -180,14 +181,14 @@ object ZSessionBridge {
         // function detects that and refuses rather than handing back a wrong identity; the loser
         // simply goes again, by which point the other write has settled.
         var response = runCatching { postExchange(officialToken, profileId) }.getOrElse { cause ->
-            lastFailure = "Could not reach Nuvio Z: ${cause.message ?: "network error"}"
+            lastFailure = unreachable(cause)
             return false
         }
         var body = runCatching { response.bodyAsText() }.getOrDefault("")
         if (response.status.value == HTTP_CONFLICT && body.contains("concurrent profile exchange")) {
             delay(CONCURRENT_RETRY_DELAY_MS)
             response = runCatching { postExchange(officialToken, profileId) }.getOrElse { cause ->
-                lastFailure = "Could not reach Nuvio Z: ${cause.message ?: "network error"}"
+                lastFailure = unreachable(cause)
                 return false
             }
             body = runCatching { response.bodyAsText() }.getOrDefault("")
@@ -200,7 +201,7 @@ object ZSessionBridge {
             if (refreshed is OfficialAccessToken.Ready) {
                 officialToken = refreshed.token
                 response = runCatching { postExchange(officialToken, profileId) }.getOrElse { cause ->
-                    lastFailure = "Could not reach Nuvio Z: ${cause.message ?: "network error"}"
+                    lastFailure = unreachable(cause)
                     return false
                 }
                 body = runCatching { response.bodyAsText() }.getOrDefault("")
@@ -254,6 +255,12 @@ object ZSessionBridge {
         // pop-ups until something else refreshed the app. Joined channels take the new token here.
         runCatching { ZSupabaseProvider.client.realtime.setAuth(accessToken) }
         return true
+    }
+
+    private fun unreachable(cause: Throwable): String {
+        val problem = connectionProblem(cause)
+        Logger.withTag("ZSession").w { "exchange unreachable: ${problem.logLine}" }
+        return "Could not connect to Social. ${problem.reason()}"
     }
 
     private suspend fun postExchange(officialToken: String, profileId: String) =

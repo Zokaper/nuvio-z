@@ -8,7 +8,9 @@ import kotlinx.coroutines.withContext
 import io.github.jan.supabase.postgrest.result.PostgrestResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.coroutines.cancellation.CancellationException
+import com.nuvio.app.core.network.ConnectionFailure
 import com.nuvio.app.core.network.askAgainIfBroken
+import com.nuvio.app.core.network.connectionProblem
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -371,8 +373,13 @@ object SocialRepository {
             }
             // When the token was refused and could not be replaced, the bridge knows why; the raw
             // PostgREST message ("JWT expired") does not help anyone.
-            val message = if (shouldReexchangeZSession(error)) ZSessionBridge.lastFailure ?: error.message else error.message
-            realtimeLog.w { "refresh failed: ${error::class.simpleName}" }
+            val problem = connectionProblem(error)
+            val message = when {
+                shouldReexchangeZSession(error) -> ZSessionBridge.lastFailure ?: error.message
+                problem.failure == ConnectionFailure.Server || problem.failure == ConnectionFailure.Unknown -> error.message
+                else -> "Could not connect to Social. ${problem.reason()}"
+            }
+            realtimeLog.w { "refresh failed: ${problem.logLine}" }
             publish { it.copy(isLoading = false, isLoadingMore = false, errorMessage = message) }
         }
     }
@@ -733,9 +740,10 @@ object SocialRepository {
                 if (error is CancellationException) throw error
                 // A timeout says nothing about whether the server supports Social. Keep any known
                 // capabilities; a cold start shows a retryable connection error rather than Disabled.
-                realtimeLog.w { "capabilities unavailable: ${error::class.simpleName}" }
+                val problem = connectionProblem(error)
+                realtimeLog.w { "capabilities unavailable: ${problem.logLine}" }
                 publish { capabilitiesLoaded = false; it.copy(isLoading = false,
-                    errorMessage = "Could not connect to Social. Retrying automatically.") }
+                    errorMessage = "Could not connect to Social. ${problem.reason()} Retrying automatically.") }
             }
     }
 
