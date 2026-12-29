@@ -140,3 +140,4 @@ position itself, and `PlayerSeekBar` now does the same. Patched 2026-12-28 at th
 **Seen in Debug 132 (2026-12-28); upstream's code.** The audio list opens at the top, so with many tracks the one playing is
 out of sight (the desktop list too). The heading of the audio and subtitle panels is drawn over the dimmed film title. A
 film's paused screen shows the source's name where an episode's number goes, which with us reads "Nuvio Z Recommended".
+

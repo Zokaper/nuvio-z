@@ -670,6 +670,21 @@ the new `homeScreen.js` import/decorator seam are recorded below; no Kotlin code
 Debug 17's bounded Home appends remain. Source-loading stutter stays acceptable for now;
 debug 16's scoped agent playback checks do not establish natural autoplay threshold acceptance.
 
+**TV/Web checkpoint (2026-10-27):** `nuviozweb` remains on `claude/phase-10-trunk`,
+vanilla 1.2.9. Debug 18's configured signed WGT is installed on the Q60B. Ordinary vertical
+hero previews use an 800 ms minimum while modern Tizen Home's existing background-input
+deferral is active, keeping vanilla's scheduler/cancellation/metadata logic. Horizontal,
+immediate and other-runtime paths retain their timing; imagery, colors and fades are unchanged.
+509 tests, lint and configured WGT/IPK packaging pass. The first installed 38-key run has a
+104.9 ms maximum sampled frame gap; a prior warm old-scheduling run reached 335.3 ms. These are
+individual observations, not a universal smoothness claim. Final warm/different-title checks,
+publication and normal relaunch live in `nuviozweb/STATUS.md` and
+`docs/TV-HOME-ARTWORK-DEBUG18-2026-10-27.md` there. Preview latency is about 350 ms longer on
+ordinary vertical input on this set; individual settled uploads remain costly. TV2, V9 and
+the new `homeScreen.js` import/decorator seam are recorded below; no Kotlin code changed.
+Debug 17's bounded Home appends remain. Source-loading stutter stays acceptable for now;
+debug 16's scoped agent playback checks do not establish natural autoplay threshold acceptance.
+
 | Repository | Active branch | Released debug | Current work |
 | --- | --- | --- | --- |
 | Desktop | `Dev` | 137 | WT hotfix 0.1.31-alpha-z2 / serial 135 release rehearsal |
