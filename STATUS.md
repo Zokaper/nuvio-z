@@ -21,6 +21,11 @@ The typical error of those 94 went from 2.9 s to 0.2 s, the worst afterwards is 
 - **Data:** at most 300 MB for a title, usually under 100. A file too big for three samples is left alone (Windows, iPhone). On mobile data it reads nothing ahead unless the user
   turned the setting on themselves (`AudioSyncSettings.chosenByUser`), and then at most 150 MB.
 - **The film comes first:** it starts at 15 s of buffer, stops below 5 s, and waits for twice as much after each time it had to stop.
+- **Tried for real** (Debug 140 / 155, The Mentalist S1E3 from TorBox, a version without subtitles inside): Windows found the subtitle made for that very
+  version in 28 s with 13 MB; one that drifts by up to 94 s was then right within 0.2 s, a second after picking it. The S20+ took 26 s and 24 MB and was right
+  within 0.3 s. The film never paused. In the lab on a 25 Mbit/s line it took under 2 minutes; at 12 Mbit/s for an 8 Mbit/s film it gives up and leaves the line to the film.
+- **Not tried:** iPhone (it compiles), and mobile data on a real phone (unit test only). Do not mark the Wi-Fi as metered over wireless adb: the phone
+  drops the connection and turns wireless debugging off.
 - **Lab:** `subtitles-by-ear` and `subtitles-of-another-film`. The lab's slow lines gave every connection the full speed; everything a person has open
   now shares it, so results about two downloads at once on a slow line from before 2026-12-29 prove nothing.
 
