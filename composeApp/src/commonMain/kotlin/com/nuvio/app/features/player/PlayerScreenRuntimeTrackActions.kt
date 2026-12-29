@@ -181,7 +181,10 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                         selectedAddonSubtitleId = subtitle.selectionKey
                         selectedSubtitleIndex = -1
                         useCustomSubtitles = true
-                        playerController?.setSubtitleUri(subtitle.url)
+                        // Z: the next episode's file is as likely to be off as the first one's was.
+                        if (!maybeAutoSyncRestoredSubtitleAtStart(subtitle.url)) {
+                            playerController?.setSubtitleUri(subtitle.url)
+                        }
                         preferredSubtitleSelectionApplied = true
                         isUserExplicitSubtitleSelection = true
                     } else {
