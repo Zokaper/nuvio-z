@@ -79,11 +79,11 @@ export function lab(q, r, u) {
   if ((m = /^\/stream\/(\w+)\/(.+)\.json/.exec(p))) {
     const v = m[2], [id, se, ep] = v.split(':'); log('addon asked', v, G.addon);
     if (G.addon === 'hang') return; if (/^\d{3}$/.test(G.addon)) return json(r, {}, Number(G.addon));
-    const tag = se ? `S${se.padStart(2, '0')}E${ep.padStart(2, '0')}` : '2010';
-    const T = { tt1196946: 'The.Mentalist', tt1375666: 'Inception', tt0903747: 'Breaking.Bad' }[id] || 'Unknown.Title';
+    const tag = se ? `S${se.padStart(2, '0')}E${ep.padStart(2, '0')}` : G.film ? 'BluRay' : id === 'tt4154796' ? '2019' : '2010';
+    const T = { tt1196946: 'The.Mentalist', tt1375666: 'Inception', tt4154796: 'Avengers.Endgame', tt0903747: 'Breaking.Bad' }[id] || 'Unknown.Title', named = !se && G.film || T;
     const streams = G.addon === 'empty' ? [] : G.order.map(k => SRC[k]).map(s => ({
-      name: `Lab ${s.res}`, title: `${T}.${tag}.${s.res}.WEB-DL.H264-${s.group}\n💾 ${s.gb} GB`, url: urlOf(s, v),
-      behaviorHints: { filename: `${T}.${tag}.${s.res}.WEB-DL.H264-${s.group}.mkv`, videoSize: G.sizes === 'true' ? M(s.media).size : Math.round(s.gb * 1e9), bingeGroup: `lab-${s.group}` } }));
+      name: `Lab ${s.res}`, title: `${named}.${tag}.${s.res}.WEB-DL.H264-${s.group}\n💾 ${s.gb} GB`, url: urlOf(s, v),
+      behaviorHints: { filename: `${named}.${tag}.${s.res}.WEB-DL.H264-${s.group}.mkv`, videoSize: G.sizes === 'true' ? M(s.media).size : Math.round(s.gb * 1e9), bingeGroup: `lab-${s.group}` } }));
     return setTimeout(() => json(r, { streams }), G.addonDelay);
   }
   if (/^\/subtitles\//.test(p)) return json(r, { subtitles: G.subs.split(',').filter(Boolean).map(n => ({ id: n, lang: /^(ara|spa)_/.test(n) ? n.slice(0, 3) : 'eng', url: `${base}/subs/${n}.srt` })) });
