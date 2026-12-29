@@ -31,6 +31,9 @@ internal interface MpvSpotAudioSyncHost {
 
     fun isPlaying(): Boolean
 
+    /** How much of the film is buffered ahead of the playhead, or null when unknown. */
+    fun bufferedAheadMs(): Long? = null
+
     fun selectedAudioLanguage(): String?
 
     fun replaceSubtitle(replacedUrl: String, path: String)
@@ -261,6 +264,7 @@ internal class MpvSpotAudioSyncFallback(
                 engine.audioLanguage = host.selectedAudioLanguage()
                 val positionMs = host.positionMs().coerceAtLeast(0L)
                 val durationMs = host.durationMs().coerceAtLeast(0L)
+                engine.bufferedAheadMs = host.bufferedAheadMs()
                 engine.onPlaybackPosition(positionMs, durationMs)
                 val model = engine.currentModel()
                 if (current != null && model !== appliedModel) {

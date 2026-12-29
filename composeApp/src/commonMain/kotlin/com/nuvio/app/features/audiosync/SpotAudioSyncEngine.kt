@@ -199,6 +199,25 @@ internal class SpotAudioSyncEngine(
             }
         }
 
+    /** How much of the film the player holds ahead of the playhead, or null where that is unknown. */
+    @Volatile
+    var bufferedAheadMs: Long? = null
+
+    private val starvedRestarts = atomic(0)
+
+    /** On a line with little to spare each attempt that had to step aside waits for twice the buffer. */
+    private fun playbackIsComfortable(): Boolean {
+        val ahead = bufferedAheadMs ?: return true
+        val left = (mediaDurationMs - playbackPositionMs).coerceAtLeast(0L)
+        return ahead >= minOf(COMFORTABLE_BUFFER_MS shl starvedRestarts.value.coerceAtMost(MAX_STARVED_RESTARTS), left)
+    }
+
+    private fun playbackIsStarving(): Boolean {
+        val ahead = bufferedAheadMs ?: return false
+        val left = (mediaDurationMs - playbackPositionMs).coerceAtLeast(0L)
+        return ahead < minOf(STARVING_BUFFER_MS, left)
+    }
+
     @Volatile
     var audioLanguage: String? = null
         set(value) {
@@ -220,6 +239,8 @@ internal class SpotAudioSyncEngine(
         spotSamplingStarted.value = false
         spotBytesUsed = 0L
         spotRestarts.value = 0
+        starvedRestarts.value = 0
+        bufferedAheadMs = null
         spotDeclined = false
         model = null
         estimated = false
@@ -742,6 +763,8 @@ internal class SpotAudioSyncEngine(
         val current = session ?: return
         if (!enabled || released || (model != null && !estimated)) return
         if (mediaDurationMs < MIN_SAMPLED_FILM_MS) return
+        // The film comes first: reading ahead waits until playback has a comfortable buffer.
+        if (!playbackIsComfortable()) return
         if (!spotSamplingStarted.compareAndSet(expect = false, update = true)) return
         spotUnavailableReason?.let { reason ->
             log("audio sampling skipped: $reason")
@@ -749,6 +772,11 @@ internal class SpotAudioSyncEngine(
         }
         if (samplingMode == AudioSamplingMode.OFF) {
             log("audio sampling across the film is off")
+            spotDeclined = true
+            return
+        }
+        if (!AudioSyncSettings.chosenByUser && !reader.isUnmetered()) {
+            log("audio sampling skipped: metered network, and the setting was not chosen by the user")
             spotDeclined = true
             return
         }
@@ -761,10 +789,12 @@ internal class SpotAudioSyncEngine(
             log("audio sampling skipped: speech detector weights unavailable")
             return
         }
-        val high = samplingMode == AudioSamplingMode.HIGH && reader.isUnmetered()
+        val unmetered = reader.isUnmetered()
+        val high = samplingMode == AudioSamplingMode.HIGH && unmetered
+        val lowBytes = if (unmetered) LOW_SPOT_BYTES else METERED_SPOT_BYTES
         val spotCount = if (high) SPOT_COUNT else LOW_SPOT_COUNT
-        val targetBytes = (if (high) TARGET_SPOT_BYTES else LOW_SPOT_BYTES) - spotBytesUsed
-        val maxBytes = (if (high) MAX_SPOT_BYTES else LOW_SPOT_BYTES) - spotBytesUsed
+        val targetBytes = (if (high) MAX_SPOT_BYTES else lowBytes) - spotBytesUsed
+        val maxBytes = targetBytes
         if (targetBytes < MIN_RESUMED_SPOT_BYTES) {
             log("audio sampling budget for this stream is spent")
             return
@@ -774,6 +804,7 @@ internal class SpotAudioSyncEngine(
         analyzer.chunkListener = segmenter
         var planned = 0
         var sampled = 0
+        val starved = atomic(false)
         try {
             val referenceTracks = synchronized(referenceLock) {
                 englishCandidates().mapNotNull { parsedReferences[it.url]?.takeIf { cues -> cues.isNotEmpty() } }
@@ -807,8 +838,14 @@ internal class SpotAudioSyncEngine(
             val result = reader.read(
                 request,
                 object : AudioSyncSpotSink {
-                    override fun isCancelled(): Boolean =
+                    private fun isOver(): Boolean =
                         released || !enabled || sourceUrl != url || session == null || (model != null && !estimated)
+
+                    override fun isCancelled(): Boolean {
+                        if (isOver()) return true
+                        if (playbackIsStarving()) starved.value = true
+                        return starved.value
+                    }
 
                     override fun onPcm(samples: FloatArray, count: Int, sampleRate: Int, timeUs: Long) {
                         analyzer.accept(samples, count, sampleRate, timeUs)
@@ -816,6 +853,7 @@ internal class SpotAudioSyncEngine(
 
                     override fun onSpotEnd() {
                         segmenter.flush()
+                        while (!isOver() && !playbackIsComfortable()) audioSyncSleep(BUFFER_CHECK_MS)
                     }
                 },
             )
@@ -827,6 +865,17 @@ internal class SpotAudioSyncEngine(
             throw cancel
         } catch (error: Throwable) {
             log("audio sampling failed: ${error.message}")
+        }
+        if (starved.value && sampled < planned && sourceUrl == url && !released && enabled &&
+            (model == null || estimated)
+        ) {
+            if (starvedRestarts.incrementAndGet() <= MAX_STARVED_RESTARTS) {
+                log("audio sampling stepped aside for playback ($sampled of $planned spots); resuming when it has buffered")
+                spotSamplingStarted.value = false
+            } else {
+                log("audio sampling given up: the connection is needed for playback")
+            }
+            return
         }
         val cutShort = sampled < planned && session !== current && sourceUrl == url &&
             !released && enabled && (model == null || estimated)
@@ -854,15 +903,25 @@ internal class SpotAudioSyncEngine(
         private const val MAX_FALLBACK_REFERENCES = 6
         private const val DOWNLOAD_RETRIES = 3
         private const val DOWNLOAD_RETRY_DELAY_MS = 1_500L
-        private const val SPOT_COUNT = 4
-        private const val LOW_SPOT_COUNT = 3
+        /**
+         * Measured on 14 real films and 188 subtitle files: a match usually needs three spots and never
+         * needed more than six. With only three allowed, a third of the files that were off stayed off.
+         */
+        private const val SPOT_COUNT = 8
+        private const val LOW_SPOT_COUNT = 6
         private const val SPOT_MS = 30_000L
-        private const val TARGET_SPOT_BYTES = 150L * 1_000_000L
         private const val MAX_SPOT_BYTES = 400L * 1_000_000L
-        private const val LOW_SPOT_BYTES = 75L * 1_000_000L
+        private const val LOW_SPOT_BYTES = 300L * 1_000_000L
+        private const val METERED_SPOT_BYTES = 150L * 1_000_000L
         private const val MIN_RESUMED_SPOT_BYTES = 10L * 1_000_000L
         private const val MAX_SPOT_RESTARTS = 2
-        private const val MIN_SPOT_AUDIO_MS = 8_000L
+        private const val MAX_STARVED_RESTARTS = 3
+
+        /** Never cut short: shorter spots matched less often and made some files that were right worse. */
+        private const val MIN_SPOT_AUDIO_MS = SPOT_MS
+        private const val COMFORTABLE_BUFFER_MS = 15_000L
+        private const val STARVING_BUFFER_MS = 5_000L
+        private const val BUFFER_CHECK_MS = 250L
         private const val MIN_SAMPLED_FILM_MS = 20 * 60_000L
         private const val RESUME_THRESHOLD_MS = 10 * 60_000L
         private const val NOTIFY_CHANGE_MS = 1_000L

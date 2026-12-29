@@ -15,8 +15,8 @@
     <string name="audio_sync_sampling_low">Faible</string>
     <string name="audio_sync_sampling_high">Élevé</string>
     <string name="audio_sync_sampling_off_description">Écoute uniquement ce qui est en cours de lecture, ce qui allonge la synchronisation. Ne fonctionne pas avec le lecteur mpv.</string>
-    <string name="audio_sync_sampling_low_description">Écoute à l’avance quelques scènes de dialogue via une connexion supplémentaire, jusqu’à 75 Mo par titre. Également utilisé à la place de «&#160;Élevé&#160;» sur les réseaux à données limitées.</string>
-    <string name="audio_sync_sampling_high_description">Synchronisation la plus rapide. Écoute à l’avance davantage de scènes via plusieurs connexions, généralement jusqu’à 150 Mo par titre, et utilise davantage le processeur. Certains serveurs limitent le nombre de connexions autorisées.</string>
+    <string name="audio_sync_sampling_low_description">Écoute à l’avance quelques scènes de dialogue via une connexion supplémentaire, jusqu’à 300 Mo par titre. Également utilisé à la place de «&#160;Élevé&#160;» sur les réseaux à données limitées.</string>
+    <string name="audio_sync_sampling_high_description">Synchronisation la plus rapide. Écoute à l’avance davantage de scènes via plusieurs connexions, généralement jusqu’à 400 Mo par titre, et utilise davantage le processeur. Certains serveurs limitent le nombre de connexions autorisées.</string>
     <string name="licenses_attributions_audio_sync_title">Synchronisation audio des sous-titres</string>
     <string name="licenses_attributions_audio_sync_body">La détection de la parole utilise les poids Silero VAD v5 (MIT, Silero Team). La reconnaissance vocale facultative utilise sherpa-onnx (Apache-2.0, k2-fsa) et son modèle anglais Zipformer GigaSpeech (Apache-2.0).</string>
     <string name="licenses_attributions_audio_sync_license">Les mentions complètes sont fournies avec l’application dans licenses/audio_sync_NOTICE.md</string>

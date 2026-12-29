@@ -410,6 +410,12 @@ internal class AudioSubtitleSyncController(
             spotDeclined = true
             return
         }
+        // On mobile data it only listens to what plays, until the user turned this on themselves.
+        if (!AudioSyncSettings.chosenByUser && !AsrModel.isUnmetered(appContext)) {
+            SyncLog.i("audio sampling skipped: metered network, and the setting was not chosen by the user")
+            spotDeclined = true
+            return
+        }
         // The spot decoder can't decode what the look-ahead decoder couldn't either, so sampling
         // would only open extra connections to the host for nothing.
         if (liveOnly) {
@@ -448,7 +454,9 @@ internal class AudioSubtitleSyncController(
             AudioSyncExtractorsFactory(source.extractorsFactory, SpotSink(spotDecoder))
         }
         // Metered networks get at most the low setting.
-        val high = samplingMode == AudioSamplingMode.HIGH && AsrModel.isUnmetered(appContext)
+        val unmetered = AsrModel.isUnmetered(appContext)
+        val high = samplingMode == AudioSamplingMode.HIGH && unmetered
+        val lowBytes = if (unmetered) LOW_SPOT_BYTES else METERED_SPOT_BYTES
         val spotCount = if (high) SPOT_COUNT else LOW_SPOT_COUNT
         val maxConnections = when {
             !high -> 1
@@ -458,8 +466,8 @@ internal class AudioSubtitleSyncController(
         // On high, a high-bitrate file may read past the target so each spot still holds whole
         // sentences; on low the target is also the cap.
         // A run that resumes one cut short spends what is left of the stream's budget.
-        val targetBytes = (if (high) TARGET_SPOT_BYTES else LOW_SPOT_BYTES) - spotBytesUsed
-        val maxBytes = (if (high) MAX_SPOT_BYTES else LOW_SPOT_BYTES) - spotBytesUsed
+        val targetBytes = (if (high) TARGET_SPOT_BYTES else lowBytes) - spotBytesUsed
+        val maxBytes = (if (high) MAX_SPOT_BYTES else lowBytes) - spotBytesUsed
         if (targetBytes < MIN_RESUMED_SPOT_BYTES) {
             SyncLog.i("audio sampling budget for this stream is spent")
             return
@@ -1367,9 +1375,9 @@ internal class AudioSubtitleSyncController(
         private const val DOWNLOAD_RETRY_DELAY_MS = 1_500L
 
         // Sampling audio across the film.
-        private const val SPOT_COUNT = 4
-        /** Up to one connection per spot, so every spot can arrive in the same round. */
-        private const val SPOT_WORKERS = SPOT_COUNT
+        private const val SPOT_COUNT = 8
+        /** Connections at once, so the first spots arrive in the same round. */
+        private const val SPOT_WORKERS = 4
         /** 2 GB TVs: each connection carries its own decoder and speech detector. */
         private const val LOW_MEMORY_SPOT_WORKERS = 2
         private const val SPOT_MS = 30_000L
@@ -1377,17 +1385,19 @@ internal class AudioSubtitleSyncController(
         private const val MAX_SPOT_BYTES = 400L * 1_000_000L
 
         /** Low sampling: fewer spots over a single connection, capped well below high. */
-        private const val LOW_SPOT_COUNT = 3
+        // Measured on 14 real films: a match usually needs three spots and never needed more than six.
+        private const val LOW_SPOT_COUNT = 6
 
         /** A resumed sampling run needs at least this much of the stream's budget left. */
         private const val MIN_RESUMED_SPOT_BYTES = 10L * 1_000_000L
 
         /** How often an interrupted sampling run is resumed per stream. */
         private const val MAX_SPOT_RESTARTS = 2
-        private const val LOW_SPOT_BYTES = 75L * 1_000_000L
+        private const val LOW_SPOT_BYTES = 300L * 1_000_000L
+        private const val METERED_SPOT_BYTES = 150L * 1_000_000L
 
-        /** Enough for a few whole sentences, which speech recognition needs. */
-        private const val MIN_SPOT_AUDIO_MS = 8_000L
+        /** Never cut short: shorter spots matched less often and made some files that were right worse. */
+        private const val MIN_SPOT_AUDIO_MS = SPOT_MS
         private const val MIN_SAMPLED_FILM_MS = 20 * 60_000L
         private const val RESUME_THRESHOLD_MS = 10 * 60_000L
         private const val SPOT_BACKOFF_MS = 5L

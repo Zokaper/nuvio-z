@@ -15,8 +15,8 @@
     <string name="audio_sync_sampling_low">Baixa</string>
     <string name="audio_sync_sampling_high">Alta</string>
     <string name="audio_sync_sampling_off_description">Ouve apenas o que está tocando, então a sincronia demora mais. Não funciona com o player mpv.</string>
-    <string name="audio_sync_sampling_low_description">Ouve alguns trechos de diálogo adiante por uma conexão extra, até 75 MB por título. Também é usada no lugar de Alta em redes medidas.</string>
-    <string name="audio_sync_sampling_high_description">Sincronia mais rápida. Ouve mais trechos adiante por várias conexões, geralmente até 150 MB por título, e usa mais CPU. Alguns servidores limitam o número de conexões.</string>
+    <string name="audio_sync_sampling_low_description">Ouve alguns trechos de diálogo adiante por uma conexão extra, até 300 MB por título. Também é usada no lugar de Alta em redes medidas.</string>
+    <string name="audio_sync_sampling_high_description">Sincronia mais rápida. Ouve mais trechos adiante por várias conexões, geralmente até 400 MB por título, e usa mais CPU. Alguns servidores limitam o número de conexões.</string>
     <string name="licenses_attributions_audio_sync_title">Sincronização de legendas por áudio</string>
     <string name="licenses_attributions_audio_sync_body">A detecção de fala usa os pesos do Silero VAD v5 (MIT, Silero Team). O reconhecimento de fala opcional usa o sherpa-onnx (Apache-2.0, k2-fsa) e seu modelo inglês Zipformer GigaSpeech (Apache-2.0).</string>
     <string name="licenses_attributions_audio_sync_license">Os avisos completos acompanham o app em licenses/audio_sync_NOTICE.md.</string>

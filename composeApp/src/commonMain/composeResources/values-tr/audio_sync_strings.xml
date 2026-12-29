@@ -15,8 +15,8 @@
     <string name="audio_sync_sampling_low">Düşük</string>
     <string name="audio_sync_sampling_high">Yüksek</string>
     <string name="audio_sync_sampling_off_description">Yalnızca oynatılanı dinler, bu yüzden senkron daha uzun sürer. mpv oynatıcıyla çalışmaz.</string>
-    <string name="audio_sync_sampling_low_description">Bir ek bağlantı üzerinden birkaç diyalog sahnesini önden dinler, içerik başına en fazla 75 MB. Ölçülü ağlarda Yüksek yerine de kullanılır.</string>
-    <string name="audio_sync_sampling_high_description">En hızlı senkron. Birkaç bağlantı üzerinden daha fazla sahneyi önden dinler, genellikle içerik başına 150 MB'a kadar ve daha fazla CPU kullanır. Bazı sunucular izin verdikleri bağlantı sayısını sınırlar.</string>
+    <string name="audio_sync_sampling_low_description">Bir ek bağlantı üzerinden birkaç diyalog sahnesini önden dinler, içerik başına en fazla 300 MB. Ölçülü ağlarda Yüksek yerine de kullanılır.</string>
+    <string name="audio_sync_sampling_high_description">En hızlı senkron. Birkaç bağlantı üzerinden daha fazla sahneyi önden dinler, genellikle içerik başına 400 MB'a kadar ve daha fazla CPU kullanır. Bazı sunucular izin verdikleri bağlantı sayısını sınırlar.</string>
     <string name="licenses_attributions_audio_sync_title">Ses altyazı senkronu</string>
     <string name="licenses_attributions_audio_sync_body">Konuşma algılama, Silero VAD v5 ağırlıklarını kullanır (MIT, Silero Team). İsteğe bağlı konuşma tanıma, sherpa-onnx (Apache-2.0, k2-fsa) ve Zipformer GigaSpeech İngilizce modelini (Apache-2.0) kullanır.</string>
     <string name="licenses_attributions_audio_sync_license">Tam bildirimler licenses/audio_sync_NOTICE.md dosyasıyla uygulamayla birlikte gelir.</string>

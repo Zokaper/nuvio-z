@@ -80,7 +80,7 @@ class SpotAudioSyncEngineTest {
 
     @Test
     fun samplesPlannedDialogueSpotsOnceASessionStarts() {
-        val reader = RecordingReader(unmetered = false)
+        val reader = RecordingReader(unmetered = true)
         val engine = engine(reader, AudioSamplingMode.LOW)
         try {
             engine.startSession("https://example.com/subtitle.srt", dialogue())
@@ -89,8 +89,9 @@ class SpotAudioSyncEngineTest {
             assertEquals("https://example.com/film.mkv", request.url)
             assertEquals(mapOf("Referer" to "https://example.com"), request.headers)
             assertEquals(30_000L, request.spotMs)
-            assertEquals(75L * 1_000_000L, request.targetBytes)
-            assertTrue(request.spotsMs.isNotEmpty() && request.spotsMs.size <= 3)
+            assertEquals(30_000L, request.minSpotMs)
+            assertEquals(300L * 1_000_000L, request.maxBytes)
+            assertEquals(6, request.spotsMs.size)
             assertTrue(request.spotsMs.all { it in 0L until 45 * 60_000L })
         } finally {
             engine.release()
@@ -104,7 +105,69 @@ class SpotAudioSyncEngineTest {
         try {
             engine.startSession("https://example.com/subtitle.srt", dialogue())
             assertTrue(drive(engine) { reader.requests().isNotEmpty() }, logs())
-            assertEquals(150L * 1_000_000L, reader.requests().single().targetBytes)
+            assertEquals(400L * 1_000_000L, reader.requests().single().maxBytes)
+        } finally {
+            engine.release()
+        }
+    }
+
+    @Test
+    fun mobileDataIsOnlyUsedWhenTheUserTurnedItOnThemselves() {
+        val saved = AudioSyncSettings.fallbackEnabled.value to AudioSyncSettings.chosenByUser
+        AudioSyncSettings.installPersistence({ null }, { _, _ -> }, { null }, { _, _ -> })
+        assertTrue(AudioSyncSettings.fallbackEnabled.value)
+        val untouched = RecordingReader(unmetered = false)
+        val first = engine(untouched, AudioSamplingMode.HIGH)
+        try {
+            first.startSession("https://example.com/subtitle.srt", dialogue())
+            assertTrue(drive(first) { logs().contains("metered network") }, logs())
+            assertTrue(untouched.requests().isEmpty(), logs())
+        } finally {
+            first.release()
+        }
+        AudioSyncSettings.setFallbackEnabled(true)
+        val chosen = RecordingReader(unmetered = false)
+        val second = engine(chosen, AudioSamplingMode.HIGH)
+        try {
+            second.startSession("https://example.com/subtitle.srt", dialogue())
+            assertTrue(drive(second) { chosen.requests().isNotEmpty() }, logs())
+            assertEquals(150L * 1_000_000L, chosen.requests().single().maxBytes)
+        } finally {
+            second.release()
+            AudioSyncSettings.installPersistence(
+                { if (saved.second) true else null }, { _, _ -> }, { null }, { _, _ -> },
+            )
+        }
+    }
+
+    @Test
+    fun readingAheadWaitsForPlaybackAndStepsAsideWhenItRunsLow() {
+        var reads = 0
+        lateinit var engine: SpotAudioSyncEngine
+        val reader = object : AudioSyncSpotReader {
+            override fun isUnmetered(): Boolean = true
+
+            override fun read(request: AudioSyncSpotRequest, sink: AudioSyncSpotSink): AudioSyncSpotResult {
+                reads++
+                if (reads > 1) return AudioSyncSpotResult(request.spotsMs.size, 1_000L, null)
+                assertTrue(!sink.isCancelled())
+                engine.bufferedAheadMs = 2_000L
+                assertTrue(sink.isCancelled())
+                return AudioSyncSpotResult(1, 1_000L, null)
+            }
+        }
+        engine = engine(reader, AudioSamplingMode.LOW)
+        try {
+            engine.bufferedAheadMs = 8_000L
+            engine.startSession("https://example.com/subtitle.srt", dialogue())
+            assertTrue(!drive(engine, timeoutMs = 1_500L) { reads > 0 }, "read before playback had buffered")
+            engine.bufferedAheadMs = 20_000L
+            assertTrue(drive(engine) { logs().contains("stepped aside") }, logs())
+            assertTrue(!drive(engine, timeoutMs = 1_500L) { reads > 1 }, "resumed while playback was still short")
+            engine.bufferedAheadMs = 20_000L
+            assertTrue(!drive(engine, timeoutMs = 1_500L) { reads > 1 }, "resumed with as little buffer as the first time")
+            engine.bufferedAheadMs = 40_000L
+            assertTrue(drive(engine) { reads == 2 }, logs())
         } finally {
             engine.release()
         }

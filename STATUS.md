@@ -1,5 +1,29 @@
 Last updated: 2026-12-29
 
+## Subtitles are matched to the sound by default (2026-12-29)
+
+"Sync subtitles to audio" (upstream, off by default) is now on. It only starts when matching to the video's own subtitles fails or it has none.
+Measured with `RealAudioSyncHarness` (desktop tests, opt-in) on 14 real files of 12 titles and 230 subtitle files, against each video's own subtitles:
+
+| | As upstream had it | Now |
+| --- | --- | --- |
+| Out of step, right afterwards | 41 of 94 | 66 |
+| Out of step, better afterwards | 18 | 28 |
+| Out of step, left so | 35 | 0 |
+| Right already, made worse | 0 of 58 | 0 |
+| Subtitles of another film, moved | 0 of 42 | 0 |
+
+The typical error of those 94 went from 2.9 s to 0.2 s, the worst afterwards is 0.6 s, and a match takes about 10 s.
+
+- **What was wrong:** Windows, iPhone and mpv only hear samples, never what plays. Three samples of 30 s, cut to 8 s on big files, is less than the
+  careful check needs (150 s), and under 60 s nothing can match at all. Now up to six whole samples; it stops at the first sure match, usually after three.
+- **Never make samples shorter to save data.** With 20 s ones 7 of 58 good files got worse.
+- **Data:** at most 300 MB for a title, usually under 100. A file too big for three samples is left alone (Windows, iPhone). On mobile data it reads nothing ahead unless the user
+  turned the setting on themselves (`AudioSyncSettings.chosenByUser`), and then at most 150 MB.
+- **The film comes first:** it starts at 15 s of buffer, stops below 5 s, and waits for twice as much after each time it had to stop.
+- **Lab:** `subtitles-by-ear` and `subtitles-of-another-film`. The lab's slow lines gave every connection the full speed; everything a person has open
+  now shares it, so results about two downloads at once on a slow line from before 2026-12-29 prove nothing.
+
 ## Social says why it cannot connect (2026-12-29)
 
 A tester's network probably blocked `api.zokaper.cc` and all anybody saw was "Could not connect to Social". `ConnectionFailure.kt` now tells an address that

@@ -15,8 +15,8 @@
 	<string name="audio_sync_sampling_low">低</string>
 	<string name="audio_sync_sampling_high">高</string>
 	<string name="audio_sync_sampling_off_description">僅聆聽正在播放的內容，因此同步需要較長時間。不適用於 mpv 播放器。</string>
-	<string name="audio_sync_sampling_low_description">透過一個額外連線預先聆聽幾個對話場景，每部影片最多 75 MB。在計量網路上也會代替「高」使用。</string>
-	<string name="audio_sync_sampling_high_description">同步最快。透過多個連線預先聆聽更多場景，每部影片通常最多 150 MB，並使用更多 CPU。部分伺服器會限制允許的連線數量。</string>
+	<string name="audio_sync_sampling_low_description">透過一個額外連線預先聆聽幾個對話場景，每部影片最多 300 MB。在計量網路上也會代替「高」使用。</string>
+	<string name="audio_sync_sampling_high_description">同步最快。透過多個連線預先聆聽更多場景，每部影片通常最多 400 MB，並使用更多 CPU。部分伺服器會限制允許的連線數量。</string>
 	<string name="licenses_attributions_audio_sync_title">音訊字幕同步</string>
 	<string name="licenses_attributions_audio_sync_body">語音偵測使用 Silero VAD v5 權重（MIT，Silero Team）。選用的語音辨識使用 sherpa-onnx（Apache-2.0，k2-fsa）及其 Zipformer GigaSpeech 英語模型（Apache-2.0）。</string>
 	<string name="licenses_attributions_audio_sync_license">完整聲明隨應用程式附於 licenses/audio_sync_NOTICE.md。</string>

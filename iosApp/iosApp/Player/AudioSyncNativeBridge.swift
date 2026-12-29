@@ -166,6 +166,15 @@ private final class AudioSyncSpotDecoder {
         let startTimeUs: Int64 = context.pointee.start_time != audioSyncNoTimestamp
             ? context.pointee.start_time
             : 0
+        // Fewer than three full spots never match, so a file too big for them is left alone.
+        let fileSize = context.pointee.pb != nil ? avio_size(context.pointee.pb) : 0
+        let durationMs = context.pointee.duration > 0 ? context.pointee.duration / 1_000 : 0
+        if fileSize > 0, durationMs > 0,
+           Double(fileSize) / Double(durationMs) * Double(spotMs) * 3 > Double(maxBytes) {
+            return AudioSyncNativeSpotResult(
+                sampled: 0, bytes: bytesRead(context), failure: "too much data for this film's bitrate"
+            )
+        }
         let startedAt = Date()
         var sampled: Int32 = 0
         var failure: String?

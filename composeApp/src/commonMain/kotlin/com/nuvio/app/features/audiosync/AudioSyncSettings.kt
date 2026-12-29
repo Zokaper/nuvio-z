@@ -1,5 +1,6 @@
 package com.nuvio.app.features.audiosync
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +10,7 @@ internal enum class AudioSamplingMode {
     /** Listen during playback only. */
     OFF,
 
-    /** Fewer spots over one connection, with a small data cap. The most a metered network gets. */
+    /** Fewer spots over one connection, with a smaller data cap. The most a metered network gets. */
     LOW,
 
     /** More spots over several connections, for the fastest sync. */
@@ -24,11 +25,18 @@ internal object AudioSyncSettings {
     // Declared first: object properties initialize in order.
     private val DEFAULT_SAMPLING_MODE = AudioSamplingMode.LOW
 
-    // Off until the user turns it on: it reads extra data from the stream and runs on-device analysis.
-    private val _fallbackEnabled = MutableStateFlow(false)
+    private val _fallbackEnabled = MutableStateFlow(true)
 
-    /** Sync to the audio when AutoSync keeps a subtitle's original timing. Off by default. */
+    /**
+     * Sync to the audio when AutoSync keeps a subtitle's original timing. On by default, but it
+     * reads extra parts of the film, so until the user chose it themselves it stays off mobile data.
+     */
     val fallbackEnabled: StateFlow<Boolean> = _fallbackEnabled.asStateFlow()
+
+    /** The user turned it on themselves, which also allows reading ahead on a metered network. */
+    @Volatile
+    var chosenByUser: Boolean = false
+        private set
 
     // Low by default: one extra connection, since some hosts limit concurrent connections per stream.
     private val _samplingMode = MutableStateFlow(DEFAULT_SAMPLING_MODE)
@@ -47,13 +55,16 @@ internal object AudioSyncSettings {
     ) {
         this.save = save
         this.saveString = saveString
-        _fallbackEnabled.value = load(FALLBACK_ENABLED) ?: false
+        val stored = load(FALLBACK_ENABLED)
+        chosenByUser = stored == true
+        _fallbackEnabled.value = stored ?: true
         _samplingMode.value = loadString(SAMPLING_MODE)
             ?.let { stored -> AudioSamplingMode.entries.firstOrNull { it.name == stored } }
             ?: DEFAULT_SAMPLING_MODE
     }
 
     fun setFallbackEnabled(enabled: Boolean) {
+        chosenByUser = enabled
         _fallbackEnabled.value = enabled
         save(FALLBACK_ENABLED, enabled)
     }

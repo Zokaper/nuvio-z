@@ -16,3 +16,5 @@ internal actual fun ensureAudioSyncInitialized() {
     )
     IosAsrModel.initialize()
 }
+
+internal actual fun audioSyncSleep(milliseconds: Long) = platform.Foundation.NSThread.sleepForTimeInterval(milliseconds / 1_000.0)

@@ -15,8 +15,8 @@
     <string name="audio_sync_sampling_low">Basso</string>
     <string name="audio_sync_sampling_high">Alto</string>
     <string name="audio_sync_sampling_off_description">Ascolta solo ciò che è in riproduzione, quindi la sincronizzazione richiede più tempo. Non funziona con il player mpv.</string>
-    <string name="audio_sync_sampling_low_description">Ascolta in anticipo alcune scene di dialogo tramite una connessione aggiuntiva, fino a 75 MB per titolo. Usato anche al posto di Alto sulle reti a consumo.</string>
-    <string name="audio_sync_sampling_high_description">Sincronizzazione più rapida. Ascolta in anticipo più scene tramite diverse connessioni, di solito fino a 150 MB per titolo, e usa più CPU. Alcuni server limitano il numero di connessioni consentite.</string>
+    <string name="audio_sync_sampling_low_description">Ascolta in anticipo alcune scene di dialogo tramite una connessione aggiuntiva, fino a 300 MB per titolo. Usato anche al posto di Alto sulle reti a consumo.</string>
+    <string name="audio_sync_sampling_high_description">Sincronizzazione più rapida. Ascolta in anticipo più scene tramite diverse connessioni, di solito fino a 400 MB per titolo, e usa più CPU. Alcuni server limitano il numero di connessioni consentite.</string>
     <string name="licenses_attributions_audio_sync_title">Sincronizzazione audio dei sottotitoli</string>
     <string name="licenses_attributions_audio_sync_body">Il rilevamento del parlato usa i pesi Silero VAD v5 (MIT, Silero Team). Il riconoscimento vocale facoltativo usa sherpa-onnx (Apache-2.0, k2-fsa) e il suo modello inglese Zipformer GigaSpeech (Apache-2.0).</string>
     <string name="licenses_attributions_audio_sync_license">Le note complete sono incluse nell'app in licenses/audio_sync_NOTICE.md.</string>

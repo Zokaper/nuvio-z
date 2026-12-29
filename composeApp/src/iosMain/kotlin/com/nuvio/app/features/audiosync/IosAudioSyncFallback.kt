@@ -33,6 +33,8 @@ internal fun createIosAudioSyncFallback(
 
         override fun isPlaying(): Boolean = bridge.getIsPlaying()
 
+        override fun bufferedAheadMs(): Long = bridge.getBufferedMs() - bridge.getPositionMs()
+
         override fun selectedAudioLanguage(): String? =
             (0 until bridge.getAudioTrackCount())
                 .firstOrNull { bridge.isAudioTrackSelected(it) }
