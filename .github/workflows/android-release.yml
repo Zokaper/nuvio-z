@@ -197,9 +197,50 @@ jobs:
         if: always()
         run: rm -f "${RUNNER_TEMP}/nuvio-release.jks" local.properties
 
+  # A friend's Mac, behind a private repository: 16 minutes from scratch, against 148 on GitHub's Intel Mac. It builds the same
+  # commit with the same script and keeps nothing between releases. When it is off or the build fails there, the job below
+  # builds on GitHub as before. Never attach that Mac to this public repository.
+  ios_private_mac:
+    name: Build unsigned iOS IPA on the private Mac
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    outputs:
+      built: ${{ steps.check.outputs.built }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build on the private Mac
+        id: build
+        env:
+          GH_TOKEN: ${{ secrets.MAC_BUILDS_TOKEN }}
+          PROPERTIES: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+          PROPERTIES_SECRET: NUVIO_LOCAL_PROPERTIES_BASE64
+          TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: bash scripts/build-on-private-mac.sh iphone-release.yml ios "$GITHUB_SHA" private-mac
+      - name: Check the result
+        id: check
+        env:
+          BUILT: ${{ steps.build.outputs.built }}
+          EXPECTED: Nuvio-Z-iOS-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.build }}-unsigned.ipa
+        run: |
+          if [[ "$BUILT" == true && ! -s "private-mac/$EXPECTED" ]]; then
+            echo "::warning::The private Mac returned something other than $EXPECTED. Using GitHub's Mac."
+            BUILT=false
+          fi
+          echo "built=${BUILT:-false}" >> "$GITHUB_OUTPUT"
+      - name: Hand over
+        if: steps.check.outputs.built == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-mobile-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.build }}-ios-unsigned
+          path: private-mac/*
+          if-no-files-found: error
+          retention-days: 14
+
   ios_unsigned:
     name: Build unsigned iOS IPA
-    needs: prepare
+    needs: [prepare, ios_private_mac]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.ios_private_mac.outputs.built != 'true' }}
     runs-on: macos-26-intel
     timeout-minutes: 240
     env:
@@ -348,8 +389,8 @@ jobs:
 
   release:
     name: Publish coordinated mobile release
-    if: inputs.mode == 'publish'
-    needs: [prepare, android, ios_unsigned]
+    if: ${{ !cancelled() && inputs.mode == 'publish' && needs.prepare.result == 'success' && needs.android.result == 'success' && (needs.ios_private_mac.outputs.built == 'true' || needs.ios_unsigned.result == 'success') }}
+    needs: [prepare, android, ios_private_mac, ios_unsigned]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -359,7 +400,8 @@ jobs:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       RELEASE_BUILD: ${{ needs.prepare.outputs.build }}
       RELEASE_COMMIT: ${{ needs.prepare.outputs.release_commit }}
-      SELF_SIGNING: ${{ needs.ios_unsigned.outputs.self_signing }}
+      # The private Mac always links the signer.
+      SELF_SIGNING: ${{ needs.ios_private_mac.outputs.built == 'true' && 'true' || needs.ios_unsigned.outputs.self_signing }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -407,7 +449,7 @@ jobs:
       # Installer 3 installs stable Nuvio Z from the link in distribution/ios-installer/nuvio.json on main
       # (Zokaper/nuviozinstaller core/src/nuvio.rs), pinned to its SHA-256. Only an IPA that renews itself goes there.
       - name: Point the iOS installer at this build
-        if: ${{ needs.ios_unsigned.outputs.self_signing == 'true' }}
+        if: ${{ needs.ios_private_mac.outputs.built == 'true' || needs.ios_unsigned.outputs.self_signing == 'true' }}
         run: |
           set -euo pipefail
           ipa_path=$(ls release-assets/Nuvio-Z-iOS-*-unsigned.ipa)
@@ -446,7 +488,8 @@ jobs:
 
   store:
     name: Update sideload source
-    if: inputs.mode == 'publish'
+    # Without !cancelled(), the skipped iPhone job further up would skip this one too.
+    if: ${{ !cancelled() && inputs.mode == 'publish' && needs.release.result == 'success' }}
     needs: [prepare, release]
     permissions:
       contents: write
