@@ -688,6 +688,7 @@ private fun MobileSettingsScreen(
                 SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
                 SettingsSearchTarget.RunSetupAgain -> onRunSetupAgainClick?.invoke()
                 SettingsSearchTarget.AdvancedSetup -> AdvancedSetupLauncher.open()
+                SettingsSearchTarget.ReportProblem -> com.nuvio.app.features.report.ProblemReports.open(com.nuvio.app.features.report.ReportOrigin.Settings)
             }
         }
 
@@ -1163,6 +1164,7 @@ private fun TabletSettingsScreen(
                     SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
                     SettingsSearchTarget.RunSetupAgain -> onRunSetupAgainClick?.invoke()
                     SettingsSearchTarget.AdvancedSetup -> AdvancedSetupLauncher.open()
+                    SettingsSearchTarget.ReportProblem -> com.nuvio.app.features.report.ProblemReports.open(com.nuvio.app.features.report.ReportOrigin.Settings)
                 }
             }
 

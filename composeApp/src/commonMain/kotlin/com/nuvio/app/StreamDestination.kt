@@ -2563,6 +2563,13 @@ internal fun StreamDestination(
                 sourceLabel = exhaustedChain.lastOrNull()?.takeIf { routeProblem.kind == PlaybackProblemKind.NoneWouldPlay }?.let {
                     PlaybackSourceSelector.describe(SourceFactsExtractor.extract(it))
                 },
+                onReport = {
+                    com.nuvio.app.features.report.ProblemReports.open(
+                        com.nuvio.app.features.report.ReportOrigin.PlaybackError,
+                        (listOf(launch.title, "S${launch.seasonNumber} E${launch.episodeNumber}", "${routeProblem.kind} after ${routeProblem.triedCount}") +
+                            exhaustedChain.map { PlaybackSourceSelector.describe(SourceFactsExtractor.extract(it)) }).joinToString(" | "),
+                    )
+                },
             )
         }
         if (awaitingMeteredAnswer) {

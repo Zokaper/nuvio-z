@@ -89,6 +89,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     formatSize: (Long) -> String = { it.toString() },
     /** Puts the source label and the engine's message on the clipboard together. */
     onCopyErrorDetails: (() -> Unit)? = null,
+    onReportError: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = playerControlsLocked && lockedOverlayVisible,
@@ -207,6 +208,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
             sourceLabel = PlaybackSourceSelector.describe(loadingState.facts)
                 .takeIf { it.isNotBlank() },
             onCopyDetails = onCopyErrorDetails,
+            onReport = onReportError,
         )
     }
 }

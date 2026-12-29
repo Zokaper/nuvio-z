@@ -2,6 +2,7 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.runtime.Composable
@@ -108,6 +109,16 @@ internal fun zAmendSettingsSearchEntries(
         category = setupCategory,
         target = SettingsSearchTarget.AdvancedSetup,
         icon = Icons.Rounded.AutoAwesome,
+    )
+    add(
+        key = "report-problem",
+        title = stringResource(Res.string.report_title),
+        description = stringResource(Res.string.report_settings_description),
+        page = setupSection,
+        section = setupSection,
+        category = setupCategory,
+        target = SettingsSearchTarget.ReportProblem,
+        icon = Icons.Rounded.BugReport,
     )
     add(
         key = "about",

@@ -687,6 +687,13 @@ Seams in upstream files:
 - Desktop: `NativePlayerController.kt` (seek log; `reopen` keeps the open options), `native/windows/player_bridge.cpp` (`sendUiTask` posts
   instead of sending; nothing runs after cleanup), `player-ui/controls.js` (`isLostEnd`), `Main.kt` (class warm-up hook).
 
+**Report a problem (2026-12-29, both apps).** The work is in Z files: `features/report/` in every source set, and
+`iosApp/iosApp/ShakeToReport.swift`. Seams in upstream files:
+- `MainActivity.kt`: start, the overlay beside `App()`, and resume/pause for the shake. `OrientationLockCoordinator.swift`: one line.
+- `PlayerEngine.kt`, `PlayerScreenRuntimeUi.kt`, `PlayerPlaybackOverlays.kt`: "Report this" and the `reportProblem` event.
+- `SettingsScreen.kt`, `SettingsSearch.kt`: one search target.
+- Desktop: `Main.kt` (start, shortcut, `DesktopReportHost`), `NativePlayerController.kt` (one field), `player-ui/controls.{html,css,js}`.
+
 **Paused films and missing pictures (2026-12-28, both apps).** `PlayerPictureCheck.kt` and `FailoverResume.kt` are Z files. Seams in upstream files:
 - `PlayerScreenRuntimeState.kt` (`sourceReplacedForVideoId`), `PlayerScreenRuntimePlaybackActions.kt` (`resetIdentityStateIfNeeded` no longer always
   starts), `PlayerScreenRuntimeSourceActions.kt`, `PlayerScreenRuntimeEffects.kt`: the flag, and one `Bind…Effect()` call.
