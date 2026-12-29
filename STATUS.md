@@ -36,8 +36,9 @@ Seen working 2026-12-29, all against the lab's private servers: Windows (`report
 Android emulator (`report-send`, `report-later`, shake, keyboard, sideways, crash and ordinary close). The iPhone app compiles; **nothing has been tried on an
 iPhone yet**, nor on a real Android phone, nor on a Mac (no picture there, on purpose). The lab was only run on a good line. `:composeApp:testAndroidHostTest`
 and `desktopTest` were run for this feature only, not in full.
-Still to do, both with the maintainer's word: deploy `report-problem` (nuvio-z-backend, same branch name) with its migration, and make the private
-repository with its token. Until then a report stays on the device and is tried again.
+**Live since 2026-12-29:** the receiver, its table and the private repository `Zokaper/nuvio-z-reports`. A report from the S20+ (Debug 139) arrived with nothing
+private in its log. Still missing: `REPORTS_GITHUB_TOKEN`, which only the maintainer can make; until then reports are stored and filed later. Not tried on a
+real phone: shaking it.
 
 ## What's New as a tour (2026-12-29, merged, first in Debug 138)
 
@@ -52,8 +53,8 @@ ordinary screen. Settings -> What's New keeps the list and has a "Show the tour"
 - **Seen:** Done counts, and so does closing it on desktop. On a phone, back goes to the page before and does nothing on the first page after an update.
 - **Event 9 is in `changelog.json` as a draft** from `RELEASE-unhappy-paths.md`. A `qa` marker on it makes the release check refuse it until the
   maintainer has written the final text and the versions are certain. The `how` lines were written by the agent.
-- **S20+ (2026-12-29, build of this branch as `com.nuvio.app.z.tour`):** the first page opens by itself after an update, edge to edge. The phone ran out of
-  battery there, so turning pages, swiping, back and Done have not been tried on a phone yet. The iOS part was written on Windows and has never been compiled; the next iOS build is its first test.
+- **S20+ (2026-12-29, the published Debug 139 over 132):** opens by itself after the update; swipe, Next, the back key, back on the first page (nothing),
+  Done, a restart (stays away) and "Show the tour" in Settings all work. **On the iPhone it compiles but nobody has looked at it.**
 
 ## The right title, or none (2026-12-29, for the next release)
 
