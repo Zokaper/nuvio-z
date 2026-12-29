@@ -11,6 +11,13 @@ Asked for by the maintainer; plan and rules in `Nuvio Z/PLAN-report-a-problem.md
 - Android: crashes in Kotlin are noted by our handler, native ones and "not answering" are asked of the system (`ApplicationExitInfo`, Android 11+).
   iPhone: only Kotlin crashes. A crash in Swift or C is not noticed there.
 
+Seen working 2026-12-29, all against the lab's private servers: Windows (`report-send`, `report-later`, `report-player` over a playing video) and an
+Android emulator (`report-send`, `report-later`, shake, keyboard, sideways, crash and ordinary close). The iPhone app compiles; **nothing has been tried on an
+iPhone yet**, nor on a real Android phone, nor on a Mac (no picture there, on purpose). The lab was only run on a good line. `:composeApp:testAndroidHostTest`
+and `desktopTest` were run for this feature only, not in full.
+Still to do, both with the maintainer's word: deploy `report-problem` (nuvio-z-backend, same branch name) with its migration, and make the private
+repository with its token. Until then a report stays on the device and is tried again.
+
 ## The right title, or none (2026-12-29, for the next release)
 
 Report: two months before "Avengers: Doomsday" came out, playing it opened "Infinity War", under its own honest name. Two causes:

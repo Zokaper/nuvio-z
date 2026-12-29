@@ -122,7 +122,7 @@ internal fun ReportSurface(state: ReportUiState, actions: ReportActions, modifie
         when {
             isPrompt -> Panel(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = if (wide) 32.dp else 72.dp).widthIn(max = 460.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = if (wide) 32.dp else 88.dp).widthIn(max = 460.dp),
                 MaterialTheme.nuvio.colors.surfaceCard,
             ) { Prompt(step, actions) }
 
