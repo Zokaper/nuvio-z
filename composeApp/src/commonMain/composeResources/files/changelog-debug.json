@@ -309,6 +309,10 @@
     {
       "build": 140,
       "text": "Subtitles that do not fit the video are now matched to what is being said, on by default. Test: pick a subtitle that is out of sync on something without its own subtitles, and wait 10 to 60 seconds. It should not make the video buffer."
+    },
+    {
+      "build": 141,
+      "text": "The player now says when it is syncing subtitles and how that ended. New setting: Wait for subtitle sync before playing (Settings, Playback, Subtitles). Subtitles carried over to the next episode are synced too. The new settings pop-up is now a card in What's New."
     }
   ]
 }
