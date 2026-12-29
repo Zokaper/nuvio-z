@@ -4,7 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,6 +54,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -116,7 +117,7 @@ internal fun ReportSurface(state: ReportUiState, actions: ReportActions, modifie
         Box(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = if (isPrompt) 0.35f else 0.6f))
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = actions.back),
+                .pointerInput(actions) { detectTapGestures { actions.back() } },
         )
         when {
             isPrompt -> Panel(
@@ -141,8 +142,8 @@ private fun Panel(modifier: Modifier, color: Color = MaterialTheme.nuvio.colors.
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = modifier.fillMaxWidth()
-            // A tap on the panel is not a tap beside it.
-            .clickable(remember { MutableInteractionSource() }, indication = null) {},
+            // A tap on the panel is not a tap beside it. Not `clickable`: that makes the whole form one button to a screen reader.
+            .pointerInput(Unit) { detectTapGestures {} },
         shape = tokens.shapes.dialog,
         color = color,
         contentColor = tokens.colors.textPrimary,

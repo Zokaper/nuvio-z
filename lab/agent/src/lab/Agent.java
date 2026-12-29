@@ -150,7 +150,14 @@ public final class Agent {
             Component c = w.getMostRecentFocusOwner() != null ? w.getMostRecentFocusOwner() : deepest(w, new Point(w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2));
             long t = System.currentTimeMillis();
             KeyboardFocusManager m = KeyboardFocusManager.getCurrentKeyboardFocusManager();
-            if (code != KeyEvent.VK_UNDEFINED) m.redispatchEvent(c, new KeyEvent(c, KeyEvent.KEY_PRESSED, t, mods, code, ch));
+            KeyEvent down = new KeyEvent(c, KeyEvent.KEY_PRESSED, t, mods, code, ch);
+            // A real key goes past the app's own listeners first (its shortcuts), and redispatchEvent does not.
+            if (code != KeyEvent.VK_UNDEFINED && mods != 0) {
+                var get = KeyboardFocusManager.class.getDeclaredMethod("getKeyEventDispatchers"); get.setAccessible(true);
+                var all = (java.util.List<?>) get.invoke(m);
+                if (all != null) for (Object d : all) if (((KeyEventDispatcher) d).dispatchKeyEvent(down)) return 0;
+            }
+            if (code != KeyEvent.VK_UNDEFINED) m.redispatchEvent(c, down);
             if (ch != KeyEvent.CHAR_UNDEFINED) m.redispatchEvent(c, new KeyEvent(c, KeyEvent.KEY_TYPED, t, mods, KeyEvent.VK_UNDEFINED, ch));
             if (code != KeyEvent.VK_UNDEFINED) m.redispatchEvent(c, new KeyEvent(c, KeyEvent.KEY_RELEASED, t, mods, code, ch));
             return 0;
