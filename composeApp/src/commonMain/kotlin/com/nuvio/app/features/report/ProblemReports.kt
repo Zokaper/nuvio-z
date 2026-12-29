@@ -3,8 +3,6 @@ package com.nuvio.app.features.report
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
-import com.nuvio.app.core.build.AppVersionConfig
-import com.nuvio.app.core.debug.isDebugBuild
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.network.ZSupabaseConfig
 import com.nuvio.app.features.addons.AddonRepository
@@ -16,6 +14,7 @@ import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.social.SocialRepository
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.watchparty.WatchPartyRepository
+import com.nuvio.app.features.whatsnew.WhatsNewStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -99,8 +98,7 @@ internal object ProblemReports {
     private var retrying: Job? = null
 
     private val app: String
-        get() = "${AppVersionConfig.VERSION_NAME} (${AppVersionConfig.VERSION_CODE})" +
-            if (isDebugBuild) " debug ${AppVersionConfig.DEBUG_BUILD}" else ""
+        get() = WhatsNewStorage.releaseIdentity.let { "${it.versionName} (+${it.serial})" + it.debugBuild?.let { build -> " debug $build" }.orEmpty() }
 
     /**
      * Once, at startup, before anything worth logging. [platformCrash] is asked for a crash this app could not
