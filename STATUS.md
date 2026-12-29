@@ -24,7 +24,8 @@ but the list from the frame before, so with sources that were already known it s
 **TorBox on the error screen** (asked for by the maintainer): when a TorBox source would not play, the screen repeats what `status.torbox.app` reports
 and links to it (`TorboxStatus`). The app never says by itself that TorBox is down. It waits 4 s at most and keeps the line's place meanwhile.
 
-**iPhone:** chapters, HDR and bit depth: `PlayerMediaPropertyCache.swift` lists their properties now. Not seen on a phone yet.
+**iPhone:** chapters, HDR and bit depth: `PlayerMediaPropertyCache.swift` lists their properties now. **Chapters seen on the
+lab iPhone** (Debug 136, lab test `chapters`); HDR and bit depth not yet. "Show Chapters" is off unless switched on (upstream's default, Playback settings).
 
 ## iPhones cannot sign in or renew with an older signer (2026-12-28)
 
