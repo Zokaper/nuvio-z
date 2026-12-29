@@ -254,6 +254,28 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, code, out)
 
 
+class TourTest(unittest.TestCase):
+    def problems(self, **extra):
+        data = copy.deepcopy(BASE)
+        data["events"][1]["entries"][0].update(extra)
+        return cc.validate(data)
+
+    def test_a_known_scene_with_a_how_line_is_fine(self):
+        self.assertEqual([], self.problems(tour={"scene": "calendar", "how": "Press it."}))
+        self.assertEqual([], self.problems(tour={"scene": "calendar"}))
+
+    def test_mistakes_are_refused(self):
+        self.assertTrue(any("unknown tour scene" in p for p in self.problems(tour={"scene": "hologram"})))
+        self.assertTrue(any("must be an object" in p for p in self.problems(tour="calendar")))
+        self.assertTrue(any("how must be" in p for p in self.problems(tour={"scene": "calendar", "how": " "})))
+        self.assertTrue(any("no body" in p for p in self.problems(tour={"scene": "calendar"}, body="")))
+
+    def test_the_scenes_are_the_apps(self):
+        source = (cc.CHANGELOG.parents[2] / "kotlin/com/nuvio/app/features/whatsnew/WhatsNewSelection.kt").read_text(encoding="utf-8")
+        for scene in cc.TOUR_SCENES:
+            self.assertIn(f'("{scene}")', source)
+
+
 class ShippedFileTest(unittest.TestCase):
     def test_the_shipped_changelog_is_valid(self):
         data = json.loads(cc.CHANGELOG.read_text(encoding="utf-8"))

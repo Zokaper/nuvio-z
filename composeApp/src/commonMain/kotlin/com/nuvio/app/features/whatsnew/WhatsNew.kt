@@ -23,6 +23,8 @@ data class WhatsNewItem(
     val platforms: List<ChangelogPlatform> = emptyList(),
     /** See [ChangelogEntry.image]. */
     val image: String? = null,
+    /** See [ChangelogEntry.tour]. */
+    val tour: ChangelogTourPage? = null,
 )
 
 data class WhatsNewSection(
@@ -48,6 +50,8 @@ data class WhatsNewEventUi(
     val otherDevices: List<WhatsNewItem>,
     /** The update's hero picture (`files/whatsnew/`), drawn above its date. */
     val image: String? = null,
+    /** The pages the update opens with on this device (see `tourFor`); empty when it has no tour. */
+    val tour: List<WhatsNewItem> = emptyList(),
 )
 
 /**
@@ -102,6 +106,7 @@ private fun ChangelogEntry.toItem(viewer: ChangelogPlatform) = WhatsNewItem(
     action = action?.takeIf { viewer in platforms },
     platforms = ChangelogPlatformOrder.filter { it in platforms },
     image = image,
+    tour = tour,
 )
 
 /**
@@ -125,6 +130,7 @@ fun whatsNewEventsUi(events: List<ChangelogEvent>, platform: ChangelogPlatform):
             },
             otherDevices = emptyList(),
             image = event.image,
+            tour = event.tourFor(platform).map { it.toItem(platform) },
         )
     }
 

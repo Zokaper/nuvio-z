@@ -285,6 +285,18 @@ class WhatsNewSelectionTest {
         assertEquals(emptySet(), SeenEvents.decodeAbove(null))
     }
 
+    // ---- The tour ----
+
+    @Test
+    fun onePageIsNotATour() {
+        val page = ChangelogTourPage(ChangelogTourScene.CALENDAR)
+        val both = entry("both", setOf(desktop, ios)).copy(tour = page)
+        val pc = entry("pc", setOf(desktop)).copy(tour = page)
+        val event = ChangelogEvent(1, mapOf(desktop to ship("a", 1), ios to ship("a", 1)), listOf(both, entry("plain", setOf(desktop)), pc))
+        assertEquals(listOf("both", "pc"), event.tourFor(desktop).map { it.title })
+        assertEquals(emptyList(), event.tourFor(ios))
+    }
+
     // ---- Validation ----
 
     @Test

@@ -97,6 +97,10 @@ object ChangelogCatalog {
             body = entry.string("body")?.takeIf { it.isNotBlank() },
             action = ChangelogAction.fromKey(entry.string("action")),
             image = entry.imageName(),
+            tour = (entry["tour"] as? JsonObject)?.let { page ->
+                ChangelogTourScene.fromKey(page.string("scene"))
+                    ?.let { ChangelogTourPage(it, page.string("how")?.takeIf { how -> how.isNotBlank() }) }
+            },
         )
     }
 
