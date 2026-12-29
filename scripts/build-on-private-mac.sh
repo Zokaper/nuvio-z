@@ -31,8 +31,9 @@ printf '%s\n' "$plain" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*=.' || give_up "the pr
 printf '%s\n' "$plain" | base64 -w0 | gh secret set "$properties_secret" -R "$repo" >/dev/null || give_up "the app keys could not be copied."
 printf '%s' "$TMDB_KEY" | gh secret set TMDB_API_KEY -R "$repo" >/dev/null || give_up "the TMDB key could not be copied."
 
+# --ref: this token may not look up the default branch.
 request="${GITHUB_REPOSITORY##*/}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-gh workflow run "$workflow" -R "$repo" -f ref="$commit" -f request="$request" -f upload=true >/dev/null || give_up "the build could not be started."
+gh workflow run "$workflow" -R "$repo" --ref main -f ref="$commit" -f request="$request" -f upload=true >/dev/null || give_up "the build could not be started."
 run=""
 for _ in $(seq 1 20); do
     sleep 3
