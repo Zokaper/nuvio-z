@@ -46,9 +46,8 @@
           "body": "If you lose your internet, playback now resumes from the same spot when you reconnect, instead of showing an error.",
           "tour": {
             "scene": "internet_recovery",
-            "how": "Nothing to set up."
-          },
-          "qa": "Draft from RELEASE-unhappy-paths.md: the maintainer writes the final text, the `how` lines and the versions."
+            "how": "Works in every playback mode."
+          }
         },
         {
           "category": "feature",
@@ -99,7 +98,7 @@
             "desktop"
           ],
           "title": "Controller support",
-          "body": "Navigate Nuvio Z with a controller or keyboard.",
+          "body": "Navigate Nuvio Z with a controller or keyboard. Because why not?",
           "tour": {
             "scene": "controller",
             "how": "Connect a controller and start using it."
@@ -124,6 +123,16 @@
           ],
           "title": "New playback error screen",
           "body": "If no source works, you now see the reason, with options to try again or choose another source."
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "In-app bug reports",
+          "body": "Something wrong? Shake your phone, or press Ctrl+Shift+B on a computer, to send a report with the log attached."
         },
         {
           "category": "improvement",
