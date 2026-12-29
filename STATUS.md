@@ -1,5 +1,26 @@
 Last updated: 2026-12-28
 
+## The right title, or none (2026-12-29, for the next release)
+
+Report: two months before "Avengers: Doomsday" came out, playing it opened "Infinity War", under its own honest name. Two causes:
+- **A film's year was never checked.** `ContentIdentityGuard` only applies it to films, and the route only looked it up for episodes. It also read the
+  first number of a name, so switching it on alone would have refused "Blade Runner 2049", "1917" and "Wonder Woman 1984".
+- **When every source was wrong, the best wrong one played** (`byContentIdentity`, `withoutOtherTitles` gave the whole list back).
+
+Now, in Instant, Streamlined, the next episode and a source replaced mid-film:
+- `ReleaseTitleIdentity.otherFilms`: another film of the series is known **by its title alone**, no date needed (shares a word, lacks one, has one of its
+  own). The film's exact year in the name clears a translated title. A title with only something added plays only when nothing better was found.
+- Nothing left: "No matching source", with Show sources. Episodes are only refused on search accidents: episode names may be in another language.
+- `UpcomingRelease`: more than 7 days before a film's date (2 for an episode) it says "This isn't out yet". Anything out already is never held up, nor
+  is something half watched, and **five properly named sources outweigh the date** (`looksReleased`), because dates can be wrong for a country.
+- Never for a source picked by hand, Classic, or a Watch Together guest. **Downloads do not have this check yet**: their targets carry no film title or year.
+- Known gap: a translated title without a year, when it is the only thing found, is refused too; Show sources is the way out.
+
+**TorBox on the error screen** (asked for by the maintainer): when a TorBox source would not play, the screen repeats what `status.torbox.app` reports
+and links to it (`TorboxStatus`). The app never says by itself that TorBox is down. It waits 4 s at most and keeps the line's place meanwhile.
+
+**iPhone:** chapters, HDR and bit depth: `PlayerMediaPropertyCache.swift` lists their properties now. Not seen on a phone yet.
+
 ## iPhones cannot sign in or renew with an older signer (2026-12-28)
 
 Since 2026-12-26 Apple refuses every sign-in that does not name its app and give a serial number, in every sideloading
