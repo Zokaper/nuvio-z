@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -95,6 +96,7 @@ internal object ProblemReports {
     private var about = ""
     private var crash = ""
     private var logs: Deferred<RecentLogText>? = null
+    private var retrying: Job? = null
 
     private val app: String
         get() = "${AppVersionConfig.VERSION_NAME} (${AppVersionConfig.VERSION_CODE})" +
@@ -123,6 +125,7 @@ internal object ProblemReports {
             NetworkStatusRepository.uiState.map { it.isOnline }.distinctUntilChanged().filter { it }.collect {
                 delay(QUIET_START_MS)
                 sendWaiting()
+                keepTrying()
             }
         }
     }
@@ -226,6 +229,7 @@ internal object ProblemReports {
                 if (outcome == null) it.copy(sending = false, failed = true) else ReportUiState(step = outcome)
             }
             if (outcome != null) crash = ""
+            if (outcome == ReportStep.Saved) keepTrying()
         }
     }
 
@@ -258,6 +262,18 @@ internal object ProblemReports {
             previousLog = text.previous,
             screenshot = draft.screenshot?.let { Base64.encode(it) },
         )
+    }
+
+    /** With a connection it is our side that did not take it, and nothing would say when it is back. */
+    private fun keepTrying() {
+        if (retrying?.isActive == true) return
+        retrying = scope.launch {
+            for (minutes in listOf(1, 2, 5, 15, 30, 60)) {
+                if (store?.waitingIds().isNullOrEmpty()) return@launch
+                delay(minutes * 60_000L)
+                sendWaiting()
+            }
+        }
     }
 
     private suspend fun sendWaiting() {
