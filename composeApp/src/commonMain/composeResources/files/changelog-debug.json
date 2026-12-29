@@ -305,6 +305,10 @@
     {
       "build": 139,
       "text": "When Social can't connect, it now says why: the address can't be found, no answer in time, a blocked or unsafe connection, or an error from our server. If you see one, send it with Report a problem."
+    },
+    {
+      "build": 140,
+      "text": "Subtitles that do not fit the video are now matched to what is being said, on by default. Test: pick a subtitle that is out of sync on something without its own subtitles, and wait 10 to 60 seconds. It should not make the video buffer."
     }
   ]
 }
