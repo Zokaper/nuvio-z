@@ -21,6 +21,46 @@
       "category": "developer-tools",
       "versions": [
         {
+          "version": "0.6.2-z5.141",
+          "buildVersion": "141",
+          "date": "2026-12-29T20:59:05Z",
+          "localizedDescription": "Debug build 0.6.2-z5.141 (build 141) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.141/Nuvio-Z-iOS-0.6.2-z5-141-debug-unsigned.ipa",
+          "size": 129235094,
+          "sha256": "d7cb861dba43612fc49284071a9aff48d2f918f60765a9c8b77171e7a94be819",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.140",
+          "buildVersion": "140",
+          "date": "2026-12-29T17:57:22Z",
+          "localizedDescription": "Debug build 0.6.2-z5.140 (build 140) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.140/Nuvio-Z-iOS-0.6.2-z5-140-debug-unsigned.ipa",
+          "size": 129151590,
+          "sha256": "ae4953a1fdc17612b735ecd8ca68af62d295e55cf67f306483a33943d5b4d5a5",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.139",
+          "buildVersion": "139",
+          "date": "2026-12-29T13:59:55Z",
+          "localizedDescription": "Debug build 0.6.2-z5.139 (build 139) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.139/Nuvio-Z-iOS-0.6.2-z5-139-debug-unsigned.ipa",
+          "size": 129152463,
+          "sha256": "6ef23d8ddf86b3b4f7dfa47db2fae4e8dba5d2d18a1d596bef8e939c273876d1",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.138",
+          "buildVersion": "138",
+          "date": "2026-12-29T13:49:19Z",
+          "localizedDescription": "Debug build 0.6.2-z5.138 (build 138) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.138/Nuvio-Z-iOS-0.6.2-z5-138-debug-unsigned.ipa",
+          "size": 129137837,
+          "sha256": "7e5ae9b541549c617fe90604892fd27c35028facb51331545f6cf1785a36672f",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "0.6.2-z5.137",
           "buildVersion": "137",
           "date": "2026-12-29T12:27:32Z",
