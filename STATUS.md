@@ -17,6 +17,10 @@ Now, in Instant, Streamlined, the next episode and a source replaced mid-film:
 - Never for a source picked by hand, Classic, or a Watch Together guest. **Downloads do not have this check yet**: their targets carry no film title or year.
 - Known gap: a translated title without a year, when it is the only thing found, is refused too; Show sources is the way out.
 
+**Instant could give up on a good title** (older, found by the lab's `other-film` on Android, 2 of 5 second presses). Its effect read "sources are ready" live
+but the list from the frame before, so with sources that were already known it saw ready + empty and opened the bare source list. `sourcesSettled` in
+`StreamDestination.kt` is now worked out together with the list, for Instant, Streamlined and Watch Together guests, and each asks `refuseUntrusted` before it picks.
+
 **TorBox on the error screen** (asked for by the maintainer): when a TorBox source would not play, the screen repeats what `status.torbox.app` reports
 and links to it (`TorboxStatus`). The app never says by itself that TorBox is down. It waits 4 s at most and keeps the line's place meanwhile.
 

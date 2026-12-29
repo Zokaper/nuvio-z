@@ -20,7 +20,7 @@ export default [
     // A film each: the app keeps what it found for one for some minutes.
     for (const [asked, film] of [['Avengers: Endgame', 'Avengers.Infinity.War.2018'], ['Avengers: Infinity War', 'Avengers.Endgame']]) {
       await set({ 'sources.film': film }); await openFilm(c, asked); await c.click(/^(Play|Resume)/); await c.see(/^No matching source/, { t: 45000 }); x.check(true, `${film}: says that nothing matches`); if (c.phone) await c.shot(`${c.dir}/other-film.png`).catch(() => {});
-      x.check(!(await c.player().catch(() => null))?.playing, 'and plays nothing'); await c.click(/^Show sources/); await c.see(/^Lab/, { t: 20000 }); x.check(true, 'the sources are there to pick from'); await c.back(); await sleep(1500);
+      x.check(!(await c.player().catch(() => null))?.playing, 'and plays nothing'); await c.click(/^Show sources/); await c.see(/^Lab/, { t: 20000 }); x.check(true, 'the sources are there to pick from'); await c.back(); await sleep(1500); if (!await c.has(/^(Play|Resume)/)) await c.click(/^(Back|BackButton)$/); await sleep(1500);
       await c.click(/^(Play|Resume)/); await c.see(/^No matching source/, { t: 20000 }); x.check(true, 'and the same on the second press, with the sources already known'); await c.click(/^Go back/); await sleep(1500); await home(c); }
     await set({ 'sources.film': '' }); await openFilm(c, 'Inception'); await c.click(/^(Play|Resume)/); await c.playing({ t: 60000 }); x.check(true, 'the right film plays'); } },
   { area: 'titles', name: 'search-nothing', about: 'A search that finds nothing says so.', async run(x) {
