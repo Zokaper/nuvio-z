@@ -21,6 +21,156 @@
       "category": "developer-tools",
       "versions": [
         {
+          "version": "0.6.2-z5.137",
+          "buildVersion": "137",
+          "date": "2026-12-29T12:27:32Z",
+          "localizedDescription": "Debug build 0.6.2-z5.137 (build 137) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.137/Nuvio-Z-iOS-0.6.2-z5-137-debug-unsigned.ipa",
+          "size": 127774647,
+          "sha256": "abab31413d5d326869b32d9d8626da7f6a318916eedcafc484c25142486cb3ec",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.136",
+          "buildVersion": "136",
+          "date": "2026-12-29T08:43:20Z",
+          "localizedDescription": "Debug build 0.6.2-z5.136 (build 136) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.136/Nuvio-Z-iOS-0.6.2-z5-136-debug-unsigned.ipa",
+          "size": 126472719,
+          "sha256": "c5e3068568462ce91b9607ba9ffa1cf8050e8cf30cef9f2926075b336f680b41",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.135",
+          "buildVersion": "135",
+          "date": "2026-12-28T21:33:09Z",
+          "localizedDescription": "Debug build 0.6.2-z5.135 (build 135) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.135/Nuvio-Z-iOS-0.6.2-z5-135-debug-unsigned.ipa",
+          "size": 126409833,
+          "sha256": "56b5ff8f95d2428e09c4ecd7edc7faea95b6901cd93ebe9c09b9cfa1cbcda164",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.134",
+          "buildVersion": "134",
+          "date": "2026-12-28T20:41:35Z",
+          "localizedDescription": "Debug build 0.6.2-z5.134 (build 134) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.134/Nuvio-Z-iOS-0.6.2-z5-134-debug-unsigned.ipa",
+          "size": 126406689,
+          "sha256": "b5c2f29d534165d036fb0219e66689ce3c463597635fd095c357797f841fe231",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.133",
+          "buildVersion": "133",
+          "date": "2026-12-28T18:03:55Z",
+          "localizedDescription": "Debug build 0.6.2-z5.133 (build 133) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.133/Nuvio-Z-iOS-0.6.2-z5-133-debug-unsigned.ipa",
+          "size": 126352725,
+          "sha256": "dca82642c08d11ba2106bed05986575c8edc0f151af82505caca3169f2c3ad54",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.132",
+          "buildVersion": "132",
+          "date": "2026-12-28T16:29:26Z",
+          "localizedDescription": "Debug build 0.6.2-z5.132 (build 132) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.132/Nuvio-Z-iOS-0.6.2-z5-132-debug-unsigned.ipa",
+          "size": 125727259,
+          "sha256": "d42775f00f8148a3fe72e8aee05a3cff8d9d8498806bbc4b8507cb9f54d5f698",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.131",
+          "buildVersion": "131",
+          "date": "2026-12-27T23:29:18Z",
+          "localizedDescription": "Debug build 0.6.2-z5.131 (build 131) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.131/Nuvio-Z-iOS-0.6.2-z5-131-debug-unsigned.ipa",
+          "size": 125428397,
+          "sha256": "ce68790332658b4969abbb4c505981be44d7bbb689f61d3cad7c1c6174c63a90",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.130",
+          "buildVersion": "130",
+          "date": "2026-12-25T08:10:12Z",
+          "localizedDescription": "Debug build 0.6.2-z5.130 (build 130) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.130/Nuvio-Z-iOS-0.6.2-z5-130-debug-unsigned.ipa",
+          "size": 125267036,
+          "sha256": "058b3d2d954780164103a8f8dcd0501737936cbe670dbc3c08a715682379c1af",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.129",
+          "buildVersion": "129",
+          "date": "2026-12-25T04:17:48Z",
+          "localizedDescription": "Debug build 0.6.2-z5.129 (build 129) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.129/Nuvio-Z-iOS-0.6.2-z5-129-debug-unsigned.ipa",
+          "size": 125164231,
+          "sha256": "bb82ba5447edee48723e2a54fd43d6a2426911f120b1766724e7c28b64756ac6",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.128",
+          "buildVersion": "128",
+          "date": "2026-12-24T23:28:19Z",
+          "localizedDescription": "Debug build 0.6.2-z5.128 (build 128) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.128/Nuvio-Z-iOS-0.6.2-z5-128-debug-unsigned.ipa",
+          "size": 125145076,
+          "sha256": "b20c87a6803252cd1cb7a60b61f99527c73ee33f6b725212df8f6de03191a42b",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.127",
+          "buildVersion": "127",
+          "date": "2026-12-24T19:11:09Z",
+          "localizedDescription": "Debug build 0.6.2-z5.127 (build 127) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.127/Nuvio-Z-iOS-0.6.2-z5-127-debug-unsigned.ipa",
+          "size": 125141424,
+          "sha256": "99cbfeff98e296ea6238dc05834994086d17116156d2977ea5c2cc7e2ba52de4",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.126",
+          "buildVersion": "126",
+          "date": "2026-12-24T17:30:22Z",
+          "localizedDescription": "Debug build 0.6.2-z5.126 (build 126) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.126/Nuvio-Z-iOS-0.6.2-z5-126-debug-unsigned.ipa",
+          "size": 105075414,
+          "sha256": "003049bf9a73a386173e54ec55040d0ee7978490e238309f026168b82b169d55",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.125",
+          "buildVersion": "125",
+          "date": "2026-12-24T06:33:29Z",
+          "localizedDescription": "Debug build 0.6.2-z5.125 (build 125) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.125/Nuvio-Z-iOS-0.6.2-z5-125-debug-unsigned.ipa",
+          "size": 104867325,
+          "sha256": "905ceb872b9276dd700e4b4801f78e7796261705931d618e92e1761af082f377",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.124",
+          "buildVersion": "124",
+          "date": "2026-12-24T04:51:21Z",
+          "localizedDescription": "Debug build 0.6.2-z5.124 (build 124) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.124/Nuvio-Z-iOS-0.6.2-z5-124-debug-unsigned.ipa",
+          "size": 104817005,
+          "sha256": "4eb391af51d4e87bc8b49b4d5f887afb88396978f924fd944c322bbb7d0f3785",
+          "minOSVersion": "16.1"
+        },
+        {
+          "version": "0.6.2-z5.119",
+          "buildVersion": "119",
+          "date": "2026-12-23T13:26:15Z",
+          "localizedDescription": "Debug build 0.6.2-z5.119 (build 119) for SideStore.\n",
+          "downloadURL": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.119/Nuvio-Z-iOS-0.6.2-z5-119-debug-unsigned.ipa",
+          "size": 104585016,
+          "sha256": "9d07378c2417e147b770c7ff12b38ded9b1368ed649f2a1df57fb41609f54eee",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "0.6.2-z2.118",
           "buildVersion": "118",
           "date": "2026-11-02T19:33:34Z",
