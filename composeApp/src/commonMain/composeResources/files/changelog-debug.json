@@ -313,6 +313,10 @@
     {
       "build": 141,
       "text": "The player now says when it is syncing subtitles and how that ended. New setting: Wait for subtitle sync before playing (Settings, Playback, Subtitles). Subtitles carried over to the next episode are synced too. The new settings pop-up is now a card in What's New."
+    },
+    {
+      "build": 142,
+      "text": "Subtitles made for another version, such as a TV recording, are now synced part by part when the video has subtitles of its own. Automatic subtitles from add-ons skip forced ones. Test: The Mentalist S3E5, pick the same English add-on subtitle that failed before."
     }
   ]
 }
