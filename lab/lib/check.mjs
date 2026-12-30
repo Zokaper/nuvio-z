@@ -20,6 +20,8 @@ function pc(need) {
 function android() {
   const stop = [], tell = []; for (const d of devices().filter(d => !d.emulator)) { const [off, plugged, power] = [0, 1, 2].map((_, i) => execFileSync(ADB, ['-s', d.id, 'shell', ['settings get system screen_off_timeout', 'settings get global stay_on_while_plugged_in', 'dumpsys battery'][i]]).toString()), charging = /powered: true/.test(power), level = +power.match(/level: (\d+)/)?.[1];
     if (+off < 1800000 && !(+plugged && charging)) stop.push(`the ${d.model} turns its screen off after ${Math.round(+off / 1000)} s, and then only a person can unlock it`);
+    // Marked by hand for a test on 2026-12-29 and forgotten: the app then asks "You're on mobile data" before every film, and 33 runs failed on that.
+    if (/^\s*([^\n]*);true\s*$/m.test(execFileSync(ADB, ['-s', d.id, 'shell', 'n=$(dumpsys wifi | grep -m1 "mWifiInfo SSID" | cut -d\'"\' -f2); cmd netpolicy list wifi-networks | grep -F "$n;"']).toString())) stop.push(`the Wi-Fi of the ${d.model} is marked as metered, so the app takes it for mobile data (cmd netpolicy set metered-network <name> undefined; the phone drops off wireless adb while it changes)`);
     if (!charging && level < 40) stop.push(`the ${d.model} is at ${level}% and not charging`); else if (!charging) tell.push(`the ${d.model} is not charging (${level}%)`); }
   return { stop, tell };
 }

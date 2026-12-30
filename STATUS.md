@@ -1,4 +1,17 @@
-Last updated: 2026-12-29
+Last updated: 2026-12-30
+
+## The lab run before 1.1.0-z1, and a slow check for internet (2026-12-30)
+
+On a good line: Windows 77 of 77 (release code). Android: everything that can run there passed at least once, 54 tests on the S20+ and the rest on an emulator.
+**Not done:** the bad lines, and on the S20+ itself `trakt-*` and all that came after `no-false-offline`.
+
+- **Fixed on the work branches of both apps, not in `release/1.1.0-z1` or `release/0.1.45-beta-z1` as of this note:** behind a router without internet, Search on Android stood
+  on placeholders for over 45 s. The time limit of `probeReachable` does not stop the HTTP call on Android and desktop, so each address could take a minute.
+  `probePublicInternet` now uses `reachesInternetNow`, which does end in time: "Connection issue" after 16 s, 3 of 3. `no-false-offline` still passes.
+- **Lab:** `on:` in a test is honoured now (it was ignored). `LAB_CUT=silent` makes the emulator's traffic vanish instead of switching its Wi-Fi off. A run that loses its phone waits for it
+  instead of going on on an emulator. The check before a run stops when the phone's Wi-Fi is marked as metered: 36 runs failed on that. `no-false-offline` leaves the Wi-Fi alone
+  over wireless adb, because nobody can switch it on again from here.
+- `node lab.mjs build phone` builds the last **commit**, not what is on disk.
 
 ## The player says what subtitle sync is doing (2026-12-29)
 

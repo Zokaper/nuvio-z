@@ -10,14 +10,16 @@ export function devices() {
   const serial = d => d.id.match(/^adb-([^-]+)-/)?.[1] || d.id; return all.sort((a, b) => /^adb-/.test(a.id) - /^adb-/.test(b.id)).filter((d, i, l) => l.findIndex(o => serial(o) === serial(d)) === i);
 }
 /** The real phone when it is there and unlocked, otherwise an emulator, started if need be. `which`: auto, phone or emulator. */
+let had = false; // a run that began on the real phone does not go on on an emulator without a word
 export async function device(which = 'auto', taken = []) {
+  if (had && which === 'auto') { const d = devices().find(d => !d.emulator); if (!d) throw new Error('the phone is not connected'); }
   const free = () => devices().filter(d => !taken.includes(d.id)), locked = d => /mDreamingLockscreen=true|isKeyguardShowing=true/.test(execFileSync(ADB, ['-s', d.id, 'shell', 'dumpsys window']).toString());
-  const real = which !== 'emulator' && free().find(d => !d.emulator); if (real && !locked(real)) return real; if (which === 'phone') throw new Error(real ? 'the phone is locked' : 'the phone is not connected');
+  const real = which !== 'emulator' && free().find(d => !d.emulator); if (real && !locked(real)) { had = true; return real; } if (which === 'phone') throw new Error(real ? 'the phone is locked' : 'the phone is not connected');
   const cold = !free().some(d => d.emulator); if (cold) { console.log('starting an emulator'); spawn(EMULATOR, ['-avd', process.env.LAB_AVD || 'S25plus', '-no-snapshot-save', '-no-audio', '-memory', '3072', '-read-only'], { detached: true, stdio: 'ignore' }).unref(); }
   const e = await until('the emulator', () => { const d = free().find(d => d.emulator); return d && execFileSync(ADB, ['-s', d.id, 'shell', 'getprop sys.boot_completed']).toString().trim() === '1' && d; }, { t: 180000, every: 3000 });
   // For a minute or so after it starts it takes the whole PC, and then a Windows app next to it freezes twice as long as it would.
   if (cold) await until('the emulator to calm down', () => +execFileSync(ADB, ['-s', e.id, 'shell', 'cat /proc/loadavg']).toString().split(' ')[0] < 3, { t: 150000, every: 5000 }).catch(() => console.log('the emulator is still busy; freezes on Windows may be its doing'));
-  execFileSync(ADB, ['-s', e.id, 'shell', 'settings put global hide_error_dialogs 1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS']); return e; // "System UI isn't responding", from a slow start, lay over the app for good
+  execFileSync(ADB, ['-s', e.id, 'shell', 'echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; settings put global hide_error_dialogs 1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS']); return e; // "System UI isn't responding", from a slow start, lay over the app for good
 }
 const unxml = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 export class Phone extends Client {
@@ -91,7 +93,9 @@ export class Phone extends Client {
   async wake() { if (await this.has('Playback position')) return; const [a, b] = this.sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number); this.sh(`input tap ${Math.round(Math.max(a, b) / 2)} ${Math.round(Math.min(a, b) * 0.2)}`); }
   async back() { this.sh('input keyevent 4'); if (await until('it', async () => !(await this.player()), { t: 3500 }).then(() => false, () => true)) this.sh('input keyevent 4'); /* a second one too soon also leaves the title's page */ await until('the player to close', async () => !(await this.player()), { t: 10000 }); }
   async net(up) { this.note(up ? 'internet back' : 'internet cut'); await set({ [`${this.name}.internet`]: up ? 'on' : 'off' }); 
-    if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
+    if (this.dev.emulator && process.env.LAB_CUT === 'silent') { // everything the app sends disappears, as behind a router that has lost its own connection
+      this.adb('root'); await sleep(2500); const uid = this.sh(`pm list packages -U ${this.app}`).match(/uid:(\d+)/)[1]; for (const t of ['iptables', 'ip6tables']) this.sh(`${t} -${up ? 'D' : 'I'} OUTPUT -m owner --uid-owner ${uid} ! -o lo -j DROP`); }
+    else if (this.dev.emulator) { const on = up ? 'enable' : 'disable'; this.sh(`svc wifi ${on}; svc data ${on}`); } // older Androids cannot cut one app, and here nobody minds losing it all
     else this.sh(`cmd connectivity set-chain3-enabled ${!up}; cmd connectivity set-package-networking-enabled ${up} ${this.app}`); }
   async files() { return this.sh(`run-as ${this.app} find . -type f -size +1000k -exec stat -c '%s %n' {} + 2>/dev/null || true`).split('\n').map(l => l.match(/^(\d+) (.+)$/)).filter(m => m && /download/i.test(m[2])).map(m => ({ name: m[2].split('/').pop(), bytes: +m[1] })); }
   async shot(file) { fs.writeFileSync(file, this.adb('exec-out', 'screencap', '-p')); }

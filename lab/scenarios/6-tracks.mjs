@@ -37,10 +37,15 @@ export default [
   ] : []),
   { area: 'tracks', name: 'my-language', about: 'The file starts in Japanese and has English: English sound, and only the forced subtitles.', async run(x) {
     const c = await start(x), a = await lit(c, 'Audio'); x.check(a.length === 1 && /English/.test(a[0]), `sound: ${one(a)}`); const s = await lit(c, 'Subtitles'); x.check(s.some(r => /Forced/.test(r)), `subtitles: ${one(s)}`); x.check(!s.some(r => /SDH/.test(r)), 'not the ones for the deaf'); } },
-  { area: 'tracks', name: 'chapters', on: ['android', 'iphone'], about: 'A file with chapters: the player lists them, and a press on one goes there.', async run(x) {
-    await clean([ANA]); await set({ 'sources.order': 'y' }); const c = await x.client(); await enter(c, ANA, await knob('playback'));
-    await c.click(c.ios ? 'Profile' : 'Settings'); await c.click('Playback'); await c.click(/^Show Chapters/, { row: true }); await c.see(/^Show Chapter Title/, { t: 5000 }); await (c.ios ? home(c) : c.click('Home')); // off unless switched on
-    await openShow(c, await knob('show')); await play(c); await c.playing(); await sleep(2500); const n = await c.buttons('Chapters'); x.check(n, 'the player has a Chapters button'); await c.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); await c.see(/^Chapters \(\d+\)/, { t: 10000 }); await sleep(800); const w = await c.texts(); await c.shot(`${c.dir}/chapters.png`).catch(() => {}); x.check(true, `listed: ${w.filter(t => /chapter|\d+:\d\d/i.test(t)).slice(0, 8).join(' | ')}`); } },
+  { area: 'tracks', name: 'chapters', about: 'A file with chapters: the player lists them, and a press on one goes there.', async run(x) {
+    await clean([ANA]); await set({ 'sources.order': 'y' }); const c = await x.client(); await enter(c, ANA, await knob('playback')); const windows = !c.ios && !c.phone;
+    if (!windows) { await c.click(c.ios ? 'Profile' : 'Settings'); await c.click('Playback'); await c.click(/^Show Chapters/, { row: true }); await c.see(/^Show Chapter Title/, { t: 5000 }); await (c.ios ? home(c) : c.click('Home')); } // phones have it off, Windows has it on
+    await openShow(c, await knob('show')); await play(c); await c.playing(); await sleep(2500);
+    if (windows) {
+      const rows = 'Array.from(document.getElementById("chapterList").children)'; x.check(await until('the Chapters button', () => c.page('!document.getElementById("chaptersButton").hidden'), { t: 15000 }), 'the player has a Chapters button');
+      await c.page('document.getElementById("chaptersButton").click()'); const n = await until('the list of chapters', () => c.page(`!document.getElementById("chaptersModal").hidden && ${rows}.length`), { t: 10000 }); await c.shot(`${c.dir}/chapters.png`).catch(() => {}); x.check(n > 1, `listed: ${await c.page(`${rows}.slice(0, 8).map(r => r.textContent.trim().replace(/\\s+/g, " ")).join(" | ")`)}`); return;
+    }
+    if (!c.ios) await c.press(/^Chapters$/, { hold: true }); else { const n = await c.buttons('Chapters'); x.check(n, 'the player has a Chapters button'); await c.press(Math.round(n.x + n.cw / 2), Math.round(n.y + n.ch / 2)); } await c.see(/^Chapters \(\d+\)/, { t: 10000 }); await sleep(800); const w = await c.texts(); await c.shot(`${c.dir}/chapters.png`).catch(() => {}); x.check(true, `listed: ${w.filter(t => /chapter|\d+:\d\d/i.test(t)).slice(0, 8).join(' | ')}`); } },
   { area: 'tracks', name: 'sound-by-hand', about: 'Pick the Japanese sound: it changes, playback goes on, and it is still chosen after a skip.', async run(x) {
     const c = await start(x); await choose(c, 'Audio', /Japanese/); await c.playing({ t: 20000 }); await c.send('scrubFinish', 900000); await c.at(900); const a = await lit(c, 'Audio'); x.check(a.length === 1 && /Japanese/.test(a[0]), `still ${one(a)}`); } },
   { area: 'tracks', name: 'subtitles-by-hand', about: 'Pick Arabic subtitles: chosen, still chosen after a skip, and off when switched off.', async run(x) {

@@ -27,5 +27,6 @@ export default [
     const c = await start(x); await c.click('Search'); await c.type('zzqqxxkkw', c.phone ? /^Search movies/ : t => t.find(n => n.role === 'text' && /editable/.test(n.st)), { label: 'the search field' }); await c.see(/No results/i, { t: 25000 }); x.check(true, 'says so'); } },
   { area: 'titles', name: 'search-offline', without: ['iphone'], about: 'Searching without internet says that, instead of "no results".', async run(x) {
     const c = await start(x); await c.net(false); await sleep(2000); await c.click('Search'); await c.type('The Mentalist', c.phone ? /^Search movies/ : t => t.find(n => n.role === 'text' && /editable/.test(n.st)), { label: 'the search field' });
-    await sleep(15000); const w = await c.texts(), said = w.find(s => /offline|internet|connection|couldn.t|try again/i.test(s)); await c.net(true); x.check(said, `tells the viewer (${said || w.slice(0, 14).join(' / ')})`); } },
+    // The app only says it when it is sure. Where nothing answers at all, instead of refusing, that takes it over 20 seconds, so the time is written down.
+    const t = Date.now(); let w = [], said; while (!said && Date.now() - t < 45000) { await sleep(1000); w = await c.texts(); said = w.find(s => /offline|internet|connection|couldn.t|try again/i.test(s)); } const s = Math.round((Date.now() - t) / 1000); await c.net(true); x.check(said, `tells the viewer after ${s} s (${said || w.slice(0, 14).join(' / ')})`); } },
 ];
