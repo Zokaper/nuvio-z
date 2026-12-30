@@ -2,7 +2,6 @@ package com.nuvio.app.features.autosync
 
 import com.nuvio.app.features.player.SubtitleLanguageMatching
 import com.nuvio.app.features.addons.RawHttpResponse
-import co.touchlab.kermit.Logger
 import com.nuvio.app.features.player.SubtitleSyncCue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -25,8 +24,6 @@ import kotlin.math.exp
 import kotlin.math.roundToLong
 
 internal val autoSyncCpuDispatcher = Dispatchers.Default.limitedParallelism(2)
-
-private val subtitleSyncLog = Logger.withTag("SubtitleSync")
 
 /**
  * AutoSync V2, shared by every platform.
@@ -1165,25 +1162,6 @@ internal object AutomaticSubtitleSync {
                 evaluateForcedReferenceFallback()?.let { fallback ->
                     winningFamily = fallback.first
                     winningMatch = fallback.second
-                }
-            }
-            // Z: no single shift fits; a subtitle made for another cut may still fit part by part.
-            if (winningFamily == null || winningMatch == null || !winningMatch.timeline.confident) {
-                timingFamilies.firstOrNull { family -> family.members.any { it.candidate.url == selectedSubtitleUrl } }?.let { family ->
-                    val stepped = withContext(autoSyncCpuDispatcher) {
-                        referenceTracks.filterNot { it.sampled }.mapNotNull { track ->
-                            AutoSyncStepAligner.align(track.cues, family.representative.loaded.cues) { pipelineContext.ensureActive() }
-                                ?.let { TimelineRetimeMatch(track, it) }
-                        }.maxByOrNull { it.timeline.activityScore }
-                    }
-                    subtitleSyncLog.i {
-                        "no single shift fits the built-in subtitles; part by part: " +
-                            (stepped?.timeline?.run { "$alignmentSource score=${(activityScore * 100).toInt()}" } ?: "no")
-                    }
-                    if (stepped != null) {
-                        winningFamily = family
-                        winningMatch = stepped
-                    }
                 }
             }
             if (winningFamily == null || winningMatch == null || !winningMatch.timeline.confident) {

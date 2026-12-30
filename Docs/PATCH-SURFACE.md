@@ -268,11 +268,10 @@ them as moved and `FloatingNavigationBar.android.kt` as rewritten - keep `common
 the shared dialog / sheet / menu components were taken from mobile upstream ahead of desktop
 upstream, so desktop's next sync should find them already identical.
 
-### 2026-12-30 part-by-part subtitle sync note
+### 2026-12-30 add-on subtitle pick note
 
-Both repositories. New Z files `features/autosync/AutoSyncStepAligner.kt` and `features/player/AddonSubtitlePick.kt`. Calls from upstream files:
+Both repositories. New Z file `features/player/AddonSubtitlePick.kt`. Calls from upstream files:
 
-- `AutomaticSubtitleSync.kt` - one block marked `Z:` before "Only a selected subtitle that clearly fits none", and a logger. Drop it if upstream learns to follow a subtitle that drifts in steps.
 - `PlayerScreenRuntimeTrackActions.kt` - the automatic pick of an add-on subtitle asks `pickFullAddonSubtitle`; forced ones are never taken for full ones.
 - `SubtitleAudioModels.kt`, `AddonSubtitleLoader.kt` - `AddonSubtitle.fileName`. Android `SyncLog.kt` - info and warnings go through Kermit.
 

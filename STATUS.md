@@ -1,17 +1,12 @@
 Last updated: 2026-12-29
 
-## Subtitles made for another cut are synced part by part (2026-12-30)
+## Subtitle sync in this release (2026-12-30)
 
-Reported by the maintainer from Debug 141 on the S25+: The Mentalist S3E5, an add-on subtitle for the HDTV version on a WEB-DL, "Couldn't sync subtitles".
-That file is off by a different amount after every ad break (+0.2 s to -4.6 s). `AutoSyncTimelineRetimer` wants one shift for the whole film and refused it by a hair (margin 0.015, 0.02 needed);
-matching to the sound also looks for one shift and cannot do it either.
-
-- **`AutoSyncStepAligner`** (Z file) runs after the retimer gave up, against the video's own full subtitles: every line may have its own shift, and changing it costs. That file scores 0.37 and
-  679 of its 842 lines land within 250 ms of one of the video's; before, it was refused. 230 subtitle files of 14 videos: another film's never scored above 0.073, the limit is 0.2.
-  A subtitle that splits its lines very differently scores low and goes on to the sound as before. **Without subtitles in the video this case still fails.**
-- **Add-on subtitles:** with Full, one marked "forced" (id, label, file name) is no longer taken, and SDH only when there is no other; with SDH the reverse (`AddonSubtitlePick.kt`). The file's own tracks already did this.
-- **Bug reports from Android** now hold what the sync did (`SyncLog` went to logcat only; Windows and iPhone were right already).
-- **Tried:** unit tests, and the real subtitle files of that episode. **Not tried yet:** the app itself on a device.
+- **Part-by-part sync is out of this release** (maintainer's decision). It was in Debug 142 / 157 only. It lines a subtitle up with the video's own ones, and on the reported episode (The Mentalist S3E5)
+  those are themselves 1 s early at the start and 9 s near the end, so it said "synced" on wrong timing. `AutoSyncStepAligner` stays on nuvio-z `claude/upstream-sync-2026-12` for after the release;
+  first the app has to check a video's own subtitles against the voices.
+- **Kept:** with Full, an add-on subtitle marked "forced" (id, label, file name) is not taken, and SDH only when there is no other; with SDH the reverse (`AddonSubtitlePick.kt`). Bug reports from Android hold what the sync did (`SyncLog`).
+- **What's New:** "Automatic subtitle sync" is no longer a page of the tour nor in the summary, only a line under the features. The syncing itself is unchanged and still on by default.
 
 ## The player says what subtitle sync is doing (2026-12-29)
 
