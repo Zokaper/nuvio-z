@@ -64,6 +64,8 @@ data class AddonSubtitle(
     val isSelected: Boolean = false,
     val label: String? = null,
     val title: String? = null,
+    /** Z: what the add-on calls the file, only read for "forced" and "SDH" (see AddonSubtitlePick). */
+    val fileName: String? = null,
 )
 
 internal enum class SubtitleTab {

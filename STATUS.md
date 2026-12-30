@@ -1,5 +1,18 @@
 Last updated: 2026-12-30
 
+## Subtitles made for another cut are synced part by part (2026-12-30)
+
+Reported by the maintainer from Debug 141 on the S25+: The Mentalist S3E5, an add-on subtitle for the HDTV version on a WEB-DL, "Couldn't sync subtitles".
+That file is off by a different amount after every ad break (+0.2 s to -4.6 s). `AutoSyncTimelineRetimer` wants one shift for the whole film and refused it by a hair (margin 0.015, 0.02 needed);
+matching to the sound also looks for one shift and cannot do it either.
+
+- **`AutoSyncStepAligner`** (Z file) runs after the retimer gave up, against the video's own full subtitles: every line may have its own shift, and changing it costs. That file scores 0.37 and
+  679 of its 842 lines land within 250 ms of one of the video's; before, it was refused. 230 subtitle files of 14 videos: another film's never scored above 0.073, the limit is 0.2.
+  A subtitle that splits its lines very differently scores low and goes on to the sound as before. **Without subtitles in the video this case still fails.**
+- **Add-on subtitles:** with Full, one marked "forced" (id, label, file name) is no longer taken, and SDH only when there is no other; with SDH the reverse (`AddonSubtitlePick.kt`). The file's own tracks already did this.
+- **Bug reports from Android** now hold what the sync did (`SyncLog` went to logcat only; Windows and iPhone were right already).
+- **Tried:** unit tests, and the real subtitle files of that episode. **Not tried yet:** the app itself on a device.
+
 ## The lab run before 1.1.0-z1, and a slow check for internet (2026-12-30)
 
 On a good line: Windows 77 of 77 (release code). Android: 70 of 71, of which 63 on the S20+ and 7 on an emulator only

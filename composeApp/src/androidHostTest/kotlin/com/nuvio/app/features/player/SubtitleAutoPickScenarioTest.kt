@@ -77,7 +77,20 @@ class SubtitleAutoPickScenarioTest {
         assertEquals("English", run(false, 2, true, noForced))
     }
 
-    private fun run(forced: Boolean, mpvDefault: Int, addonsLate: Boolean, subs: List<SubtitleTrack>): String {
+    @Test
+    fun aForcedAddonSubtitleIsNotTakenForAFullOne() {
+        val forced = AddonSubtitle(id = "f", url = "https://os/en.forced.srt", language = "eng", display = "English", addonName = "OpenSubtitles v3")
+        val spanish = webDlSubs.filter { it.language == "es" }.map { it.copy(index = 0) }
+        for (late in listOf(true, false)) {
+            assertEquals("https://os/en1.srt", run(false, 0, late, spanish, listOf(forced) + openSubtitles), "late=$late")
+            assertEquals("none", run(false, 0, late, spanish, listOf(forced)), "only a forced one, late=$late")
+            assertEquals("https://os/en.forced.srt", run(true, 0, late, spanish, openSubtitles + forced), "forced on, late=$late")
+        }
+    }
+
+    private fun run(
+        forced: Boolean, mpvDefault: Int, addonsLate: Boolean, subs: List<SubtitleTrack>, addons: List<AddonSubtitle> = openSubtitles,
+    ): String {
         val mpv = FakeMpv(subs, mpvDefault)
         val runtime = runtime(forced, mpv)
         // Opening: no tracks yet.
@@ -87,12 +100,12 @@ class SubtitleAutoPickScenarioTest {
         mpv.opened = true
         runtime.refreshTracks()
         runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
-        if (addonsLate) runtime.isLoadingAddonSubtitles = true else runtime.addonSubtitles = openSubtitles
+        if (addonsLate) runtime.isLoadingAddonSubtitles = true else runtime.addonSubtitles = addons
         repeat(3) { runtime.refreshTracks() }
         mpv.channelsKnown = true
         repeat(3) { runtime.refreshTracks() }
         if (addonsLate) {
-            runtime.addonSubtitles = openSubtitles
+            runtime.addonSubtitles = addons
             runtime.isLoadingAddonSubtitles = false
         }
         repeat(5) { runtime.refreshTracks() }
