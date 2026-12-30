@@ -15,7 +15,7 @@
   "events": [
     {
       "seq": 9,
-      "summary": "Better playback recovery, an episode calendar, automatic subtitle sync and controller support.",
+      "summary": "Better playback recovery, an episode calendar and controller support.",
       "image": "unhappy-paths-hero.jpg",
       "ships": {
         "android": {
@@ -61,21 +61,6 @@
           "tour": {
             "scene": "source_switch",
             "how": "Instant switches for you, with an Undo button. Streamlined and Classic ask first if a source keeps buffering."
-          }
-        },
-        {
-          "category": "feature",
-          "platforms": [
-            "android",
-            "ios",
-            "desktop"
-          ],
-          "title": "Automatic subtitle sync",
-          "body": "Out of sync subtitles can now be synced automatically.",
-          "action": "review_subtitle_sync",
-          "tour": {
-            "scene": "subtitle_sync",
-            "how": "On by default. You can turn it off in Playback settings."
           }
         },
         {
@@ -133,6 +118,16 @@
           ],
           "title": "In-app bug reports",
           "body": "Something wrong? Shake your phone, or press Ctrl+Shift+B on a computer, to send a report with the log attached."
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
+          "title": "Automatic subtitle sync",
+          "body": "Out of sync subtitles can now be synced automatically."
         },
         {
           "category": "improvement",
