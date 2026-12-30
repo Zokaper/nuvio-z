@@ -12,6 +12,14 @@ matching to the sound also looks for one shift and cannot do it either.
 - **Add-on subtitles:** with Full, one marked "forced" (id, label, file name) is no longer taken, and SDH only when there is no other; with SDH the reverse (`AddonSubtitlePick.kt`). The file's own tracks already did this.
 - **Bug reports from Android** now hold what the sync did (`SyncLog` went to logcat only; Windows and iPhone were right already).
 - **Tried:** unit tests, and the real subtitle files of that episode. **Not tried yet:** the app itself on a device.
+- **Branches:** `claude/1.1.0-final` (Debug 142) and desktop `claude/0.1.45-final` (Debug 157) are the release without the Search fix (`bc4e8b297` / `fd52972d0`), plus this. `release/1.1.0-z1` and `release/0.1.45-beta-z1`
+  do not have it yet: once the maintainer is happy with 142, re-cut both with the version bump last, wait for CI, run `release-1.1.0.sh check`. `go` only on their word.
+
+## Bad connections with the release code, before this fix (2026-12-30)
+
+- **S20+, `308a26954`:** seven tests on a slow, a shaky and a lossy line, 21 in all, every one passed in the end. The lab says "NOT GOOD" for `come-back-later` on the lossy line, 1 of 3. Neither failure was the app:
+  the phone's own 14:30 alarm lay over the player, and then the lab tapped a film in Discover instead of the search field. `trakt-down` passed on a good line.
+- **Windows, `7999f4bb5`:** 109 runs, also "NOT GOOD", no new app bug found: the failures were a test that expected the wrong thing, the lab's own typing, or happen in the old version too.
 
 ## The lab run before 1.1.0-z1, and a slow check for internet (2026-12-30)
 
