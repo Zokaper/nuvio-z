@@ -317,6 +317,10 @@
     {
       "build": 142,
       "text": "Subtitles made for another version, such as a TV recording, are now synced part by part when the video has subtitles of its own. Automatic subtitles from add-ons skip forced ones. Test: The Mentalist S3E5, pick the same English add-on subtitle that failed before."
+    },
+    {
+      "build": 143,
+      "text": "Subtitles made for another version are no longer synced part by part: the built-in subtitles it trusted can be wrong themselves. Automatic subtitles from add-ons still skip forced ones. Subtitle sync is no longer a page of the What's New tour, only a line in the list."
     }
   ]
 }
