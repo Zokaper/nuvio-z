@@ -2,8 +2,9 @@ Last updated: 2026-12-30
 
 ## The lab run before 1.1.0-z1, and a slow check for internet (2026-12-30)
 
-On a good line: Windows 77 of 77 (release code). Android: everything that can run there passed at least once, 54 tests on the S20+ and the rest on an emulator.
-**Not done:** the bad lines, and on the S20+ itself `trakt-*` and all that came after `no-false-offline`.
+On a good line: Windows 77 of 77 (release code). Android: 70 of 71, of which 63 on the S20+ and 7 on an emulator only
+(`addon-down`, `no-false-offline`, `start-server-down`, `start-server-silent`, `tracker-cards`, `trakt-watching`, `trakt-other-device`; the last two with the fix below in it).
+**Open:** `trakt-down` on Android (the slow emulator pressed Back once too often; repeat it on the S20+), and the bad lines.
 
 - **Fixed on the work branches of both apps, not in `release/1.1.0-z1` or `release/0.1.45-beta-z1` as of this note:** behind a router without internet, Search on Android stood
   on placeholders for over 45 s. The time limit of `probeReachable` does not stop the HTTP call on Android and desktop, so each address could take a minute.
