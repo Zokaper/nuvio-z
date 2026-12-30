@@ -188,8 +188,9 @@ object NetworkStatusRepository {
     /**
      * Both probes at once, first success wins.
      *
-     * Run in [scope] rather than as children: desktop's HTTP call cannot be interrupted, so waiting for
-     * a slow one to be cancelled would hold up an answer that is already known.
+     * Run in [scope] rather than as children: the HTTP call of desktop and Android cannot be interrupted, so
+     * waiting for a slow one to be cancelled would hold up an answer that is already known. Where nothing
+     * answers at all, that is a minute for each address.
      */
     internal suspend fun reachesInternetNow(): Boolean {
         val probes = listOf(PUBLIC_PROBE_PRIMARY, PUBLIC_PROBE_FALLBACK)
@@ -208,9 +209,7 @@ object NetworkStatusRepository {
         return reached
     }
 
-    private suspend fun probePublicInternet(): Boolean =
-        (probeReachable(PUBLIC_PROBE_PRIMARY) || probeReachable(PUBLIC_PROBE_FALLBACK))
-            .also { if (it) hasReachedInternet = true }
+    private suspend fun probePublicInternet(): Boolean = reachesInternetNow()
 
     private suspend fun probeReachable(
         url: String,
