@@ -15,8 +15,7 @@
   "events": [
     {
       "seq": 9,
-      "summary": "Better playback recovery, an episode calendar and controller support.",
-      "image": "unhappy-paths-hero.jpg",
+      "summary": "An episode calendar, controller support and better playback recovery.",
       "ships": {
         "android": {
           "version": "1.1.0-z1",
@@ -42,12 +41,26 @@
             "ios",
             "desktop"
           ],
+          "title": "Episode calendar",
+          "body": "See upcoming episodes and their release dates. Open it with the calendar button in your Library."
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "desktop"
+          ],
+          "title": "Controller support",
+          "body": "Navigate Nuvio Z with a controller or keyboard. Because why not?"
+        },
+        {
+          "category": "feature",
+          "platforms": [
+            "android",
+            "ios",
+            "desktop"
+          ],
           "title": "Internet recovery",
-          "body": "If you lose your internet, playback now resumes from the same spot when you reconnect, instead of showing an error.",
-          "tour": {
-            "scene": "internet_recovery",
-            "how": "Works in every playback mode."
-          }
+          "body": "If you lose your internet, playback now resumes from the same spot when you reconnect, instead of showing an error."
         },
         {
           "category": "feature",
@@ -57,37 +70,7 @@
             "desktop"
           ],
           "title": "Automatic source switching",
-          "body": "If a source fails or keeps buffering, Nuvio Z can switch to another one at the same spot.",
-          "tour": {
-            "scene": "source_switch",
-            "how": "Instant switches for you, with an Undo button. Streamlined and Classic ask first if a source keeps buffering."
-          }
-        },
-        {
-          "category": "feature",
-          "platforms": [
-            "android",
-            "ios",
-            "desktop"
-          ],
-          "title": "Episode calendar",
-          "body": "See upcoming episodes and their release dates.",
-          "tour": {
-            "scene": "calendar",
-            "how": "Open it with the calendar button in your Library."
-          }
-        },
-        {
-          "category": "feature",
-          "platforms": [
-            "desktop"
-          ],
-          "title": "Controller support",
-          "body": "Navigate Nuvio Z with a controller or keyboard. Because why not?",
-          "tour": {
-            "scene": "controller",
-            "how": "Connect a controller and start using it."
-          }
+          "body": "If a source fails or keeps buffering, Nuvio Z can switch to another one at the same spot."
         },
         {
           "category": "feature",
