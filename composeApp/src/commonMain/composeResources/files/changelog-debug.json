@@ -321,6 +321,10 @@
     {
       "build": 143,
       "text": "Subtitles made for another version are no longer synced part by part: the built-in subtitles it trusted can be wrong themselves. Automatic subtitles from add-ons still skip forced ones. Subtitle sync is no longer a page of the What's New tour, only a line in the list."
+    },
+    {
+      "build": 144,
+      "text": "What's New is the regular list again instead of the tour: the episode calendar and controller support come first. Nothing else changed since 143."
     }
   ]
 }
