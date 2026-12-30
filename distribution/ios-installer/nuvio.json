@@ -6,8 +6,8 @@
     "version": "0.6.2-z5"
   },
   "debug": {
-    "url": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.142/Nuvio-Z-iOS-0.6.2-z5-142-debug-unsigned.ipa",
-    "sha256": "115f73abb8f76b4c648b7f470ddc5f54f2b4c9b8f859eef98222882ac1c14015",
-    "version": "0.6.2-z5.142"
+    "url": "https://github.com/Zokaper/nuvio-z/releases/download/debug-v0.6.2-z5.143/Nuvio-Z-iOS-0.6.2-z5-143-debug-unsigned.ipa",
+    "sha256": "9c48acb0d9e0af4474fc57cd8c0bb1739302c8949d27c92bbe38831f92ed0b46",
+    "version": "0.6.2-z5.143"
   }
 }
