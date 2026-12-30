@@ -9,6 +9,9 @@ matching to the sound also looks for one shift and cannot do it either.
 - **`AutoSyncStepAligner`** (Z file) runs after the retimer gave up, against the video's own full subtitles: every line may have its own shift, and changing it costs. That file scores 0.37 and
   679 of its 842 lines land within 250 ms of one of the video's; before, it was refused. 230 subtitle files of 14 videos: another film's never scored above 0.073, the limit is 0.2.
   A subtitle that splits its lines very differently scores low and goes on to the sound as before. **Without subtitles in the video this case still fails.**
+- **CORRECTION, same day: on that very episode the video's own English subtitles are wrong**, so "synced" there means just as wrong. Measured with speech recognition on the sound at eleven places: the built-in lines come
+  1 s before the voice at the start, 3 s from about 3:45, 5 s at 15:00, 7 s at 25:00, 9 s at the end. The picked HDTV file is 1 s early at the start and 4 to 5 s after that, so `AutoSyncStepAligner` makes its second half worse.
+  Nothing in the app checks the video's own subtitles against the sound; upstream's `AutoSyncTimelineRetimer` trusts them too. **Do not put `AutoSyncStepAligner` in the release before that is decided with the maintainer.**
 - **Add-on subtitles:** with Full, one marked "forced" (id, label, file name) is no longer taken, and SDH only when there is no other; with SDH the reverse (`AddonSubtitlePick.kt`). The file's own tracks already did this.
 - **Bug reports from Android** now hold what the sync did (`SyncLog` went to logcat only; Windows and iPhone were right already).
 - **Tried:** unit tests, and the real subtitle files of that episode. **Not tried yet:** the app itself on a device.
