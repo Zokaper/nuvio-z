@@ -1,5 +1,12 @@
 Last updated: 2026-12-30
 
+## The release without part-by-part subtitle sync (2026-12-30)
+
+- **Decided by the maintainer:** part-by-part sync (`AutoSyncStepAligner`) stays out of 1.1.0-z1 / 0.1.45-beta-z1 and lives on this branch only. Before it can ship, the app has to check a video's own subtitles against the voices.
+- **What's New:** subtitle sync is no longer a page of the tour or in the summary, only a line under the features. The syncing itself is unchanged and on by default.
+- **Branches:** `claude/1.1.0-final` and desktop `claude/0.1.45-final` are the release line (Debug 143 / 158); `release/1.1.0-z1` and `release/0.1.45-beta-z1` were cut again from them with the version bump last.
+  The previous cuts are kept in the local `refs/backup/release-*-2026-12-30`. Next: CI green, `release-1.1.0.sh check`, then `go` only on the maintainer's word.
+
 ## Subtitles made for another cut are synced part by part (2026-12-30)
 
 Reported by the maintainer from Debug 141 on the S25+: The Mentalist S3E5, an add-on subtitle for the HDTV version on a WEB-DL, "Couldn't sync subtitles".
