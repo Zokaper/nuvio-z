@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
@@ -17,6 +18,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.Window
 import android.view.inspector.WindowInspector
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
@@ -28,7 +30,9 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.window.DialogWindowProvider
 import com.nuvio.app.core.debug.isDebugBuild
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -38,6 +42,9 @@ import kotlin.math.max
  * done here so no screen has to know about them: showing where the focus is, starting somewhere
  * when nothing is focused, and moving on when Android finds nothing. The last one happens under a
  * floating bar: the page behind it is one full-screen group, which is not "below" the bar.
+ *
+ * It also remembers what was opened, so a new page starts on its content and going back returns to
+ * the poster that was pressed, instead of both starting on the bar.
  *
  * Dialogs, sheets and menus are windows of their own, so each window gets its own [RemoteWindow].
  */
@@ -79,15 +86,102 @@ private class RemoteWindow(private val composeView: View) {
         override fun onViewDetachedFromWindow(view: View) = RemoteNavigation.detach(view)
     }
     private var removeKeyListener: () -> Unit = {}
+    private var pressed: Rect? = null
+    private val opened = ArrayDeque<Rect>()
+    private var settling: Runnable? = null
 
     fun attach() {
         ring.attach()
         composeView.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
         composeView.addOnAttachStateChangeListener(attachListener)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) listenForKeys()
+        ownWindow()?.let { window ->
+            window.callback = RemoteWindowCallback(window.callback ?: return@let, ::onKey)
+        }
+    }
+
+    /** The activity's or dialog's window. A menu has none, and needs none: its rows draw focus. */
+    private fun ownWindow(): Window? {
+        val dialog = generateSequence(composeView.parent) { it.parent }
+            .filterIsInstance<DialogWindowProvider>().firstOrNull()
+        if (dialog != null) return dialog.window
+        val window = (composeView.context as? Activity)?.window
+        return window?.takeIf { it.decorView === composeView.rootView }
+    }
+
+    /** Every press in this window; [dispatch] is the app's own handling. */
+    private fun onKey(event: KeyEvent, dispatch: () -> Boolean): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val code = event.keyCode
+        if (down) stopSettling()
+        if (down && event.repeatCount == 0 && isSelect(code)) pressed = ring.selectedBounds()
+        // A text field keeps up and down for itself, which would leave no way out of it.
+        if (down && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) && isEditing()) {
+            val field = ring.selectedBounds()
+            if (field != null && step(code, field)) return true
+        }
+        val handled = dispatch()
+        // An element without a focus effect changes nothing on screen, so ask for a frame.
+        composeView.postInvalidateOnAnimation()
+        if (!down && isSelect(code)) onOpened()
+        if (!down && code == KeyEvent.KEYCODE_BACK) settle(::returnToOpened)
+        return handled
+    }
+
+    private fun onOpened() {
+        val from = pressed?.takeUnless(::isInBar) ?: return
+        opened.addLast(from)
+        if (opened.size > REMEMBERED) opened.removeFirst()
+        settle { start(contentOnly = true) }
+    }
+
+    /** Tries [place] while the new page is loading, for as long as the selection is on the bar. */
+    private fun settle(place: () -> Boolean) {
+        stopSettling()
+        var left = SETTLE_TRIES
+        val attempt = object : Runnable {
+            override fun run() {
+                val selected = ring.selectedBounds()
+                val lost = !RemoteInput.pictureSelected && (selected == null || isInBar(selected))
+                if (lost && place()) return
+                if (--left > 0) composeView.postDelayed(this, SETTLE_EVERY_MS)
+            }
+        }
+        settling = attempt
+        composeView.postDelayed(attempt, SETTLE_FIRST_MS)
+    }
+
+    private fun stopSettling() {
+        settling?.let(composeView::removeCallbacks)
+        settling = null
+    }
+
+    private fun returnToOpened(): Boolean {
+        val targets = targets()
+        for (index in opened.indices.reversed()) {
+            val target = targets.firstOrNull { it.boundsInRoot.isAt(opened[index]) } ?: continue
+            while (opened.size > index) opened.removeLast()
+            return target.focus()
+        }
+        return false
+    }
+
+    private fun androidx.compose.ui.geometry.Rect.isAt(other: Rect): Boolean =
+        abs(left - other.left) < SAME_PX && abs(top - other.top) < SAME_PX &&
+            abs(right - other.right) < SAME_PX && abs(bottom - other.bottom) < SAME_PX
+
+    private fun isInBar(bounds: Rect): Boolean = bounds.exactCenterY() < composeView.height * BAR_FRACTION
+
+    private fun isSelect(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+
+    private fun isEditing(): Boolean = nodes().any { node ->
+        node.config.getOrNull(SemanticsProperties.Focused) == true &&
+            node.config.getOrNull(SemanticsActions.SetText) != null
     }
 
     fun detach() {
+        stopSettling()
         removeKeyListener()
         composeView.removeOnAttachStateChangeListener(attachListener)
         composeView.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
@@ -106,8 +200,7 @@ private class RemoteWindow(private val composeView: View) {
 
     private fun onUnusedKey(keyCode: Int): Boolean {
         val isArrow = keyCode in ARROWS
-        val isSelect = keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
-        if (!isArrow && !isSelect) return false
+        if (!isArrow && !isSelect(keyCode)) return false
         val selected = ring.selectedBounds()
         val moved = when {
             selected == null -> start()
@@ -119,24 +212,29 @@ private class RemoteWindow(private val composeView: View) {
     }
 
     /** Nothing is selected: take the first element of the page, not the bar floating over it. */
-    private fun start(): Boolean {
+    private fun start(contentOnly: Boolean = false): Boolean {
         val targets = targets()
+        // From the picture in the player, the way in is the button in the middle.
+        if (RemoteInput.pictureSelected) {
+            val middle = androidx.compose.ui.geometry.Offset(composeView.width / 2f, composeView.height / 2f)
+            return targets.minByOrNull { (it.boundsInRoot.center - middle).getDistanceSquared() }.focus()
+        }
         val underBar = targets.filter { it.boundsInRoot.center.y > composeView.height * BAR_FRACTION }
-        return underBar.ifEmpty { targets }
+        return underBar.ifEmpty { if (contentOnly) emptyList() else targets }
             .minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
             .focus()
     }
 
     private fun step(keyCode: Int, from: Rect): Boolean {
         val vertical = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-        val inBar = from.exactCenterY() < composeView.height * BAR_FRACTION
+        val inBar = isInBar(from)
         // Up at the first element of a page that is scrolled down shows its top before leaving it.
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !inBar && scroll(-1)) return true
-        val next = targets()
+        val moved = targets()
             .mapNotNull { node -> distance(keyCode, from, node.boundsInRoot)?.let { node to it } }
-            .minByOrNull { it.second }
-            ?.first
-        if (next.focus()) return true
+            .sortedBy { it.second }
+            .any { (node, _) -> node.focus() }
+        if (moved) return true
         return vertical && !inBar && keyCode == KeyEvent.KEYCODE_DPAD_DOWN && scroll(1)
     }
 
@@ -162,11 +260,16 @@ private class RemoteWindow(private val composeView: View) {
     private fun targets(): List<SemanticsNode> = nodes().filter { node ->
         val bounds = node.boundsInRoot
         node.config.getOrNull(SemanticsActions.RequestFocus) != null && !bounds.isEmpty &&
+            node.config.getOrNull(SemanticsProperties.Focused) != true &&
             !(bounds.width >= composeView.width && bounds.height >= composeView.height)
     }
 
-    private fun SemanticsNode?.focus(): Boolean =
-        this?.config?.getOrNull(SemanticsActions.RequestFocus)?.action?.invoke() == true
+    /** The action's own answer is not reliable (a text field says no and takes it), so look. */
+    private fun SemanticsNode?.focus(): Boolean {
+        val request = this?.config?.getOrNull(SemanticsActions.RequestFocus)?.action ?: return false
+        val before = ring.selectedBounds()
+        return request() || ring.selectedBounds() != before
+    }
 
     /** Moves the page itself, for text and pictures nobody can select. */
     private fun scroll(direction: Int): Boolean {
@@ -187,7 +290,33 @@ private class RemoteWindow(private val composeView: View) {
         const val BAR_FRACTION = 0.12f
         const val PAGE_FRACTION = 0.6f
         const val AHEAD = 13f
+        const val REMEMBERED = 20
+        const val SAME_PX = 8f
+        const val SETTLE_TRIES = 20
+        const val SETTLE_FIRST_MS = 400L
+        const val SETTLE_EVERY_MS = 150L
         val ARROWS = KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
+    }
+}
+
+/** Passes everything on to [inner], and key presses through [onKey]. */
+private class RemoteWindowCallback(
+    private val inner: Window.Callback,
+    private val onKey: (KeyEvent, () -> Boolean) -> Boolean,
+) : Window.Callback by inner {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = onKey(event) { inner.dispatchKeyEvent(event) }
+
+    // Java default methods, which `by` does not pass on.
+    override fun onPointerCaptureChanged(hasCapture: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) inner.onPointerCaptureChanged(hasCapture)
+    }
+
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<android.view.KeyboardShortcutGroup>?,
+        menu: android.view.Menu?,
+        deviceId: Int,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) inner.onProvideKeyboardShortcuts(data, menu, deviceId)
     }
 }
 
@@ -224,7 +353,7 @@ private class RemoteFocusRing(private val composeView: View) : Drawable(), ViewT
 
     /** Where the focused element is, or null when there is none or it is the whole screen. */
     fun selectedBounds(): Rect? {
-        if (!composeView.isFocused) return null
+        if (!composeView.isFocused || RemoteInput.pictureSelected) return null
         composeView.getFocusedRect(reported)
         val nothing = reported.isEmpty || reported.left == Int.MIN_VALUE ||
             (reported.width() >= composeView.width && reported.height() >= composeView.height)

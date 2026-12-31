@@ -12,6 +12,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 internal object RemoteInput {
     /** True on a TV, where arrows and OK are all there is. Set by Android at start. */
     var isTelevision by mutableStateOf(false)
+
+    /** True while the player's picture is what the remote acts on, rather than one of its buttons. */
+    var pictureSelected by mutableStateOf(false)
 }
 
 /**
