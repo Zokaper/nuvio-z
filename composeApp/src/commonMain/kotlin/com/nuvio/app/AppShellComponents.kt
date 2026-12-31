@@ -71,6 +71,7 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioBlockFocus
 import com.nuvio.app.core.ui.nuvioBlockPointerEvents
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.CloudLibraryFile
@@ -297,7 +298,7 @@ internal fun AppTabHost(
                         // a title from Home. The fix belongs here rather than on Social, because
                         // "the tab you are not looking at is inert" is this host's rule to keep
                         // and every tab under it inherits it.
-                        .then(if (isHomeSelected) Modifier else Modifier.nuvioBlockPointerEvents()),
+                        .then(if (isHomeSelected) Modifier else Modifier.nuvioBlockPointerEvents().nuvioBlockFocus()),
                     topChromePadding = state.topChromePadding,
                     animateCollectionGifs = state.tabsRouteActiveState.value && isHomeSelected,
                     scrollToTopRequests = requests.homeScrollToTopRequests,

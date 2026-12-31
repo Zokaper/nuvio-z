@@ -191,10 +191,6 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Z: remotes, keyboards and D-pads.
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
-        com.nuvio.app.core.ui.RemoteNavigation.onKeyEvent(event) { super.dispatchKeyEvent(event) }
-
     // Z: shake to report.
     override fun onResume() {
         super.onResume()

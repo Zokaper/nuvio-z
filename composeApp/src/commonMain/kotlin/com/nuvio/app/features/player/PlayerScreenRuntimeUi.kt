@@ -60,6 +60,7 @@ import com.nuvio.app.features.watchparty.matchesPlayback
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -1098,6 +1099,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
     }
+    // Z: on a TV the selected control disappears with the others, so the picture is selected again.
+    var pictureSelected by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible) {
+        if (com.nuvio.app.core.ui.RemoteInput.isTelevision && !controlsVisible) keyFocusRequester.requestFocus()
+    }
 
     BindAutoSyncRuntimeEffects() // AutoSync hook
 
@@ -1109,6 +1115,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .onSizeChanged { layoutSize = it }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
+                handleRemoteKey(event, pictureSelected)?.let { return@onKeyEvent it } // Z
                 when {
                     event.key == Key.Spacebar -> togglePlayback()
                     event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
@@ -1120,6 +1127,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 true
             }
             .focusRequester(keyFocusRequester)
+            .onFocusChanged { pictureSelected = it.isFocused } // Z
             .focusable()
             .playerSurfaceTapGestures(
                 layoutSize = layoutSize,
