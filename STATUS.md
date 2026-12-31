@@ -1,4 +1,20 @@
-Last updated: 2026-12-30
+Last updated: 2026-12-31
+
+## The Android app with a TV remote (2026-12-31, branch `claude/tv-remote`, not pushed)
+
+The maintainer wants this app on a TV instead of the Tizen port. A Xiaomi TV Box S 3rd Gen is on its way; nothing below has run on a real box yet.
+
+- **How it works:** `core/ui/RemoteNavigation.android.kt` draws a ring on the selected element of any screen, dialog or menu, and picks the nearest element when Compose finds none. Pages need no work.
+  Something drawn over a page in the same window needs `nuvioRemoteModal()`, or the arrows reach what is behind it. Player keys: `PlayerRemoteKeys.kt`. The TV home entry and banner are in the full flavour's manifest.
+- **Tried in the TV emulator (Android 16, 1080p, 2 GB), remote keys only:** sign-in with a code, guest, adding a profile, all 16 setup steps, Home, Search, Social, Settings and its pages, installing an add-on,
+  a film's page, the source list, and the player with its subtitle and source panels.
+- **Not tried:** a real box, 4K and HDR, a series' episode list, Library, PIN dialogs, the audio panel, the ring on a phone with a keyboard. No unit tests; the full suites were not run.
+- **Home, optimised build against NuvioTV 1.2.0 (same emulator and arrows, both warm):** late frames 22-28 % against 7-15 %, half of the frames under 30-36 ms against 25-27 ms, memory about the same (230-250 MB).
+  Starts in 0.7-1.0 s against 1.1-1.6 s. Not the same Home: ours was a guest with Cinemeta, NuvioTV was signed in. The emulator says nothing about the box's own speed.
+- **Open, small:** with the update banner up, Back lands on the Home tab instead of the card. Down can stop on the dots of the big picture on Home. Setup talks about "this phone" and touch.
+- **Open, probably on phones too:** Back pressed in the moment the player opens is lost (seen twice; the debug build stood still for 1.6 s there). Likely `dispatchNavigationBack`, which does nothing
+  until the player has registered its handler. Not proven, not changed.
+- **Seen once or twice, unexplained:** Continue Watching opened the source list although the profile is on Instant; the last time it was right after leaving a loading film with Back.
 
 ## The release without part-by-part subtitle sync (2026-12-30)
 

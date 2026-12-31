@@ -89,6 +89,7 @@ private class RemoteWindow(private val composeView: View) {
     }
     private var removeKeyListener: () -> Unit = {}
     private var pressed: Rect? = null
+    private var pressedPage: List<androidx.compose.ui.geometry.Rect> = emptyList()
     private val opened = ArrayDeque<Rect>()
     private var settling: Runnable? = null
     private var checkedGeneration = -1
@@ -118,8 +119,10 @@ private class RemoteWindow(private val composeView: View) {
         val down = event.action == KeyEvent.ACTION_DOWN
         val code = event.keyCode
         if (down) stopSettling()
-        if (down && event.repeatCount == 0 && isSelect(code)) pressed = ring.selectedBounds()
-        // A text field keeps up and down for itself, which would leave no way out of it.
+        if (down && event.repeatCount == 0 && isSelect(code)) {
+            pressed = ring.selectedBounds()
+            pressedPage = targets().map { it.boundsInRoot }
+        }
         // Compose spends the first Back on dropping the selection, so it would take two to go back.
         if (code == KeyEvent.KEYCODE_BACK && ring.selectedBounds() != null) {
             val owner = composeView.findViewTreeOnBackPressedDispatcherOwner()
@@ -135,6 +138,7 @@ private class RemoteWindow(private val composeView: View) {
             modal()?.let { return onModalKey(it, event, dispatch) }
         }
         val before = ring.selectedBounds()
+        // A text field keeps up and down for itself, which would leave no way out of it.
         if (down && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) && isEditing()) {
             if (before != null && step(code, before)) return true
         }
@@ -302,6 +306,11 @@ private class RemoteWindow(private val composeView: View) {
     /** Nothing is selected: take the first element of the page, not the bar floating over it. */
     private fun start(contentOnly: Boolean = false): Boolean {
         val targets = targets()
+        val from = pressed
+        if (contentOnly && from != null && isPageOf(targets)) {
+            val middle = androidx.compose.ui.geometry.Offset(from.exactCenterX(), from.exactCenterY())
+            return targets.minByOrNull { (it.boundsInRoot.center - middle).getDistanceSquared() }.focus()
+        }
         if (modal() != null) {
             return targets.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left })).focus()
         }
@@ -314,6 +323,12 @@ private class RemoteWindow(private val composeView: View) {
         return underBar.ifEmpty { if (contentOnly) emptyList() else targets }
             .minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
             .focus()
+    }
+
+    /** The pressed element went away but its page did not, such as a button that turns into a code. */
+    private fun isPageOf(targets: List<SemanticsNode>): Boolean {
+        val same = targets.count { it.boundsInRoot in pressedPage }
+        return same > 1 && same * 2 >= pressedPage.size
     }
 
     private fun step(keyCode: Int, from: Rect): Boolean {
@@ -365,7 +380,9 @@ private class RemoteWindow(private val composeView: View) {
     private fun SemanticsNode?.focus(): Boolean {
         val request = this?.config?.getOrNull(SemanticsActions.RequestFocus)?.action ?: return false
         val before = ring.selectedBounds()
-        return request() || ring.selectedBounds() != before
+        val moved = request() || ring.selectedBounds() != before
+        if (moved && RemoteInput.isTelevision && config.getOrNull(SemanticsActions.SetText) != null) keepKeyboardClosed()
+        return moved
     }
 
     /** Moves the page itself, for text and pictures nobody can select. */

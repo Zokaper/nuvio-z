@@ -268,6 +268,15 @@ them as moved and `FloatingNavigationBar.android.kt` as rewritten - keep `common
 the shared dialog / sheet / menu components were taken from mobile upstream ahead of desktop
 upstream, so desktop's next sync should find them already identical.
 
+### 2026-12-31 TV remote note (Android)
+
+The work is in Z files: `core/ui/RemoteNavigation.android.kt`, `core/ui/RemoteInput.kt`, `player/PlayerRemoteKeys.kt`, `tv_banner_z.xml`. Seams in upstream files:
+
+- `MainActivity.kt`: `RemoteNavigationHost { App() }`, one line. `AppShellComponents.kt`: `nuvioBlockFocus()` on the hidden Home.
+- `PlayerScreenRuntimeUi.kt`: `BindRemoteSelection`, `handleRemoteKey` ahead of the keyboard shortcuts, and `pictureSelected`.
+- `PlayerSidePanel.kt`, `PlayerOverlayScaffold.kt`: `nuvioRemoteModal()`, one line each. `PlayerScreenRuntimeEffects.kt`: the controls stay for 5 s on a TV, one line.
+- `androidApp/src/full/AndroidManifest.xml`: touchscreen and leanback not required, the banner, and `LEANBACK_LAUNCHER` on the icon activities.
+
 ### 2026-12-30 part-by-part subtitle sync note
 
 Both repositories. New Z files `features/autosync/AutoSyncStepAligner.kt` and `features/player/AddonSubtitlePick.kt`. Calls from upstream files:
