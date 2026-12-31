@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.nuvioRemoteModal
 
 @Composable
 internal fun PlayerOverlayScaffold(
@@ -41,6 +42,7 @@ internal fun PlayerOverlayScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .nuvioRemoteModal() // Z
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

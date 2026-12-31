@@ -117,6 +117,7 @@ import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
 import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.nuvioRemoteModal
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
@@ -347,6 +348,7 @@ fun AdvancedSetupScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.nuvio.colors.background)
+            .nuvioRemoteModal()
             .nuvioConsumePointerEvents(),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {

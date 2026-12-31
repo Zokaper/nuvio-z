@@ -973,7 +973,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         ) {
             return@LaunchedEffect
         }
-        delay(if (folded) 5000 else 3500)
+        delay(if (folded || com.nuvio.app.core.ui.RemoteInput.isTelevision) 5000 else 3500) // Z: remotes are slower
         controlsVisible = false
     }
 

@@ -20,6 +20,8 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.inspector.WindowInspector
+import android.view.inputmethod.InputMethodManager
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -77,7 +79,7 @@ internal object RemoteNavigation {
 }
 
 private class RemoteWindow(private val composeView: View) {
-    private val ring = RemoteFocusRing(composeView)
+    private val ring = RemoteFocusRing(composeView, hidden = ::isBehindModal)
     private val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
         if (!focused) composeView.post(RemoteNavigation::attachNewWindows)
     }
@@ -89,6 +91,8 @@ private class RemoteWindow(private val composeView: View) {
     private var pressed: Rect? = null
     private val opened = ArrayDeque<Rect>()
     private var settling: Runnable? = null
+    private var checkedGeneration = -1
+    private var behindModal = false
 
     fun attach() {
         ring.attach()
@@ -116,17 +120,92 @@ private class RemoteWindow(private val composeView: View) {
         if (down) stopSettling()
         if (down && event.repeatCount == 0 && isSelect(code)) pressed = ring.selectedBounds()
         // A text field keeps up and down for itself, which would leave no way out of it.
+        // Compose spends the first Back on dropping the selection, so it would take two to go back.
+        if (code == KeyEvent.KEYCODE_BACK && ring.selectedBounds() != null) {
+            val owner = composeView.findViewTreeOnBackPressedDispatcherOwner()
+            if (owner != null) {
+                if (!down && !event.isCanceled) {
+                    owner.onBackPressedDispatcher.onBackPressed()
+                    settle(::returnToOpened)
+                }
+                return true
+            }
+        }
+        if (code in ARROWS || isSelect(code)) {
+            modal()?.let { return onModalKey(it, event, dispatch) }
+        }
+        val before = ring.selectedBounds()
         if (down && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) && isEditing()) {
-            val field = ring.selectedBounds()
-            if (field != null && step(code, field)) return true
+            if (before != null && step(code, before)) return true
         }
         val handled = dispatch()
+        if (RemoteInput.isTelevision) {
+            if (down && code in ARROWS && ring.selectedBounds() != before && isEditing()) keepKeyboardClosed()
+            if (!down && isSelect(code) && isEditing()) keyboard()?.showSoftInput(composeView, 0)
+        }
         // An element without a focus effect changes nothing on screen, so ask for a frame.
         composeView.postInvalidateOnAnimation()
         if (!down && isSelect(code)) onOpened()
         if (!down && code == KeyEvent.KEYCODE_BACK) settle(::returnToOpened)
         return handled
     }
+
+    /** A press while something covers the page: the selection starts, moves and stays inside it. */
+    private fun onModalKey(modal: SemanticsNode, event: KeyEvent, dispatch: () -> Boolean): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val code = event.keyCode
+        val inside = modal.holdsFocus()
+        val before = ring.selectedBounds()
+        when {
+            !inside -> if (down && code in ARROWS) start()
+            isSelect(code) -> {
+                dispatch()
+                if (!down) {
+                    if (RemoteInput.isTelevision && isEditing()) keyboard()?.showSoftInput(composeView, 0)
+                    settle { start(contentOnly = true) }
+                }
+            }
+            !down -> dispatch()
+            else -> {
+                val vertical = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                val used = !(vertical && isEditing()) && dispatch()
+                val left = modal()?.holdsFocus() != true
+                if (before != null && (left || !used)) step(code, before)
+                if (RemoteInput.isTelevision && ring.selectedBounds() != before && isEditing()) keepKeyboardClosed()
+            }
+        }
+        checkedGeneration = -1
+        composeView.postInvalidateOnAnimation()
+        return true
+    }
+
+    private fun modal(): SemanticsNode? =
+        if (RemoteInput.modals == 0) null else nodes().lastOrNull { it.config.getOrNull(RemoteModalKey) != null }
+
+    private fun SemanticsNode.withDescendants(): List<SemanticsNode> =
+        listOf(this) + children.flatMap { it.withDescendants() }
+
+    private fun SemanticsNode.holdsFocus(): Boolean =
+        withDescendants().any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+
+    /** Asked for every frame, so worked out only after a press or when a modal comes or goes. */
+    private fun isBehindModal(): Boolean {
+        if (checkedGeneration != RemoteInput.modalGeneration) {
+            checkedGeneration = RemoteInput.modalGeneration
+            behindModal = modal()?.holdsFocus() == false
+        }
+        return behindModal
+    }
+
+    /** A field opens the keyboard as soon as it is selected, in the way of moving past it. OK opens it. */
+    private fun keepKeyboardClosed() {
+        for (delay in KEYBOARD_CLOSE_MS) {
+            composeView.postDelayed({ keyboard()?.hideSoftInputFromWindow(composeView.windowToken, 0) }, delay)
+        }
+    }
+
+    private fun keyboard(): InputMethodManager? =
+        composeView.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
 
     private fun onOpened() {
         val from = pressed?.takeUnless(::isInBar) ?: return
@@ -142,8 +221,17 @@ private class RemoteWindow(private val composeView: View) {
         val attempt = object : Runnable {
             override fun run() {
                 val selected = ring.selectedBounds()
-                val lost = !RemoteInput.pictureSelected && (selected == null || isInBar(selected))
-                if (lost && place()) return
+                val modal = modal()
+                val lost = if (modal != null) {
+                    modal.config.getOrNull(RemoteModalKey) == true && !modal.holdsFocus()
+                } else {
+                    !RemoteInput.pictureSelected && (selected == null || isInBar(selected))
+                }
+                if (lost && place()) {
+                    checkedGeneration = -1
+                    composeView.postInvalidateOnAnimation()
+                    return
+                }
                 if (--left > 0) composeView.postDelayed(this, SETTLE_EVERY_MS)
             }
         }
@@ -214,6 +302,9 @@ private class RemoteWindow(private val composeView: View) {
     /** Nothing is selected: take the first element of the page, not the bar floating over it. */
     private fun start(contentOnly: Boolean = false): Boolean {
         val targets = targets()
+        if (modal() != null) {
+            return targets.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left })).focus()
+        }
         // From the picture in the player, the way in is the button in the middle.
         if (RemoteInput.pictureSelected) {
             val middle = androidx.compose.ui.geometry.Offset(composeView.width / 2f, composeView.height / 2f)
@@ -227,7 +318,7 @@ private class RemoteWindow(private val composeView: View) {
 
     private fun step(keyCode: Int, from: Rect): Boolean {
         val vertical = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-        val inBar = isInBar(from)
+        val inBar = isInBar(from) && modal() == null
         // Up at the first element of a page that is scrolled down shows its top before leaving it.
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !inBar && scroll(-1)) return true
         val moved = targets()
@@ -257,7 +348,13 @@ private class RemoteWindow(private val composeView: View) {
     private fun nodes(): List<SemanticsNode> =
         (composeView as RootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
 
-    private fun targets(): List<SemanticsNode> = nodes().filter { node ->
+    private fun targets(): List<SemanticsNode> {
+        // A panel's own background takes clicks too, and is as tall as the screen.
+        val modal = modal() ?: return targetsIn(nodes())
+        return targetsIn(modal.withDescendants()).filter { it.boundsInRoot.height < composeView.height * PANEL_FRACTION }
+    }
+
+    private fun targetsIn(nodes: List<SemanticsNode>): List<SemanticsNode> = nodes.filter { node ->
         val bounds = node.boundsInRoot
         node.config.getOrNull(SemanticsActions.RequestFocus) != null && !bounds.isEmpty &&
             node.config.getOrNull(SemanticsProperties.Focused) != true &&
@@ -273,7 +370,7 @@ private class RemoteWindow(private val composeView: View) {
 
     /** Moves the page itself, for text and pictures nobody can select. */
     private fun scroll(direction: Int): Boolean {
-        val page = nodes()
+        val page = (modal()?.withDescendants() ?: nodes())
             .filter { node ->
                 val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
                 range != null && node.config.getOrNull(SemanticsActions.ScrollBy) != null &&
@@ -289,7 +386,9 @@ private class RemoteWindow(private val composeView: View) {
         const val TAG = "RemoteNavigation"
         const val BAR_FRACTION = 0.12f
         const val PAGE_FRACTION = 0.6f
+        const val PANEL_FRACTION = 0.85f
         const val AHEAD = 13f
+        val KEYBOARD_CLOSE_MS = longArrayOf(0, 100, 300)
         const val REMEMBERED = 20
         const val SAME_PX = 8f
         const val SETTLE_TRIES = 20
@@ -325,7 +424,10 @@ private class RemoteWindowCallback(
  * touch. It asks the view where its focus is each time a frame is drawn, and costs nothing when
  * nothing is drawn.
  */
-private class RemoteFocusRing(private val composeView: View) : Drawable(), ViewTreeObserver.OnPreDrawListener {
+private class RemoteFocusRing(
+    private val composeView: View,
+    private val hidden: () -> Boolean,
+) : Drawable(), ViewTreeObserver.OnPreDrawListener {
     private val density = composeView.resources.displayMetrics.density
     private val reported = Rect()
     private val next = RectF()
@@ -361,7 +463,7 @@ private class RemoteFocusRing(private val composeView: View) : Drawable(), ViewT
     }
 
     override fun onPreDraw(): Boolean {
-        val selected = if (composeView.isInTouchMode) null else selectedBounds()
+        val selected = if (composeView.isInTouchMode || hidden()) null else selectedBounds()
         next.setEmpty()
         if (selected != null) {
             val gap = 3 * density

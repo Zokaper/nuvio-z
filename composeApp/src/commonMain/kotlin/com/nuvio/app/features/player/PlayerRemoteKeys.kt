@@ -12,8 +12,13 @@ import com.nuvio.app.core.ui.RemoteInput
 /** The selected control disappears with the others, so the picture is selected again. */
 @Composable
 internal fun PlayerScreenRuntime.BindRemoteSelection(picture: FocusRequester) {
-    LaunchedEffect(controlsVisible) {
-        if (RemoteInput.isTelevision && !controlsVisible) picture.requestFocus()
+    val covered = RemoteInput.modals > 0
+    LaunchedEffect(controlsVisible, covered) {
+        if (RemoteInput.isTelevision && !covered && !controlsVisible) picture.requestFocus()
+    }
+    // A panel that closes takes its selected row with it.
+    LaunchedEffect(covered) {
+        if (RemoteInput.isTelevision && !covered) picture.requestFocus()
     }
     DisposableEffect(Unit) { onDispose { RemoteInput.pictureSelected = false } }
 }

@@ -58,6 +58,7 @@ import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.nuvioRemoteModal
 import com.nuvio.app.features.downloads.SourceFacts
 import com.nuvio.app.features.player.languageLabelForCode
 import nuvio.composeapp.generated.resources.Res
@@ -148,6 +149,7 @@ fun PlaybackLoadingScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.nuvio.colors.background)
+            .nuvioRemoteModal(selectFirst = false)
             .nuvioConsumePointerEvents(),
     ) {
         PlaybackLoadingBackdrop(

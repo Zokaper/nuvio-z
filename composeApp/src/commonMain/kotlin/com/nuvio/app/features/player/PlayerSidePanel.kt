@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioRemoteModal
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.features.streams.ProviderFilterRow
 import com.nuvio.app.features.streams.StreamsUiState
@@ -90,6 +91,7 @@ internal fun PlayerSidePanel(
                 .then(
                     if (modal) {
                         Modifier
+                            .nuvioRemoteModal() // Z
                             .background(Color.Black.copy(alpha = 0.34f))
                             .clickable(
                                 interactionSource = backgroundInteraction,

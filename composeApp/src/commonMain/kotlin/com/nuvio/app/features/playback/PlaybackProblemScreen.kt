@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.nuvioRemoteModal
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.debrid.TorboxState
 import com.nuvio.app.features.debrid.TorboxStatus
@@ -151,7 +152,7 @@ internal fun PlaybackProblemScreen(
 ) {
     val text = playbackProblemText(problem, episodeCode)
     val actions = playbackProblemActions(problem)
-    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black).nuvioConsumePointerEvents()) {
+    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black).nuvioRemoteModal().nuvioConsumePointerEvents()) {
         val roomy = maxWidth >= 840.dp && maxHeight >= 600.dp
         if (!artwork.isNullOrBlank()) {
             NuvioAsyncImage(

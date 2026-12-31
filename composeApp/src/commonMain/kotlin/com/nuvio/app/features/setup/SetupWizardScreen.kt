@@ -89,6 +89,7 @@ import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.core.ui.isBackdropBlurSupported
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.nuvioRemoteModal
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
@@ -564,6 +565,7 @@ fun SetupWizardScreen(
             // all. Only the dismissible re-run is affected, which is why it took a re-run to
             // find. The other on-demand overlay, `WhatsNewScreen`, is a `Dialog` and is immune
             // by construction - this one is a plain full-screen sibling and is not.
+            .nuvioRemoteModal()
             .nuvioConsumePointerEvents(),
     ) {
         val windowHeight = maxHeight
