@@ -3,7 +3,6 @@ package com.nuvio.app.features.setup
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AdvancedSetupModelTest {
@@ -178,57 +177,6 @@ class AdvancedSetupModelTest {
         )
     }
 
-    @Test
-    fun theTourIsEveryListedPanelInHubOrder() {
-        everyFacts.forEach { facts ->
-            val tour = advancedSetupTour(facts)
-            assertEquals(advancedSetupCategories(facts), tour.map { it.category }.distinct(), "$facts")
-            tour.forEach { assertEquals(it.category, it.panel.category) }
-            assertNull(previousAdvancedSetupTourStop(tour.first().panel, facts))
-            assertNull(nextAdvancedSetupTourStop(tour.last().panel, facts))
-        }
-    }
-
-    @Test
-    fun walkingTheTourForwardVisitsEveryStopOnceAndBackwardReturns() {
-        everyFacts.forEach { facts ->
-            val tour = advancedSetupTour(facts)
-            val walked = generateSequence(tour.first()) { nextAdvancedSetupTourStop(it.panel, facts) }.toList()
-            assertEquals(tour, walked, "$facts")
-            val back = generateSequence(tour.last()) { previousAdvancedSetupTourStop(it.panel, facts) }.toList()
-            assertEquals(tour.reversed(), back, "$facts")
-        }
-    }
-
-    @Test
-    fun aPanelThatLeavesUnderTheUserHealsForward() {
-        // Standing on the source preferences and choosing Classic removes them.
-        val classic = android.copy(playbackModeName = "CLASSIC")
-        val next = nextAdvancedSetupTourStop(AdvancedSetupPanel.PlaybackSourcePreferences, classic)
-        assertEquals(AdvancedSetupCategory.Player, next?.category)
-        assertNull(nextAdvancedSetupPanel(AdvancedSetupPanel.PlaybackSourcePreferences, classic))
-        assertEquals(
-            AdvancedSetupPanel.PlaybackModeChoice,
-            previousAdvancedSetupPanel(AdvancedSetupPanel.PlaybackSourcePreferences, classic),
-        )
-    }
-
-    @Test
-    fun withinACategoryPanelsWalkAndEndBackAtTheHub() {
-        val facts = desktop
-        assertEquals(AdvancedSetupPanel.PosterEffects, nextAdvancedSetupPanel(AdvancedSetupPanel.PosterShape, facts))
-        assertEquals(AdvancedSetupPanel.PosterHover, nextAdvancedSetupPanel(AdvancedSetupPanel.PosterEffects, facts))
-        assertNull(nextAdvancedSetupPanel(AdvancedSetupPanel.PosterHover, facts))
-        assertNull(nextAdvancedSetupPanel(AdvancedSetupPanel.PosterEffects, android))
-    }
-
-    @Test
-    fun savedPanelNamesRestoreAndUnknownOnesFallBackToTheHub() {
-        assertEquals(AdvancedSetupPanel.HomeHero, advancedSetupPanelForSavedName("HomeHero"))
-        assertNull(advancedSetupPanelForSavedName("Withdrawn"))
-        assertNull(advancedSetupPanelForSavedName(null))
-    }
-
     // --- Device Setup's arrival steps ask what the matching panels ask ------------------------
 
     @Test
@@ -362,23 +310,10 @@ class AdvancedSetupModelTest {
     }
 
     @Test
-    fun aSubtitleReviewOpensOnTheSyncSettings() {
-        val area = advancedSetupAreasChangedIn(SETUP_WIZARD_REVISION)
-        assertEquals(AdvancedSetupPanel.SubtitleSync, advancedSetupTour(android, area).first().panel)
-        // With syncing off, the two settings that need it are not shown.
+    fun theSyncSettingsAreShownOnlyWhileSyncingIsOn() {
+        assertEquals(listOf(AdvancedSetupCategory.Subtitles), advancedSetupAreasChangedIn(SETUP_WIZARD_REVISION))
         assertEquals(listOf(AdvancedSetupControl.SubtitleAutoSync), advancedSetupControls(AdvancedSetupPanel.SubtitleSync, desktop.copy(subtitleAutoSync = false)))
         assertEquals(3, advancedSetupControls(AdvancedSetupPanel.SubtitleSync, desktop).size)
-    }
-
-    @Test
-    fun aScopedTourWalksOnlyItsAreasEveryPanel() {
-        val tour = advancedSetupTour(android, listOf(AdvancedSetupCategory.Language))
-        assertEquals(
-            listOf(AdvancedSetupPanel.Languages, AdvancedSetupPanel.OwnLanguageTitles, AdvancedSetupPanel.OtherLanguageTitles),
-            tour.map { it.panel },
-        )
-        assertEquals(AdvancedSetupPanel.OwnLanguageTitles, nextAdvancedSetupTourStop(AdvancedSetupPanel.Languages, android, listOf(AdvancedSetupCategory.Language))?.panel)
-        assertNull(nextAdvancedSetupTourStop(AdvancedSetupPanel.OtherLanguageTitles, android, listOf(AdvancedSetupCategory.Language)))
     }
 
     @Test
@@ -388,9 +323,5 @@ class AdvancedSetupModelTest {
         assertTrue(AdvancedSetupCategory.Startup in advancedSetupCategories(desktop.copy(startupAvailable = true)))
         assertFalse(AdvancedSetupCategory.Startup in advancedSetupCategories(android))
         assertFalse(AdvancedSetupCategory.Startup in advancedSetupCategories(android.copy(startupAvailable = true)))
-        // So a review that names it simply skips it elsewhere.
-        val review = listOf(AdvancedSetupCategory.Language, AdvancedSetupCategory.Startup)
-        assertEquals(setOf(AdvancedSetupCategory.Language), advancedSetupTour(android, review).map { it.category }.toSet())
-        assertEquals(review, advancedSetupTour(desktop.copy(startupAvailable = true), review).map { it.category }.distinct())
     }
 }

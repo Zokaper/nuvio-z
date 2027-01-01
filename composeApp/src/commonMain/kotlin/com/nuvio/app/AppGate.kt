@@ -32,7 +32,6 @@ import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.AuthStateMachine
 import com.nuvio.app.core.auth.DeviceSessionRegistration
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.auth.maskId
 import com.nuvio.app.core.auth.safeAuthStateDescription
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_auth_sign_in
@@ -73,11 +72,12 @@ import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.RememberedStartup
 import com.nuvio.app.features.profiles.rememberedStartup
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
-import com.nuvio.app.features.setup.AdvancedSetupLauncher
+import com.nuvio.app.features.settings.SettingsPage
+import com.nuvio.app.features.settings.ZSettingsNavigation
+import com.nuvio.app.features.settings.zSettingsPageFor
 import com.nuvio.app.features.setup.advancedSetupAreasChangedSince
 import com.nuvio.app.features.setup.advancedSetupAreasChangedIn
 import com.nuvio.app.features.setup.AdvancedSetupCategory
-import com.nuvio.app.features.setup.AdvancedSetupScreen
 import com.nuvio.app.features.setup.DeviceSetupStorage
 import com.nuvio.app.features.setup.SETUP_WIZARD_REVISION
 import com.nuvio.app.features.setup.SetupProfileFlags
@@ -113,7 +113,6 @@ import com.nuvio.app.features.whatsnew.WhatsNewStorage
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktSettingsRepository
 import com.nuvio.app.features.watched.WatchedRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.navigation.AppRoute
@@ -339,12 +338,6 @@ internal fun AppGate(
     var importOutcome by remember { mutableStateOf<CrossFamilyImportOutcome?>(null) }
     var reviewSetupRequested by remember { mutableStateOf(false) }
     var setupWizardOnDemandEpoch by remember { mutableStateOf(0) }
-    // Advanced Setup (setup + settings pass): an optional hub over the app, from Settings, the
-    // wizard's Done page or What's New. A request made while something gates the app (the wizard,
-    // the profile picker) waits for it: the hub opens only over the mounted app, see below.
-    var advancedSetupRequested by remember { mutableStateOf(false) }
-    // The areas a review opens onto; null for the hub itself.
-    var advancedSetupReview by remember { mutableStateOf<List<AdvancedSetupCategory>?>(null) }
     // null while loading, empty when it could not be fetched. Either way the shipped events
     // still render - this screen has to work offline and on builds where the in-app updater is
     // disabled.
@@ -456,16 +449,10 @@ internal fun AppGate(
         else -> gateSetupRun
     }
     val isSetupWizardActive = gatingRun != SetupWizardRun.None || showSetupWizardOnDemand || showDeviceSetup
-    val isAdvancedSetupActive = advancedSetupRequested &&
-        gateScreen == AppGateScreen.Main.name &&
-        gatingRun == SetupWizardRun.None &&
-        !showSetupWizardOnDemand &&
-        !showDeviceSetup
-
     val isWhatsNewActive = (showWhatsNew && gateScreen == AppGateScreen.Main.name) || showWhatsNewOnDemand
 
-    LaunchedEffect(gateScreen, onAppReady, isSetupWizardActive, isWhatsNewActive, isAdvancedSetupActive) {
-        if (gateScreen != AppGateScreen.Main.name || isSetupWizardActive || isWhatsNewActive || isAdvancedSetupActive) {
+    LaunchedEffect(gateScreen, onAppReady, isSetupWizardActive, isWhatsNewActive) {
+        if (gateScreen != AppGateScreen.Main.name || isSetupWizardActive || isWhatsNewActive) {
             reportAppReady(false)
         }
     }
@@ -519,14 +506,6 @@ internal fun AppGate(
 
     // ⚠ Collected by the gate that draws overlays, whichever that is: the only gate on Android and
     // desktop, `AppGateOverlay`'s on iOS (never the `bypassAppGate` one, which returns above).
-    LaunchedEffect(ownsAppRuntime) {
-        if (!ownsAppRuntime) return@LaunchedEffect
-        AdvancedSetupLauncher.requests.collect { areas ->
-            advancedSetupReview = areas
-            advancedSetupRequested = true
-        }
-    }
-
     LaunchedEffect(ownsAppRuntime) {
         if (!ownsAppRuntime) return@LaunchedEffect
         DeviceSetupLauncher.requests.collect { showDeviceSetup = true }
@@ -804,7 +783,6 @@ internal fun AppGate(
         launchOverlayState.isIdle,
         isSetupWizardActive,
         isWhatsNewActive,
-        isAdvancedSetupActive,
         onAppReady,
     ) {
         if (renderMainContent) return@LaunchedEffect
@@ -818,8 +796,7 @@ internal fun AppGate(
             !profileSelectionLoading &&
             overlaysHidden &&
             !isSetupWizardActive &&
-            !isWhatsNewActive &&
-            !isAdvancedSetupActive
+            !isWhatsNewActive
         reportAppReady(ready)
     }
 
@@ -1038,7 +1015,8 @@ internal fun AppGate(
         }
 
         val openWhatsNewAction: (ChangelogAction) -> Unit = { action ->
-            action.setupRevision?.let { AdvancedSetupLauncher.review(advancedSetupAreasChangedIn(it)) } ?: AdvancedSetupLauncher.open()
+            val area = action.setupRevision?.let(::advancedSetupAreasChangedIn)?.firstOrNull()
+            ZSettingsNavigation.open(area?.let(::zSettingsPageFor) ?: SettingsPage.Root)
         }
         if (showWhatsNew && gateScreen == AppGateScreen.Main.name && gatingRun == SetupWizardRun.None) {
             // Z (2026-12-29): what this profile has not been shown yet, on a card in What's New (`NewSettingsCard`).
@@ -1065,7 +1043,7 @@ internal fun AppGate(
                 history = emptyList(),
                 showHistory = false,
                 onContinue = leaveWhatsNew,
-                // "Try Advanced Setup": acknowledge exactly as Done would, close, open the hub.
+                // Acknowledge exactly as Done would, close, open the page.
                 onAction = { action ->
                     leaveWhatsNew()
                     openWhatsNewAction(action)
@@ -1075,7 +1053,7 @@ internal fun AppGate(
                 } else {
                     {
                         leaveWhatsNew()
-                        AdvancedSetupLauncher.review(owedSettings)
+                        ZSettingsNavigation.open(owedSettings.singleOrNull()?.let(::zSettingsPageFor) ?: SettingsPage.Root)
                     }
                 },
             )
@@ -1096,7 +1074,7 @@ internal fun AppGate(
         // Z: "First time on this device" (see `DeviceSetupOffer`), once What's New is out of the way.
         if (
             deviceSetupOffered && whatsNewDecided && gateScreen == AppGateScreen.Main.name &&
-            !showWhatsNew && !showWhatsNewOnDemand && !showSetupWizardOnDemand && !isAdvancedSetupActive && !showDeviceSetup
+            !showWhatsNew && !showWhatsNewOnDemand && !showSetupWizardOnDemand && !showDeviceSetup
         ) {
             LaunchedEffect(Unit) { deviceSetupOfferedThisLaunch = true }
             DeviceSetupOffer(
@@ -1139,20 +1117,6 @@ internal fun AppGate(
                 modifier = Modifier.fillMaxSize(),
                 run = SetupWizardRun.Device,
             )
-        }
-
-        // Last, so it sits above What's New: its action card opens the hub as it closes.
-        if (isAdvancedSetupActive) {
-            key(advancedSetupReview) {
-                AdvancedSetupScreen(
-                    onClose = {
-                        advancedSetupRequested = false
-                        advancedSetupReview = null
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    review = advancedSetupReview,
-                )
-            }
         }
     }
 }

@@ -23,7 +23,6 @@ internal expect object DeviceSetupStorage {
 /** The per-profile flags [DeviceSetupStorage] carries. Names are storage keys: never rename one. */
 internal object SetupProfileFlags {
     private const val ARRIVAL_PENDING = "setup_arrival_pending"
-    private const val ADVANCED_SETUP_OPENED = "advanced_setup_opened"
     private const val DEVICE_SETUP_DONE = "device_setup_done"
 
     /**
@@ -59,12 +58,6 @@ internal object SetupProfileFlags {
 
     fun setArrivalPending(profileId: Int, pending: Boolean) =
         DeviceSetupStorage.saveProfileFlag(ARRIVAL_PENDING, profileId, pending)
-
-    fun advancedSetupOpened(profileId: Int): Boolean =
-        DeviceSetupStorage.loadProfileFlag(ADVANCED_SETUP_OPENED, profileId)
-
-    fun markAdvancedSetupOpened(profileId: Int) =
-        DeviceSetupStorage.saveProfileFlag(ADVANCED_SETUP_OPENED, profileId, true)
 
     /** This profile has answered the offer of new settings on debug build [build] (2026-10-24). */
     fun debugSettingsOfferAnswered(profileId: Int, build: Int): Boolean =

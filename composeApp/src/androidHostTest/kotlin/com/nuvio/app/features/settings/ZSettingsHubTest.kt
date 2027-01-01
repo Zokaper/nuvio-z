@@ -59,10 +59,10 @@ class ZSettingsHubTest {
         assertNotNull(firstOrNull { it.key == key }, "no search entry '$key'")
 
     @Test
-    fun advancedSetupIsSearchableAndOpensTheHub() {
-        val entry = entries().byKey("advanced-setup")
-        assertEquals(SettingsSearchTarget.AdvancedSetup, entry.target)
-        assertTrue(entry.searchableText.contains("advanced setup"))
+    fun whatIsGoneIsNotFound() {
+        val keys = entries().map { it.key }
+        assertFalse("advanced-setup" in keys)
+        assertFalse("show-advanced-settings" in keys)
     }
 
     @Test
@@ -77,15 +77,42 @@ class ZSettingsHubTest {
     @Test
     fun movedRowsSayWhereTheyNowLive() {
         val all = entries()
-        val rerun = all.byKey("run-setup-again")
-        assertEquals("Run Initial Setup again", rerun.title)
-        assertEquals(SettingsSearchTarget.RunSetupAgain, rerun.target)
-        assertEquals(SettingsSearchTarget.Page(SettingsPage.About), all.byKey("about").target)
-        assertEquals("About", all.byKey("check-updates").page)
-        // The renamed pages carry their hub names everywhere they are mentioned.
-        assertEquals("Appearance", all.byKey("layout").title)
-        assertEquals("Sources & addons", all.byKey("content-discovery").title)
-        assertFalse(all.any { it.page == "Layout" || it.page == "Content & Discovery" })
+        assertEquals("Go through setup again", all.byKey("run-setup-again").title)
+        assertEquals(SettingsSearchTarget.RunSetupAgain, all.byKey("run-setup-again").target)
+        assertEquals(SettingsSearchTarget.Page(SettingsPage.About), all.byKey("page-About").target)
+        // Done from the result itself, not by opening the page it is on.
+        assertEquals("About and updates", all.byKey("check-updates").page)
+        assertEquals(SettingsSearchTarget.CheckForUpdates, all.byKey("check-updates").target)
+        assertEquals("Colour", all.byKey("layout").title)
+        assertEquals("Sources", all.byKey("content-discovery").title)
+        mapOf(
+            "playback-decoder-priority" to SettingsPage.PlayerEngine,
+            "playback-stream-mode" to SettingsPage.ChoosingFiles,
+            "playback-preferred-audio" to SettingsPage.Language,
+            "playback-auto-play-next" to SettingsPage.SkippingAndControls,
+            "playback-vod-cache" to SettingsPage.Buffering,
+            "playback-downmix" to SettingsPage.SoundOutput,
+            "playback-introdb-key" to SettingsPage.SkipTimes,
+            "playback-libass" to SettingsPage.SubtitleLoading,
+            "home-catalogs" to SettingsPage.HomeRows,
+            "meta-cast" to SettingsPage.PageParts,
+            "stream-badge-urls" to SettingsPage.PostersAndBadges,
+        ).forEach { (key, page) ->
+            all.firstOrNull { it.key == key }?.let { assertEquals(SettingsSearchTarget.Page(page), it.target, key) }
+        }
+    }
+
+    @Test
+    fun noRowIsLeftOnAPageThatWasTakenApart() {
+        // Each row of these pages moved by name. One that upstream adds lands here until it has a home.
+        val strays = entries().filter { it.key.startsWith("playback-") && zSearchHome(it.key) == null }
+        assertEquals(emptyList(), strays.map { it.key })
+    }
+
+    @Test
+    fun aKeyIsUsedOnce() {
+        val keys = entries().map { it.key }
+        assertEquals(emptyList(), keys.groupBy { it }.filterValues { it.size > 1 }.keys.toList())
     }
 
     @Test
@@ -99,18 +126,16 @@ class ZSettingsHubTest {
         // A build without a key for any tracker (a local one, as a rule) has nothing to find there.
         val offered = TrackingProviderId.entries.any(::buildHasKeyFor)
         assertEquals(offered, entries().any { it.key == "tracking" })
-        assertEquals(ZSettingsSection.ContentAndServices, zSettingsSectionFor(SettingsPage.TraktAuthentication))
     }
 
     @Test
     fun everyPageTargetIsReachableFromTheHub() {
-        // A page is reachable when its parent chain ends at Root: the hub links every top-level
-        // page, and each child is opened from its parent.
-        entries().mapNotNull { (it.target as? SettingsSearchTarget.Page)?.page }.distinct().forEach { page ->
+        // Back from any page ends at the first one.
+        SettingsPage.entries.forEach { page ->
             var current: SettingsPage? = page
             var steps = 0
             while (current != null && current != SettingsPage.Root && steps < 8) {
-                current = current.parentPage
+                current = current.previousPage()
                 steps++
             }
             assertTrue(page == SettingsPage.Root || current == SettingsPage.Root, "$page is not under Root")
@@ -121,14 +146,14 @@ class ZSettingsHubTest {
     fun theZPagesAreAppendedNeverInserted() {
         // Saved navigation state and `SettingsPageRoute` match pages by name, and upstream's order
         // must survive a sync: the Z pages come last, in the order they were added.
-        val tail = SettingsPage.entries.takeLast(4)
-        assertEquals(listOf(SettingsPage.Navigation, SettingsPage.About, SettingsPage.Downloads, SettingsPage.KeepNuvioWorking), tail)
-    }
-
-    @Test
-    fun everyPageHasARailSection() {
-        SettingsPage.entries.forEach { zSettingsSectionFor(it) }
-        assertEquals(ZSettingsSection.Watching, zSettingsSectionForSavedName("General"))
-        assertEquals(ZSettingsSection.SetupAndAbout, zSettingsSectionForSavedName("SetupAndAbout"))
+        val own = SettingsPage.entries.dropWhile { it != SettingsPage.Navigation }.map { it.name }
+        assertEquals(
+            listOf(
+                "Navigation", "About", "Downloads", "KeepNuvioWorking", "Language", "SkippingAndControls", "ThisDevice",
+                "HomeRows", "PageParts", "ChoosingFiles", "PlayerEngine", "Buffering", "SoundOutput", "SubtitleLoading",
+                "SkipTimes", "TmdbAndRatings", "PostersAndBadges", "MoreConnections", "CrashReports",
+            ),
+            own,
+        )
     }
 }

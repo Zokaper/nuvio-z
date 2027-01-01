@@ -3745,7 +3745,7 @@
     <string name="zsettings_run_initial_setup">Run Initial Setup again</string>
     <string name="zsettings_run_initial_setup_description">Step through playback, downloads, sources, social and look from the start.</string>
     <string name="zsettings_about_description">Supporters, privacy, licenses and updates</string>
-    <string name="whats_new_action_advanced_setup">Try Advanced Setup</string>
+    <string name="whats_new_action_advanced_setup">Open Settings</string>
     <string name="whats_new_other_devices">Also in this update, on other devices</string>
     <string name="whats_new_platform_desktop">Desktop</string>
     <string name="whats_new_platform_android">Android</string>

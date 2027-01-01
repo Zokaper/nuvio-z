@@ -29,15 +29,16 @@ val ChangelogPlatform.family: String
     get() = if (this == ChangelogPlatform.DESKTOP) "desktop" else "mobile"
 
 /**
- * Something an entry can offer to do right there - "Try Advanced Setup". Optional in the file
+ * Something an entry can offer to do right there, such as opening Settings. Optional in the file
  * (`"action": "advanced_setup"`); an unknown key drops the action, never the entry, so an older build
  * shows a newer card as an ordinary line.
  */
 enum class ChangelogAction(
     val key: String,
-    /** The setup revision whose Advanced Setup areas it opens, for a "Review new settings". */
+    /** The setup revision whose Settings page it opens, for a "Review new settings". */
     val setupRevision: Int? = null,
 ) {
+    /** An old release's "Try Advanced Setup", which is Settings itself since 2027-01-01. */
     ADVANCED_SETUP("advanced_setup"),
 
     /**

@@ -59,7 +59,7 @@ import org.jetbrains.compose.resources.stringResource
  * "This update has new settings" (2026-12-29): on the What's New screen itself, at the top of the tour's
  * last page and of the plain list. It replaced a pop-up that came after What's New and asked again.
  *
- * **Review new settings** opens the changed areas in Advanced Setup. Leaving What's New without pressing it
+ * **Review new settings** opens the changed area in Settings. Leaving What's New without pressing it
  * counts as answered: the update's own entry in Settings → What's New has the same button.
  */
 @Composable

@@ -4,16 +4,8 @@ package com.nuvio.app.features.setup
 // Setup a test can reach, and the pure suites compile it on its own.
 
 /**
- * Advanced Setup: an optional hub of curated categories, each one to three short panels over a live
- * preview, every control writing the same repository its Settings row writes.
- *
- * **Not "Settings one page at a time".** A category is here only when a guided explanation or a
- * preview earns its place; plumbing (custom poster URL patterns, API keys, decoder options, P2P,
- * stream auto-play rules, TMDB modules) stays in Settings. And, like the setup wizard, no panel
- * carries more than four controls, so none scrolls on a phone.
- *
- * **The hub is the structure, the tour a convenience over it.** "Take the full tour" walks the same
- * panels in hub order; it is not a second flow.
+ * Which controls a platform gets, in small groups that share a preview. Written for Advanced Setup, an
+ * optional tour that is gone since 2027-01-01; Device Setup and the Settings pages draw from it now.
  */
 enum class AdvancedSetupGroup { Playback, Downloads, Look, Screens, SocialAndServices, ThisDevice }
 
@@ -364,26 +356,9 @@ fun advancedSetupPanels(category: AdvancedSetupCategory, facts: AdvancedSetupFac
 fun advancedSetupCategories(facts: AdvancedSetupFacts): List<AdvancedSetupCategory> =
     AdvancedSetupCategory.entries.filter { advancedSetupPanels(it, facts).isNotEmpty() }
 
-/** One stop on the full tour. */
-data class AdvancedSetupStop(val category: AdvancedSetupCategory, val panel: AdvancedSetupPanel)
-
 /**
- * Every panel of every listed category, in hub order: "Take the full tour". With [areas], only those
- * categories, each one whole - a review of what a release changed (see [advancedSetupAreasChangedSince]).
- */
-fun advancedSetupTour(facts: AdvancedSetupFacts, areas: List<AdvancedSetupCategory>? = null): List<AdvancedSetupStop> =
-    advancedSetupCategories(facts).filter { areas == null || it in areas }.flatMap { category ->
-        advancedSetupPanels(category, facts).map { AdvancedSetupStop(category, it) }
-    }
-
-/**
- * The Advanced Setup areas a setup revision changed. What's New's "Review new settings"
- * opens these, each area whole, rather than a wizard of their own
- * (maintainer, 2026-10-22: "it should just trigger the relevant Advanced Setup page"). A new home
- * screen setting, say, brings the user the whole Home area - unchanged neighbours included.
- *
- * An area with no panels on this platform drops out of the tour by itself, so a desktop-only area can
- * be listed here for every platform.
+ * The areas a setup revision changed, the main one first. What's New's "Review new settings" opens the
+ * Settings page of it (`SettingsPage` per area: `zSettingsPageFor`).
  */
 fun advancedSetupAreasChangedIn(revision: Int): List<AdvancedSetupCategory> = when (revision) {
     10 -> listOf(AdvancedSetupCategory.Downloads)
@@ -400,51 +375,6 @@ fun advancedSetupAreasChangedSince(
     currentRevision: Int = SETUP_WIZARD_REVISION,
 ): List<AdvancedSetupCategory> =
     ((completedRevision + 1)..currentRevision).flatMap(::advancedSetupAreasChangedIn).distinct().sortedBy { it.ordinal }
-
-/**
- * The panel after [current] within its own category, or null at the category's end (which returns
- * to the hub). A [current] that has left the plan answers with the next panel after it in
- * declaration order - the wizard's healing rule, so a panel that vanishes under the user (Classic
- * chosen on the mode panel) never strands them.
- */
-fun nextAdvancedSetupPanel(current: AdvancedSetupPanel, facts: AdvancedSetupFacts): AdvancedSetupPanel? {
-    val panels = advancedSetupPanels(current.category, facts)
-    val index = panels.indexOf(current)
-    if (index < 0) return panels.firstOrNull { it.ordinal > current.ordinal }
-    return panels.getOrNull(index + 1)
-}
-
-/** The panel before [current] within its category, or null on the first. */
-fun previousAdvancedSetupPanel(current: AdvancedSetupPanel, facts: AdvancedSetupFacts): AdvancedSetupPanel? {
-    val panels = advancedSetupPanels(current.category, facts)
-    val index = panels.indexOf(current)
-    if (index < 0) return panels.lastOrNull { it.ordinal < current.ordinal }
-    return panels.getOrNull(index - 1)
-}
-
-/** The tour stop after [current], or null when the tour is over (back to the hub). Heals forward. */
-fun nextAdvancedSetupTourStop(
-    current: AdvancedSetupPanel,
-    facts: AdvancedSetupFacts,
-    areas: List<AdvancedSetupCategory>? = null,
-): AdvancedSetupStop? {
-    val tour = advancedSetupTour(facts, areas)
-    val index = tour.indexOfFirst { it.panel == current }
-    if (index < 0) return tour.firstOrNull { it.panel.ordinal > current.ordinal }
-    return tour.getOrNull(index + 1)
-}
-
-/** The tour stop before [current], or null on the first stop. */
-fun previousAdvancedSetupTourStop(
-    current: AdvancedSetupPanel,
-    facts: AdvancedSetupFacts,
-    areas: List<AdvancedSetupCategory>? = null,
-): AdvancedSetupStop? {
-    val tour = advancedSetupTour(facts, areas)
-    val index = tour.indexOfFirst { it.panel == current }
-    if (index < 0) return tour.lastOrNull { it.panel.ordinal < current.ordinal }
-    return tour.getOrNull(index - 1)
-}
 
 /**
  * What Device Setup's arrival steps ask on this platform (setup polish, physical QA): the same controls
@@ -486,7 +416,3 @@ fun deviceSetupControls(
         if (facts.isTelevision && !facts.externalPlayer) listOf(AdvancedSetupControl.SubtitleSize) else emptyList()
     else -> emptyList()
 }
-
-/** Restore a saved panel name; an unknown one (a later release removed it) answers null - the hub. */
-fun advancedSetupPanelForSavedName(name: String?): AdvancedSetupPanel? =
-    AdvancedSetupPanel.entries.firstOrNull { it.name == name }
