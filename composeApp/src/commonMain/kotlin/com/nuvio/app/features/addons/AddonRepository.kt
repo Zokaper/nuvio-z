@@ -58,6 +58,12 @@ private data class AddonPushItem(
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
 private const val MISSING_MANIFEST_WAIT_MS = 8_000L
 
+/** Nuvio Z: what the server gives every new profile of an account: film lists, and subtitles. */
+internal val StartingAddonUrls = listOf(
+    "https://catalog.nuvio.tv/manifest.json",
+    "https://opensubtitles-v3.strem.io/manifest.json",
+)
+
 internal fun shouldPushAddonsToServer(authState: AuthState): Boolean =
     authState is AuthState.Authenticated && !authState.isAnonymous
 
@@ -101,6 +107,20 @@ object AddonRepository {
             if (addon?.enabled == true && (existing == null || (addon.manifest == null && !addon.isRefreshing))) {
                 refreshAddon(manifestUrl)
             }
+        }
+    }
+
+    /**
+     * Nuvio Z: a new profile without an account starts with [StartingAddonUrls] as well. No server adds them
+     * there, and without film lists Home stays empty however good the source is.
+     */
+    fun startGuestProfile(profileId: Int) {
+        if (AddonStorage.loadInstalledAddonUrls(profileId).isNotEmpty()) return
+        AddonStorage.saveInstalledAddonUrls(profileId, StartingAddonUrls)
+        // The list may have been read while it was still empty.
+        if (initialized && profileId == currentProfileId && _uiState.value.addons.isEmpty()) {
+            initialized = false
+            initialize()
         }
     }
 

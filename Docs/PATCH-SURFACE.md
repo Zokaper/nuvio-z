@@ -292,7 +292,8 @@ Work is in Z files: `settings/ZSettingsRoot.kt`, `ZSettingsPages.kt`, `ZSettings
 ### 2027-01-01 first start note
 
 Z files: `auth/TvAuthScreen.kt`, `profiles/FirstProfileScreen.kt`. Seams: `AppGate.kt` (the TV sign-in, and the first profile in place of an empty picker), `AuthScreen.kt` (`authGradientBackground` is internal),
-`core/ui/Components.kt` (`NuvioInputField` takes keyboard options and actions), `HomeScreen.kt` (a button on the card without sources).
+`core/ui/Components.kt` (`NuvioInputField` takes keyboard options and actions), `HomeScreen.kt` (a button on the card without sources), `ProfileRepository.kt` and `AddonRepository.kt` (`startGuestProfile`), `MainAppContent.kt` (an episode without any source, and closing the page on top when Settings is asked for),
+`DetailActionButtons.kt` (`nuvioRemoteStart()` on Play).
 
 ### 2026-12-31 TV remote note (Android)
 

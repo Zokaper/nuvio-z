@@ -14,8 +14,12 @@ Asked for by the maintainer: a new person has to manage alone. Walked from a wip
 - **First profile** (`FirstProfileScreen.kt`, phones and desktop too): a new account gets a name field and the pictures instead of an empty "Who's watching?". Only when the account itself says it has no profiles.
 - **Shared TorBox on a TV** (`SetupSourcesMode.SharedCode`): a code that whoever shares it approves, instead of typing their key.
 - **Home without a source** has a "Set up a source" button, on phones too. An add-on or row moved by remote stays in view.
-- **Tests:** settings, setup, What's New, TV, profiles, sign-in and core: 728 passed.
-- **Not checked:** approving a sign-in or a shared TorBox code with a real account, the first profile page on a phone and on desktop.
+- **Without an account** a new profile now starts with Nuvio's film lists and OpenSubtitles (`AddonRepository.startGuestProfile`), as the server does for accounts. Before, Home and Search were empty even with a working source.
+- **A film page without any source** says "Set up a source" and opens Settings there, instead of a grey "Playback unavailable"; an episode does the same (`NothingSetUp.kt`).
+- **A remote starts on Play**, also above a long description. Back on a phone's screen no longer opens the keyboard in Settings.
+- **Tests:** the full suite, 5,619 passed.
+- **Phone emulator:** first start, setup, Settings and Back looked at, fine.
+- **Not checked:** approving a sign-in or a shared TorBox code with a real account, the first profile page on desktop and iPhone.
 
 ## New Settings, Advanced Setup removed (2027-01-01, branch `claude/simpler-setup`, not pushed)
 

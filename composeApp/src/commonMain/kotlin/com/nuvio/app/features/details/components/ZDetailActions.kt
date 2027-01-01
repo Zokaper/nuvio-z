@@ -5,9 +5,13 @@ import androidx.compose.material.icons.rounded.People
 import androidx.compose.runtime.Composable
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.TitleDownloadState
+import com.nuvio.app.features.settings.SettingsPage
+import com.nuvio.app.features.settings.ZSettingsNavigation
 import com.nuvio.app.features.social.socialRecommendAction
+import com.nuvio.app.features.streams.isNothingSetUp
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.watch_party_title
+import nuvio.composeapp.generated.resources.zhome_no_source_action
 import org.jetbrains.compose.resources.stringResource
 
 /** Z actions at the same seam in the phone section and upstream's tablet hero. */
@@ -32,10 +36,13 @@ internal fun ZDetailActions(
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
 ) {
+    val setUp = !playEnabled && isNothingSetUp()
     DetailActions(
-        playLabel = playLabel, playEnabled = playEnabled, isSaved = isSaved, isWatched = isWatched,
-        isTablet = isTablet, shuffleEnabled = shuffleEnabled, onPlayClick = onPlayClick,
-        onPlayLongClick = onPlayLongClick, onShuffleClick = onShuffleClick,
+        playLabel = if (setUp) stringResource(Res.string.zhome_no_source_action) else playLabel,
+        playEnabled = playEnabled || setUp, isSaved = isSaved, isWatched = isWatched,
+        isTablet = isTablet, shuffleEnabled = shuffleEnabled,
+        onPlayClick = if (setUp) ({ ZSettingsNavigation.open(SettingsPage.ContentDiscovery) }) else onPlayClick,
+        onPlayLongClick = onPlayLongClick.takeUnless { setUp }, onShuffleClick = onShuffleClick,
         onWatchedClick = onWatchedClick, onSaveClick = onSaveClick, onSaveLongClick = onSaveLongClick,
         prefixActions = listOf(titleDownloadSecondaryAction(
             isSeriesLike = isSeriesLikeTitle(contentType, hasEpisodes),

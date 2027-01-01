@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.secondaryClick
@@ -132,6 +133,7 @@ fun DetailActionButtons(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .nuvioRemoteStart() // Nuvio Z: else a remote starts on a long description, above this
                         .combinedClickable(
                             enabled = playEnabled,
                             onClick = {
