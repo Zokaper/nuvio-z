@@ -95,7 +95,7 @@ internal fun TvMenu(
                     },
                 ) { key ->
                     when (key) {
-                        TvKey.Up -> true.also { index = (index - 1).coerceAtLeast(0) }
+                        TvKey.Up -> true.also { if (index > 0) index-- else RemoteInput.enterTopBar() }
                         TvKey.Down -> true.also { index = (index + 1).coerceAtMost(items.lastIndex) }
                         TvKey.Open -> true.also { items.getOrNull(index)?.onOpen?.invoke() }
                         TvKey.Right -> true.also { onLeave() }

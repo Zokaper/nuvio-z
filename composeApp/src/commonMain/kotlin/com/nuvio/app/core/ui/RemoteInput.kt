@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.SemanticsModifierNode
@@ -31,6 +32,14 @@ internal object RemoteInput {
 
     /** Moves the remote from the menu into the page beside it. Set by Android. */
     var enterPage: () -> Unit = {}
+
+    /** The button of a bar above the page, such as an update's, while there is one. */
+    var topBar: FocusRequester? = null
+
+    /** Up from the top of a surface that keeps its own selection. */
+    fun enterTopBar() {
+        topBar?.let { bar -> runCatching { bar.requestFocus() } }
+    }
 
     /** From where to where, down the screen, the selected element of the page is. Set by Android. */
     var selectedRow: () -> IntRange? = { null }

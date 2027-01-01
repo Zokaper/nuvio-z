@@ -175,7 +175,7 @@ internal fun TvHome(
                 val row = shelves.getOrNull(at) ?: return@tvSelfDriven false
                 val column = selection.cardIndex(row)
                 when (key) {
-                    TvKey.Up -> true.also { if (at > 0) select(at - 1) }
+                    TvKey.Up -> true.also { if (at > 0) select(at - 1) else RemoteInput.enterTopBar() }
                     TvKey.Down -> true.also { if (at < shelves.lastIndex) select(at + 1) }
                     TvKey.Right -> true.also { if (column < row.cards.lastIndex) select(at, column + 1) }
                     TvKey.Left -> true.also {
