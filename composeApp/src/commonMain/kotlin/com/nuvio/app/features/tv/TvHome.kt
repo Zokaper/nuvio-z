@@ -194,7 +194,8 @@ internal fun TvHome(
     ) {
         val stageHeight = maxHeight * STAGE_FRACTION
         TvHomeStage(
-            preview = card?.preview,
+            // A card such as View All has no title of its own, and stands for the ones before it.
+            preview = card?.preview ?: shelf?.cards?.lastOrNull { it.preview != null }?.preview,
             height = stageHeight,
             width = maxWidth,
             showImdbRating = showImdbRating,
