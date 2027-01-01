@@ -270,7 +270,7 @@ upstream, so desktop's next sync should find them already identical.
 
 ### 2027-01-01 TV title page and Search note (Android)
 
-Z files: `features/tv/TvPageParts.kt`, `TvPageRows.kt`, `TvTitlePage.kt`, `TvTitleContent.kt`, `TvSearchPage.kt`, `TvSearchRows.kt`. **This widens the surface.** Seams in upstream files:
+Z files: `features/tv/TvPageParts.kt`, `TvPageRows.kt`, `TvTitlePage.kt`, `TvTitleContent.kt`, `TvTitleLook.kt`, `TvSearchPage.kt`, `TvSearchRows.kt`. **This widens the surface.** Seams in upstream files:
 
 - `details/MetaDetailsScreen.kt`: one `if (RemoteInput.isTelevision) TvTitleRoute(...) else { ... }` around the page and its header. Dialogs and sheets below it stay shared.
   The block is long because it hands over what the page has worked out. Choosing a source is also offered outside Classic on a TV, one condition.

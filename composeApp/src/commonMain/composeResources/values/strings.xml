@@ -4581,6 +4581,7 @@
     <string name="zset_remote_order">To move one, press right until the three lines are selected, press OK, then up or down.</string>
     <string name="zset_whatsnew_line">What changed in each version</string>
     <string name="ztv_more">More</string>
+    <string name="ztv_cast_and_details">Cast and details</string>
     <string name="ztv_read_all">Read all</string>
     <string name="ztv_mark_watched">Mark watched</string>
     <string name="ztv_start_episode_over">Start this episode over</string>
