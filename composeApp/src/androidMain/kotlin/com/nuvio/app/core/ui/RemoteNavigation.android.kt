@@ -229,8 +229,9 @@ private class RemoteWindow(private val composeView: View) {
     private fun onSelfDrivenKey(event: KeyEvent, dispatch: () -> Boolean): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            // Compose would spend the press itself on dropping the focus, so only the release is passed on.
-            if (!down && !event.isCanceled && !dispatch()) {
+            // The surface takes the press, or Compose would spend it on dropping the focus. The release decides.
+            val used = dispatch()
+            if (!down && !event.isCanceled && !used) {
                 composeView.findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher?.onBackPressed()
                 settleBack()
             }

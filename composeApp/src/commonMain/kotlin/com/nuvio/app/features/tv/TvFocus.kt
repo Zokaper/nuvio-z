@@ -62,7 +62,7 @@ internal fun Modifier.tvSelfDriven(
     DisposableEffect(Unit) {
         onDispose {
             press.job?.cancel()
-            if (press.focused && RemoteInput.selfDriven == surface) RemoteInput.selfDriven = null
+            if (TvPress.owner === press) { TvPress.owner = null; RemoteInput.selfDriven = null }
         }
     }
     this
@@ -71,8 +71,11 @@ internal fun Modifier.tvSelfDriven(
             if (press.focused == it.isFocused) return@onFocusChanged
             press.focused = it.isFocused
             if (it.isFocused) {
+                TvPress.owner = press
                 RemoteInput.selfDriven = surface
-            } else if (RemoteInput.selfDriven == surface) {
+            } else if (TvPress.owner === press) {
+                // From one page to the next, the next one may have it already.
+                TvPress.owner = null
                 RemoteInput.selfDriven = null
             }
             if (!it.isFocused) press.job?.cancel()
@@ -110,7 +113,8 @@ internal fun Modifier.tvSelfDriven(
                     }
                     true
                 }
-                Key.Back, Key.Escape -> if (down) false else currentOnKey(TvKey.Back)
+                // Compose only passes a release on when the press was seen.
+                Key.Back, Key.Escape -> if (down) true else currentOnKey(TvKey.Back)
                 else -> false
             }
         }
@@ -123,6 +127,11 @@ private class TvPress {
     var down = false
     var held = false
     var job: Job? = null
+
+    companion object {
+        /** The surface that has the remote now. */
+        var owner: TvPress? = null
+    }
 }
 
 private const val HOLD_MS = 550L
