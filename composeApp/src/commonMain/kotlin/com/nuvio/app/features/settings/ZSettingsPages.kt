@@ -197,7 +197,7 @@ internal fun <T> ZPick(
     options: List<T>,
     selected: T,
     label: @Composable (T) -> String,
-    detail: String = "",
+    detail: String? = null,
     onSelect: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -473,9 +473,25 @@ private fun ZPageScope.ZSkippingPage() {
                     )
                 }
             } else {
-                { ChapterRows(player, isTablet = false) }
+                null
             },
         )
+        if (!isDesktop) {
+            SetupToggleRow(
+                title = stringResource(Res.string.settings_playback_exo_chapters),
+                description = stringResource(Res.string.settings_playback_exo_chapters_description),
+                checked = player.androidExoChaptersEnabled,
+                onCheckedChange = PlayerSettingsRepository::setAndroidExoChaptersEnabled,
+            )
+            if (player.androidExoChaptersEnabled) {
+                SetupToggleRow(
+                    title = stringResource(Res.string.settings_playback_chapter_title),
+                    description = stringResource(Res.string.settings_playback_chapter_title_description),
+                    checked = player.chapterTitleEnabled,
+                    onCheckedChange = PlayerSettingsRepository::setChapterTitleEnabled,
+                )
+            }
+        }
         // ExoPlayer's own sound path: only Android has it.
         if (!isIos && !isDesktop) {
             SetupQuestion(

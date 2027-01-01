@@ -295,6 +295,9 @@ private fun MetaSectionReorderableList(
                             onEnabledChange = { MetaScreenSettingsRepository.setEnabled(item.key, it) },
                             onTabGroupChange = { MetaScreenSettingsRepository.setTabGroup(item.key, it) },
                             dragHandleScope = this@ReorderableItem,
+                            onMove = { direction ->
+                                items.getOrNull(index + direction)?.let { MetaScreenSettingsRepository.moveByKey(item.key, it.key) }
+                            },
                         )
                     }
                 }
@@ -313,6 +316,7 @@ private fun MetaSectionRow(
     onEnabledChange: (Boolean) -> Unit,
     onTabGroupChange: (Int?) -> Unit,
     dragHandleScope: ReorderableCollectionItemScope,
+    onMove: (Int) -> Unit,
 ) {
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
     val verticalPadding = if (isTablet) 18.dp else 16.dp
@@ -386,7 +390,13 @@ private fun MetaSectionRow(
                     uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
                 ),
             )
-            IconButton(
+            if (com.nuvio.app.core.ui.RemoteInput.isTelevision) {
+                com.nuvio.app.core.ui.NuvioRemoteDragHandle(
+                    contentDescription = stringResource(Res.string.action_reorder),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onMove = onMove,
+                )
+            } else IconButton(
                 modifier = with(dragHandleScope) {
                     Modifier.draggableHandle(
                         onDragStarted = {

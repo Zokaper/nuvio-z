@@ -539,22 +539,26 @@ internal fun HomescreenCatalogRow(
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
     val verticalPadding = if (isTablet) 18.dp else 16.dp
 
+    // Nuvio Z: a remote cannot reach inside a row that is one button, so its name is the button there.
+    val split = com.nuvio.app.core.ui.RemoteInput.isTelevision
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onExpandedChange(!expanded) }
+            .then(if (split) Modifier else Modifier.clickable { onExpandedChange(!expanded) })
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = if (split) Alignment.CenterVertically else Alignment.Top,
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 12.dp)
+                    .then(if (split) Modifier.clickable { onExpandedChange(!expanded) } else Modifier)
                     .then(if (isTablet) Modifier.widthIn(max = 560.dp) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {

@@ -41,6 +41,9 @@ val LocalNuvioListItemSpacing = staticCompositionLocalOf<Dp?> { null }
 
 val LocalNuvioReorderSession = staticCompositionLocalOf<NuvioReorderSession?> { null }
 
+/** Nuvio Z: moves the row this is read in by one place, for a remote. */
+private val LocalRemoteReorder = staticCompositionLocalOf<((Int) -> Unit)?> { null }
+
 private const val NuvioReorderTailSpaceKey = "nuvio_reorder_tail_space"
 
 class NuvioReorderSession internal constructor(private val listState: LazyListState) {
@@ -68,6 +71,20 @@ class NuvioReorderSession internal constructor(private val listState: LazyListSt
         val (index, offset) = pendingAnchor ?: return
         pendingAnchor = null
         listState.requestScrollToItem(index, -offset)
+    }
+
+    internal var onMove: ((fromKey: Any, toKey: Any) -> Boolean)? = null
+
+    /** Nuvio Z: past the row beside it, when that is a row that can move. */
+    internal fun moveByOne(key: Any, direction: Int) {
+        val rows = listState.layoutInfo.visibleItemsInfo
+        val index = rows.firstOrNull { it.key == key }?.index ?: return
+        val beside = rows.firstOrNull { it.index == index + direction }?.key ?: return
+        if (onMove?.invoke(key, beside) != true) return
+        // The list follows its first visible row by key; when that is the one that moved, stay put instead.
+        if (index == listState.firstVisibleItemIndex || index + direction == listState.firstVisibleItemIndex) {
+            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }
     }
 
     internal fun finish() {
@@ -101,6 +118,7 @@ fun ProvideNuvioReorderableList(
         }
     }
     val session = remember(listState) { NuvioReorderSession(listState) }
+    SideEffect { session.onMove = onMove }
     LaunchedEffect(reorderableState, session) {
         snapshotFlow { reorderableState.isAnyItemDragging }.collect { dragging ->
             if (dragging || !session.isCompact) return@collect
@@ -128,6 +146,11 @@ fun ReorderableCollectionItemScope.NuvioDragHandle(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
+    val moveByRemote = LocalRemoteReorder.current
+    if (RemoteInput.isTelevision && moveByRemote != null) {
+        NuvioRemoteDragHandle(contentDescription, tint, moveByRemote, modifier)
+        return
+    }
     val hapticFeedback = LocalHapticFeedback.current
     IconButton(
         modifier = modifier.draggableHandle(
@@ -202,6 +225,7 @@ fun LazyItemScope.NuvioReorderableItem(
                 if (reorderableState.isAnyItemDragging) session.start(key)
             }
         }
-        content(this, isDragging)
+        val move: (Int) -> Unit = { session?.moveByOne(key, it) }
+        CompositionLocalProvider(LocalRemoteReorder provides move) { content(this, isDragging) }
     }
 }

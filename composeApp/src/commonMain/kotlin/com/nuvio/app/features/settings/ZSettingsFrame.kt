@@ -88,6 +88,8 @@ private fun ZPictureView(picture: ZPicture, values: SetupPageValues, live: Advan
 internal fun ZSettingsSplit(
     /** What the picture is of: the open page, or on the first page the row that is pointed at. */
     shown: SettingsPage,
+    /** A row that is no page, by its name and a line about it: shown instead of [shown]. */
+    action: Pair<String, String>?,
     values: SetupPageValues,
     live: AdvancedSetupLive,
     content: @Composable () -> Unit,
@@ -104,12 +106,16 @@ internal fun ZSettingsSplit(
                     .then(if (RemoteInput.isTelevision) Modifier.nuvioBlockFocus() else Modifier),
             ) {
                 AnimatedContent(
-                    targetState = shown,
+                    targetState = shown to action,
                     transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
                     label = "settings_picture",
-                ) { page ->
+                ) { (page, pointed) ->
                     val picture = zPictureFor(page)
-                    if (picture != null) ZPictureView(picture, values, live, large = true) else ZPageCaption(page)
+                    when {
+                        pointed != null -> ZPageCaption(pointed.first, pointed.second)
+                        picture != null -> ZPictureView(picture, values, live, large = true)
+                        else -> ZPageCaption(zPageTitle(page), zPageLine(page)?.let { stringResource(it) })
+                    }
                 }
             }
             Box(
@@ -125,7 +131,7 @@ internal fun ZSettingsSplit(
 
 /** For a page with nothing to draw: its name, and what it is for. */
 @Composable
-private fun ZPageCaption(page: SettingsPage) {
+private fun ZPageCaption(title: String, line: String?) {
     val tokens = MaterialTheme.nuvio
     Column(
         Modifier.fillMaxSize().padding(horizontal = 48.dp),
@@ -133,15 +139,15 @@ private fun ZPageCaption(page: SettingsPage) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            zPageTitle(page),
+            title,
             style = MaterialTheme.typography.headlineMedium,
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
-        zPageLine(page)?.let {
+        line?.let {
             Text(
-                stringResource(it),
+                it,
                 style = MaterialTheme.typography.bodyLarge,
                 color = tokens.colors.textSecondary,
                 textAlign = TextAlign.Center,

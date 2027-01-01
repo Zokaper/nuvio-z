@@ -593,7 +593,7 @@ internal fun SetupLinkRow(title: String, modifier: Modifier = Modifier, onClick:
 
 /** A row that opens a list: what it is, what for, and the answer now. */
 @Composable
-internal fun SetupValueRow(title: String, detail: String, value: String, onClick: () -> Unit) {
+internal fun SetupValueRow(title: String, detail: String?, value: String, onClick: () -> Unit) {
     SetupRow(onClick = onClick, title = title, detail = detail) {
         Text(
             value,

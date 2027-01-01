@@ -1,5 +1,11 @@
 Last updated: 2027-01-01
 
+## New Settings, Advanced Setup removed (2027-01-01, in progress)
+
+On `claude/simpler-setup`, local only. The state, what is untested and what is left are in
+`Nuvio Z/HANDOFF-new-settings.md` (the folder above this repository). The last commit is WIP: its change to
+`SettingsComponents.kt` has not been compiled.
+
 ## First setup is seven pages (2027-01-01, branch `claude/simpler-setup`, not pushed)
 
 Approved by the maintainer after a mock-up (`Nuvio Z/PLAN-simpler-setup.md`, `PLAN-simpler-setup-mockup.html`): **Sources, Playback mode, Downloads, Language, Social, Colour, Done.** No Welcome page; the X on page 1 skips.

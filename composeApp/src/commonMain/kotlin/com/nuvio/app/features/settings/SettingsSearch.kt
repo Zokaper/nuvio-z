@@ -1453,6 +1453,10 @@ private fun settingsSearchResults(
 
     return entries.filter { entry ->
         terms.all { term -> entry.searchableText.contains(term) }
+    }.sortedByDescending { entry ->
+        // Nuvio Z: what is called that, before what only mentions it.
+        val title = entry.title.lowercase()
+        terms.all(title::contains)
     }
 }
 

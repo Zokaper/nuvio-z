@@ -938,7 +938,7 @@
     <string name="settings_poster_description">Tune card width and corner radius.</string>
     <string name="settings_poster_hide_labels">Hide labels</string>
     <string name="settings_poster_always_show_landscape_clearlogo">Always backdrop with logo for landscape posters</string>
-    <string name="settings_poster_show_library_badge">Show \"In library\" badge</string>
+    <string name="settings_poster_show_library_badge">Show "In library" badge</string>
     <string name="settings_poster_landscape_mode">Landscape Posters</string>
     <string name="settings_poster_live_preview">Live Preview</string>
     <string name="settings_poster_option_with_value">%1$s (%2$s)</string>
@@ -2685,7 +2685,7 @@
     <string name="cloud_library_playback_disabled">Cloud library is disabled.</string>
     <!-- IntroDB settings -->
     <string name="settings_playback_introdb_invalid_api_key">Invalid API Key or connection failed</string>
-    <string name="addons_manifest_missing_field">Manifest missing \"%1$s\"</string>
+    <string name="addons_manifest_missing_field">Manifest missing "%1$s"</string>
     <string name="collections_editor_tmdb_collection_title_format">TMDB Collection %1$s</string>
     <string name="collections_editor_tmdb_director_title_format">TMDB Director %1$s</string>
     <string name="collections_editor_tmdb_discover_title">TMDB Discover</string>
@@ -4527,7 +4527,7 @@
     <string name="zset_connected">Connected</string>
     <string name="zset_connect">Connect</string>
     <string name="zset_external_player">Another player app</string>
-    <string name="zset_same_kind">Needs "Play next episode automatically" in Skipping and controls.</string>
+    <string name="zset_same_kind">Needs "Auto-play Next Episode" in Skipping and controls.</string>
     <string name="zset_about_line">Version, updates and the small print</string>
     <string name="zset_account_line">Who is watching, and how you are signed in</string>
     <string name="zset_sources_other_torbox">Use another TorBox account or key</string>
@@ -4546,7 +4546,7 @@
     <string name="zset_choosing_line">Which file plays, and what happens when it stalls</string>
     <string name="zset_engine_line">The player itself, and playing in another app</string>
     <string name="zset_buffering_line">How much is loaded ahead</string>
-    <string name="zset_sound_line">Channels and volume</string>
+    <string name="zset_sound_line">Audio delay, and fewer channels</string>
     <string name="zset_subtitle_loading_line">Which subtitles are loaded, and how they are matched</string>
     <string name="zset_skip_times_line">Where intro and credit times come from</string>
     <string name="zset_tmdb_line">Where pictures, details and scores come from</string>
@@ -4557,4 +4557,7 @@
     <string name="zset_home_line">What is on Home, and in which order</string>
     <string name="zset_cw_line">What comes next, and in which order</string>
     <string name="zset_parts_line">Hide what you do not use, and move the rest</string>
+    <string name="zset_sub_exact_size">Exact size</string>
+    <string name="zset_remote_order">To move one, press right until the three lines are selected, press OK, then up or down.</string>
+    <string name="zset_whatsnew_line">What changed in each version</string>
 </resources>

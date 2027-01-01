@@ -63,7 +63,7 @@ internal fun SubtitleAppearanceSettings(
             )
             SettingsGroupDivider(isTablet)
             SettingsSliderRow(
-                title = stringResource(Res.string.settings_playback_subtitle_size),
+                title = stringResource(if (moreOnly) Res.string.zset_sub_exact_size else Res.string.settings_playback_subtitle_size),
                 value = style.fontSizeSp,
                 valueText = { stringResource(Res.string.compose_player_font_size_value, it) },
                 valueRange = subtitleFontSizeRangeSp, step = 2, isTablet = isTablet, enabled = enabled,

@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.features.player.DeviceLanguagePreferences
 import com.nuvio.app.features.language.LanguagePreferencesRepository
+import com.nuvio.app.features.setup.SetupParagraph
 import com.nuvio.app.features.setup.SetupSourcesController
 import com.nuvio.app.features.setup.SetupSourcesMode
 import com.nuvio.app.features.setup.rememberAdvancedSetupLive
@@ -87,6 +88,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 private val SettingsSearchRevealThreshold = 28.dp
 private const val SettingsSearchRevealAnimationMillis = 240L
@@ -324,6 +327,7 @@ fun SettingsScreen(
         val wide = maxWidth >= 960.dp || RemoteInput.isTelevision
         // Which row of the first page the picture beside it is of.
         var pointedName by rememberSaveable { mutableStateOf(SettingsPage.ContentDiscovery.name) }
+        var pointedAction by remember { mutableStateOf<Pair<String, String>?>(null) }
 
         LaunchedEffect(page, currentPage) {
             if (page.name != currentPage) {
@@ -378,7 +382,11 @@ fun SettingsScreen(
                 backPage = backPage,
                 onBack = ::goBack,
                 pages = pages,
-                onPoint = { pointedName = it.name },
+                onPoint = {
+                    pointedName = it.name
+                    pointedAction = null
+                },
+                onPointAction = { title, line -> pointedAction = title to line },
                 topChromePadding = topChromePadding,
                 scrollToTopRequests = scrollToTopRequests,
                 opensInPlace = onExternalBack == null,
@@ -415,7 +423,7 @@ fun SettingsScreen(
         }
         if (wide) {
             val shown = if (page == SettingsPage.Root) settingsPageNamed(pointedName) else page
-            ZSettingsSplit(shown = shown, values = values, live = live, content = list)
+            ZSettingsSplit(shown = shown, action = pointedAction.takeIf { page == SettingsPage.Root }, values = values, live = live, content = list)
         } else {
             list()
         }
@@ -435,6 +443,7 @@ private fun MobileSettingsScreen(
     onBack: () -> Unit,
     pages: ZPageScope,
     onPoint: (SettingsPage) -> Unit,
+    onPointAction: (String, String) -> Unit,
     topChromePadding: Dp? = null,
     scrollToTopRequests: Flow<Unit>,
     /** The page is drawn over the tab, so no system bar carries its title and Back. */
@@ -590,6 +599,7 @@ private fun MobileSettingsScreen(
                             actions = ZRootActions(
                                 open = onPageChange,
                                 onPoint = onPoint,
+                                onPointAction = onPointAction,
                                 onWhatsNew = onWhatsNewClick,
                                 onRunSetupAgain = onRunSetupAgainClick,
                             ),
@@ -641,6 +651,7 @@ private fun MobileSettingsScreen(
                 )
                 SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
                 SettingsPage.HomeRows -> {
+                    if (pages.isTelevision) item(key = "z-remote-order") { SetupParagraph(stringResource(Res.string.zset_remote_order)) }
                     // A TV has no banner to pick rows for.
                     if (!pages.isTelevision) {
                         homescreenSettingsContent(
@@ -661,11 +672,14 @@ private fun MobileSettingsScreen(
                         catalogErrorMessage = homescreenCatalogErrorMessage,
                     )
                 }
-                SettingsPage.PageParts -> metaScreenSettingsContent(
+                SettingsPage.PageParts -> {
+                    if (pages.isTelevision) item(key = "z-remote-order") { SetupParagraph(stringResource(Res.string.zset_remote_order)) }
+                    metaScreenSettingsContent(
                     isTablet = false,
                     uiState = metaScreenSettingsUiState,
                     partsOnly = true,
-                )
+                    )
+                }
                 SettingsPage.Navigation -> zNavigationSettingsContent(isTablet = isTabletLayout)
                 SettingsPage.About -> zAboutSettingsContent(
                     isTablet = false,

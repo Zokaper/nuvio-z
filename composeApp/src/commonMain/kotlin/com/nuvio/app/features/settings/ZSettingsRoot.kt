@@ -96,6 +96,8 @@ internal class ZRootActions(
     val open: (SettingsPage) -> Unit,
     /** The row that is pointed at, by the remote or the mouse: the picture beside the list follows it. */
     val onPoint: (SettingsPage) -> Unit,
+    /** The same for a row that does something itself: its name and a line about it. */
+    val onPointAction: (title: String, line: String) -> Unit,
     val onWhatsNew: (() -> Unit)?,
     val onRunSetupAgain: (() -> Unit)?,
 )
@@ -172,16 +174,22 @@ internal fun LazyListScope.zSettingsRootContent(values: SetupPageValues, live: A
                 ZRootRow(SettingsPage.KeepNuvioWorking, actions, until)
             }
             ZRootRow(SettingsPage.ThisDevice, actions)
-            actions.onRunSetupAgain?.let { ZRootRow(stringResource(Res.string.zset_again), onClick = it) }
+            actions.onRunSetupAgain?.let {
+                ZActionRow(stringResource(Res.string.zset_again), stringResource(Res.string.zsettings_run_initial_setup_description), actions, onClick = it)
+            }
             actions.onWhatsNew?.let {
-                ZRootRow(
+                ZActionRow(
                     stringResource(Res.string.whats_new_title),
+                    stringResource(Res.string.zset_whatsnew_line),
+                    actions,
                     value = if (news) null else AppVersionPolicy.displayVersionName,
                     badge = news,
                     onClick = it,
                 )
             }
-            ZRootRow(stringResource(Res.string.report_title)) { ProblemReports.open(ReportOrigin.Settings) }
+            ZActionRow(stringResource(Res.string.report_title), stringResource(Res.string.report_settings_description), actions) {
+                ProblemReports.open(ReportOrigin.Settings)
+            }
             ZRootRow(SettingsPage.About, actions)
         }
     }
@@ -235,6 +243,22 @@ private fun ZRootGroup(title: StringResource, rows: @Composable ColumnScope.() -
     SettingsSection(title = stringResource(title), isTablet = false) {
         SettingsGroup(isTablet = false, content = rows)
     }
+}
+
+@Composable
+private fun ZActionRow(
+    title: String,
+    line: String,
+    actions: ZRootActions,
+    value: String? = null,
+    badge: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val hovered by interactions.collectIsHoveredAsState()
+    LaunchedEffect(focused, hovered) { if (focused || hovered) actions.onPointAction(title, line) }
+    ZRootRow(title, value, badge = badge, interactions = interactions, onClick = onClick)
 }
 
 @Composable
