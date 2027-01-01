@@ -310,6 +310,9 @@ object ProfileRepository {
             avatarUrl = avatarUrl,
         )
 
+        // Nuvio Z: an account gets these from the server.
+        if (authState.isAnonymous && !usesPrimaryAddons) AddonRepository.startGuestProfile(nextIndex)
+
         when {
             pushProfiles(allPayloads) -> ProfileCreationResult.Created
             AuthRepository.state.value != authState -> ProfileCreationResult.SignInRequired

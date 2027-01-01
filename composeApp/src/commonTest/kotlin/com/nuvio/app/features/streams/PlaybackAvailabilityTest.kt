@@ -54,6 +54,16 @@ class PlaybackAvailabilityTest {
         ))
     }
 
+    @Test
+    fun `nothing is set up only when no addon could play anything`() {
+        assertTrue(noAddonPlays(emptyList()))
+        assertTrue(noAddonPlays(listOf(addon(resource = "catalog"), addon(resource = "subtitles"))))
+        assertFalse(noAddonPlays(listOf(addon(resource = "catalog"), addon())))
+        // Switched off, or not heard from yet: there is a source, and setting up another is not the answer.
+        assertFalse(noAddonPlays(listOf(addon().copy(enabled = false))))
+        assertFalse(noAddonPlays(listOf(addon().copy(manifest = null))))
+    }
+
     private fun available(
         addons: List<ManagedAddon> = emptyList(),
         plugins: PluginsUiState = PluginsUiState(),
