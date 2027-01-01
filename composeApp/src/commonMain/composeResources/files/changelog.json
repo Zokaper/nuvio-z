@@ -19,13 +19,13 @@
       "image": "unhappy-paths-hero.jpg",
       "ships": {
         "android": {
-          "version": "1.1.0-z1",
-          "serial": 135,
+          "version": "1.1.0-z2",
+          "serial": 136,
           "date": "2026-12-30"
         },
         "ios": {
-          "version": "1.1.0-z1",
-          "serial": 135,
+          "version": "1.1.0-z2",
+          "serial": 136,
           "date": "2026-12-30"
         },
         "desktop": {
