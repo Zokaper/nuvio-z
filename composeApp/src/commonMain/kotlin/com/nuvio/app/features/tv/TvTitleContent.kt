@@ -1,6 +1,7 @@
 package com.nuvio.app.features.tv
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -79,6 +81,10 @@ internal class TvTitleContent(
     val season: Int?,
     /** "S1 E3 is next". */
     val nextLine: String?,
+    /** The episode Play goes on with, once the series has been started. */
+    val going: MetaVideo?,
+    val seasonCount: String?,
+    private val episodeCounts: Map<Int, Int>,
     private val seasonNames: Map<Int, String>,
     private val startEpisodes: (Int) -> String?,
     val hidesStory: (MetaVideo) -> Boolean,
@@ -86,6 +92,7 @@ internal class TvTitleContent(
 ) {
     fun seasonLabel(season: Int): String = seasonNames[season].orEmpty()
     fun startEpisode(season: Int): String? = startEpisodes(season)
+    fun episodeCount(season: Int): Int = episodeCounts[season] ?: 0
     var onEpisodeOptions: (MetaVideo) -> Unit by holder::onOptions
 }
 
@@ -170,9 +177,9 @@ internal fun rememberTvTitleContent(
         name = meta.name,
         logo = meta.logo,
         facts = if (!story) emptyList() else if (series) {
-            listOfNotNull(seasonCount, meta.genres.take(2).joinToString(", ").ifBlank { null }, formatMetaReleaseLineForDetails(meta))
+            listOfNotNull(formatMetaReleaseLineForDetails(meta), seasonCount, tvGenres(meta.genres))
         } else {
-            listOfNotNull(formatMetaReleaseLineForDetails(meta), formatRuntimeForDisplay(meta.runtime), meta.genres.take(2).joinToString(", ").ifBlank { null })
+            listOfNotNull(formatMetaReleaseLineForDetails(meta), formatRuntimeForDisplay(meta.runtime), tvGenres(meta.genres))
         },
         age = meta.ageRating.takeIf { story },
         imdb = tvImdb(meta.imdbRating).takeIf { story && showImdb },
@@ -215,23 +222,15 @@ internal fun rememberTvTitleContent(
                         key = episode.id,
                         onOpen = { onPlayEpisode(episode) },
                         onHold = { holder.onOptions(episode) },
-                        stage = TvStage(
-                            name = meta.name,
-                            logo = meta.logo,
-                            episode = title,
-                            facts = listOfNotNull(
-                                localizedSeasonEpisodeCode(episode.season, episode.episode),
-                                episode.runtime?.takeIf { it > 0 }?.let(::formatRuntimeFromMinutes),
-                                episode.released?.let(::formatReleaseDateForDisplay),
-                            ),
-                            imdb = score?.let { tvImdb(it.toString()) },
-                            story = episode.overview.takeUnless { hides(episode) },
-                            picture = stage.picture,
-                        ),
                     ) { selected ->
-                        TvEpisodeCard(
+                        TvEpisodeLine(
                             episode = episode,
                             title = title,
+                            facts = listOfNotNull(
+                                episode.runtime?.takeIf { it > 0 }?.let(::formatRuntimeFromMinutes),
+                                episode.released?.let(::formatReleaseDateForDisplay),
+                                score?.let { tvImdb(it.toString()) }?.let { "$it IMDb" },
+                            ),
                             image = episode.thumbnail ?: meta.background ?: meta.poster,
                             hidden = hides(episode),
                             watched = watched,
@@ -248,9 +247,9 @@ internal fun rememberTvTitleContent(
                             selection.group = upcoming.toString()
                             selection.cards[EPISODES] = start(upcoming).orEmpty()
                         },
-                    ) { selected -> TvNextSeasonCard(grouped[upcoming]?.firstOrNull()?.thumbnail ?: meta.background, titles.next, seasonNames[upcoming].orEmpty(), selected) }
+                    ) { selected -> TvNextSeasonLine(grouped[upcoming]?.firstOrNull()?.thumbnail ?: meta.background, titles.next, seasonNames[upcoming].orEmpty(), selected) }
                 }
-                TvPageRow(EPISODES, titles.episodes, WideWidth, cards + listOfNotNull(last), startCard = start(open), below = 24.dp)
+                TvPageRow(EPISODES, titles.episodes, WideWidth, cards + listOfNotNull(last), startCard = start(open))
             }
             MetaScreenSectionKey.DOWNLOADS -> TvPageRow(
                 key.name, titles.downloads, WideWidth,
@@ -329,6 +328,11 @@ internal fun rememberTvTitleContent(
         }?.takeIf { it.cards.isNotEmpty() }
     }
     val nextCode = nextEpisode?.let { localizedSeasonEpisodeCode(it.season, it.episode) }
+    val first = seasons.firstOrNull { it > 0 }?.let { grouped[it]?.firstOrNull() }
+    val going = nextEpisode?.takeIf { next ->
+        val begun = progressByVideoId[buildPlaybackVideoId(meta.id, next.season, next.episode, next.id)]?.let { it.lastPositionMs > 0L && !it.isCompleted } == true
+        series && (begun || next.id != first?.id) && !hides(next)
+    }
     return TvTitleContent(
         selection = selection,
         stage = stage,
@@ -340,6 +344,9 @@ internal fun rememberTvTitleContent(
         seasons = seasons,
         season = season,
         nextLine = nextCode?.let { stringResource(Res.string.ztv_is_next, it) },
+        going = going,
+        seasonCount = seasonCount,
+        episodeCounts = grouped.mapValues { it.value.size },
         seasonNames = seasonNames,
         startEpisodes = ::start,
         hidesStory = hides,
@@ -479,54 +486,70 @@ private fun TvWidePicture(
     }
 }
 
+/** An episode as a line: its picture, its name and what happens in it. */
 @Composable
-private fun TvEpisodeCard(
+private fun TvEpisodeLine(
     episode: MetaVideo,
     title: String,
+    facts: List<String>,
     image: String?,
     hidden: Boolean,
     watched: Boolean,
     rewatched: Boolean,
     progress: Float?,
     selected: Boolean,
+) = TvLine(
+    selected = selected,
+    name = episode.episode?.let { "$it. $title" } ?: title,
+    facts = facts,
+    story = episode.overview.takeUnless { hidden },
 ) {
-    Column {
-        TvWidePicture(image, selected, hidden = hidden) {
-            if (watched) TvTick(Modifier.align(Alignment.TopEnd).padding(6.dp))
-            if (rewatched) {
-                Text(
-                    text = stringResource(Res.string.episode_cd_rewatched),
-                    modifier = Modifier.align(Alignment.TopStart).padding(9.dp).background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                )
-            } else {
-                EpisodeAvailabilityBadge(episode, Modifier.align(Alignment.TopStart).padding(9.dp))
-            }
-            progress?.let {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = 0.28f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(it).background(Color.White))
-                }
+    TvWidePicture(image, selected = false, hidden = hidden) {
+        if (watched) TvTick(Modifier.align(Alignment.TopEnd).padding(5.dp))
+        if (rewatched) {
+            Text(
+                text = stringResource(Res.string.episode_cd_rewatched),
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+            )
+        } else {
+            EpisodeAvailabilityBadge(episode, Modifier.align(Alignment.TopStart).padding(8.dp))
+        }
+        progress?.let {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.32f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(it).background(Color.White))
             }
         }
-        TvCardNames(
-            name = episode.episode?.let { "$it. $title" } ?: title,
-            line = if (selected) stringResource(Res.string.ztv_hold_ok) else null,
-            selected = selected,
-        )
     }
 }
 
 @Composable
-private fun TvNextSeasonCard(image: String?, next: String, season: String, selected: Boolean) {
-    TvWidePicture(image, selected) {
-        Column(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(next, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp), color = Color(0xFFD0D4D7))
-            Text(season, style = MaterialTheme.typography.titleMedium.copy(fontSize = 21.sp, fontWeight = FontWeight.SemiBold), color = Color.White)
+private fun TvNextSeasonLine(image: String?, next: String, season: String, selected: Boolean) =
+    TvLine(selected, name = season, facts = listOf(next), story = null) { TvWidePicture(image, selected = false) }
+
+@Composable
+private fun TvLine(selected: Boolean, name: String, facts: List<String>, story: String?, picture: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (selected) Modifier.background(Color.White.copy(alpha = 0.13f), shape).border(2.5.dp, Color.White, shape) else Modifier)
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(25.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(220.dp)) { picture() }
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = if (selected) 1f else 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (facts.isNotEmpty()) {
+                Row(Modifier.padding(top = 1.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    facts.forEach { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp), color = Color.White.copy(alpha = 0.58f), maxLines = 1) }
+                }
+            }
+            story?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                Text(it, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.5.sp, lineHeight = 23.5.sp), color = Color.White.copy(alpha = if (selected) 0.86f else 0.66f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

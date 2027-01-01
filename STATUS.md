@@ -1,5 +1,12 @@
 Last updated: 2027-01-01
 
+## The title page on a TV, drawn again (2027-01-02, branch `claude/simpler-setup`)
+
+The maintainer found the first one cheap. Direction A of `Nuvio Z/mockups-tv-title-page-d2` was chosen: the picture fills the screen, and a menu of words
+leads to Episodes (seasons at the left, a list with stories at the right), More like this and Trailers. Cast, comments, studios, downloads and facts are
+"Cast and details", the first line of More, as asked. Nothing on the first screen scrolls. The page's dark is taken from its picture (`TvTitleLook.kt`, `tvTint`).
+What the next section says about the title page's look is history; its notes on Back, sources and what is left out still hold.
+
 ## Film, series and Search pages for a TV (2027-01-01, branch `claude/simpler-setup`, not pushed)
 
 Asked for by the maintainer after scored design rounds. Mock-ups and every score: `Nuvio Z/mockups-tv-title-page-d1` (12.5 of 15) and `mockups-tv-search-d1` (11.5 three rounds in a row; stopped there).

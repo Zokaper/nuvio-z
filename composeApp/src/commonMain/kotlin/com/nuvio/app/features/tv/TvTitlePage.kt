@@ -1,28 +1,25 @@
 package com.nuvio.app.features.tv
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
@@ -44,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -161,9 +157,8 @@ internal fun TvTitleRoute(
 }
 
 /**
- * Nuvio Z: a film's or series' page on a TV. The title and its buttons stay where they are, the rows
- * come up under them one at a time, and everything that is not needed at first is behind "More".
- * Opening the page and pressing OK plays it.
+ * Nuvio Z: a film's or series' page on a TV. The picture fills it, and a short menu of words leads to
+ * the episodes, similar titles and trailers, each on a screen of their own; the rest is behind "More". Nothing here scrolls. Opening the page and pressing OK plays it.
  */
 @Composable
 internal fun TvTitlePage(
@@ -208,11 +203,19 @@ internal fun TvTitlePage(
         ),
     )
 
+    fun openScreen(screen: TvTitleScreen) {
+        rows.firstOrNull { tvTitleScreenOf(it.key) == screen }?.let { selection.place = it.key }
+    }
+
     fun openMore() = panel.show(
         TvPanel(
             title = meta.name,
             line = content.nextLine,
             items = buildList {
+                if (rows.any { tvTitleScreenOf(it.key) == TvTitleScreen.Details }) {
+                    val cast = rows.any { it.key == MetaScreenSectionKey.CAST.name }
+                    add(TvPanelItem(if (cast) resources.castAndDetails else resources.about, Icons.Rounded.Info) { openScreen(TvTitleScreen.Details) })
+                }
                 actions.onChooseSource?.takeUnless { setUp }?.let { add(TvPanelItem(resources.chooseSource, Icons.AutoMirrored.Rounded.PlaylistPlay, onPick = it)) }
                 actions.onStartOver?.let { add(TvPanelItem(if (series) resources.startEpisodeOver else resources.startOver, Icons.Rounded.RestartAlt, onPick = it)) }
                 add(TvPanelItem(actions.download.label, Icons.Rounded.Download, onPick = actions.download.onClick))
@@ -276,6 +279,7 @@ internal fun TvTitlePage(
     val buttons = buildList {
         add(
             TvTitleButton(
+                key = PLAY,
                 label = if (setUp) stringResource(Res.string.zhome_no_source_action) else actions.playLabel,
                 icon = Icons.Rounded.PlayArrow,
                 note = actions.minutesLeft?.let { stringResource(Res.string.download_library_minutes_left, it) }?.takeUnless { setUp },
@@ -284,9 +288,24 @@ internal fun TvTitlePage(
                 onOpen = onPlay,
             ),
         )
-        actions.onTrailer?.let { add(TvTitleButton(resources.trailer, Icons.Rounded.Movie, onOpen = it)) }
+        fun screen(screen: TvTitleScreen, label: String, icon: ImageVector, note: String? = null) =
+            add(TvTitleButton(screen.name, label, icon, note) { openScreen(screen) })
+        rows.firstOrNull { it.key == EPISODES }?.let {
+            screen(TvTitleScreen.Episodes, it.title, Icons.AutoMirrored.Rounded.FormatListBulleted, content.seasonCount)
+        }
+        // A collection alone goes by its own name.
+        rows.filter { tvTitleScreenOf(it.key) == TvTitleScreen.Similar }
+            .let { similar -> similar.firstOrNull { it.key == MetaScreenSectionKey.MORE_LIKE_THIS.name } ?: similar.firstOrNull() }
+            ?.let { screen(TvTitleScreen.Similar, it.title, Icons.Rounded.AutoAwesomeMotion) }
+        val trailers = rows.firstOrNull { tvTitleScreenOf(it.key) == TvTitleScreen.Trailers }
+        if (trailers != null) {
+            screen(TvTitleScreen.Trailers, trailers.title, Icons.Rounded.Movie)
+        } else {
+            actions.onTrailer?.let { add(TvTitleButton(TvTitleScreen.Trailers.name, resources.trailer, Icons.Rounded.Movie, onOpen = it)) }
+        }
         add(
             TvTitleButton(
+                key = "library",
                 label = if (actions.isSaved) resources.inLibrary else resources.library,
                 icon = if (actions.isSaved) Icons.Rounded.Check else Icons.Rounded.Add,
                 onHold = actions.onSaveLists,
@@ -296,30 +315,38 @@ internal fun TvTitlePage(
         if (!series) {
             add(
                 TvTitleButton(
+                    key = "watched",
                     label = if (watchedAll) resources.watched else resources.watch,
                     icon = if (watchedAll) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
                     onOpen = actions.onWatched,
                 ),
             )
         }
-        add(TvTitleButton(resources.more, Icons.Rounded.MoreHoriz, onOpen = ::openMore))
+        add(TvTitleButton(MORE, resources.more, Icons.Rounded.MoreHoriz, onOpen = ::openMore))
     }
 
-    val episodeRow = rows.indexOfFirst { it.key == EPISODES }
-    val onTabs = selection.place == TABS && episodeRow >= 0 && content.seasons.size > 1
-    val rowAt = when {
-        onTabs -> episodeRow
-        else -> rows.indexOfFirst { it.key == selection.place }
+    val onTabs = selection.place == TABS && content.seasons.size > 1
+    val screen = when (selection.place) {
+        TABS -> TvTitleScreen.Episodes
+        else -> rows.firstOrNull { it.key == selection.place }?.let { tvTitleScreenOf(it.key) } ?: TvTitleScreen.Menu
     }
-    val onRows = rowAt >= 0
-    val story = if (content.showStory) meta.description?.trim().orEmpty() else ""
-    val cut = rememberCutStory(story, StoryWidth, resources.readAll)
+    val going = content.going
+    val ownStory = if (content.showStory) meta.description?.trim().orEmpty() else ""
+    val goingStory = going?.overview?.trim()?.takeIf { it.isNotEmpty() }
+    val story = goingStory ?: ownStory
+    val storyLines = if (going != null) 2 else 3
+    // With an episode's story on the page, the series' own is behind it.
+    val alwaysMore = goingStory != null && ownStory.isNotEmpty()
+    val cut = rememberCutStory(story, StoryWidth, resources.readAll, storyLines, alwaysMore)
     val onStory = selection.place == STORY && cut.isCut
+    val buttonAt = buttons.indexOfFirst { it.key == selection.cards[BUTTONS] }.coerceAtLeast(0)
+    val goingName = going?.let { listOfNotNull(localizedSeasonEpisodeCode(it.season, it.episode), localizedEpisodeTitle(it.title, it.episode) ?: it.title).joinToString("  ") }
 
-    fun toButtons() {
+    fun toMenu() {
+        // On the line that leads to where the remote was.
+        if (screen != TvTitleScreen.Menu) selection.cards[BUTTONS] = if (screen == TvTitleScreen.Details) MORE else screen.name
         selection.place = BUTTONS
-        selection.button = 0
-        // The row waits on the episode that is next again.
+        // The list waits on the episode that is next again.
         selection.group = null
         selection.cards.remove(EPISODES)
     }
@@ -330,133 +357,169 @@ internal fun TvTitlePage(
         selection.cards[EPISODES] = content.startEpisode(season).orEmpty()
     }
 
-    fun readStory() = panel.show(TvPanel(title = meta.name, text = story, reading = true))
+    fun readStory() = panel.show(
+        TvPanel(
+            title = meta.name,
+            text = if (goingStory != null) listOf(ownStory, goingName.orEmpty() + "\n" + goingStory).filter { it.isNotBlank() }.joinToString("\n\n") else story,
+            reading = true,
+        ),
+    )
 
-    BoxWithConstraints(
+    Box(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .tvSelfDriven(requester, RemoteSurface.Page, { focused = it }) { key ->
                 if (panel.onKey(key)) return@tvSelfDriven true
-                if (onStory) {
-                    when (key) {
+                when {
+                    onStory -> when (key) {
                         TvKey.Open -> readStory()
                         TvKey.Down, TvKey.Back -> selection.place = BUTTONS
                         TvKey.Up -> RemoteInput.enterTopBar()
                         else -> Unit
                     }
-                    return@tvSelfDriven true
-                }
-                if (onTabs) {
-                    val at = content.seasons.indexOf(content.season)
-                    when (key) {
-                        TvKey.Left -> if (at > 0) openSeason(content.seasons[at - 1])
-                        TvKey.Right -> if (at < content.seasons.lastIndex) openSeason(content.seasons[at + 1])
-                        TvKey.Down, TvKey.Open -> selection.place = EPISODES
-                        TvKey.Hold -> content.season?.let(episodes.onSeasonOptions)
-                        TvKey.Up, TvKey.Back -> toButtons()
+                    screen == TvTitleScreen.Menu -> {
+                        val button = buttons[buttonAt]
+                        when (key) {
+                            TvKey.Up -> when {
+                                buttonAt > 0 -> selection.cards[BUTTONS] = buttons[buttonAt - 1].key
+                                cut.isCut -> selection.place = STORY
+                                else -> RemoteInput.enterTopBar()
+                            }
+                            TvKey.Down -> buttons.getOrNull(buttonAt + 1)?.let { selection.cards[BUTTONS] = it.key }
+                            TvKey.Open -> if (button.enabled) {
+                                selection.cards[BUTTONS] = button.key
+                                button.onOpen()
+                            }
+                            TvKey.Hold -> button.onHold?.invoke()
+                            TvKey.Left, TvKey.Right -> Unit
+                            TvKey.Back -> return@tvSelfDriven false
+                        }
                     }
-                    return@tvSelfDriven true
-                }
-                if (!onRows) {
-                    val at = selection.button.coerceIn(0, buttons.lastIndex)
-                    when (key) {
-                        TvKey.Left -> selection.button = (at - 1).coerceAtLeast(0)
-                        TvKey.Right -> selection.button = (at + 1).coerceAtMost(buttons.lastIndex)
-                        TvKey.Up -> if (cut.isCut) selection.place = STORY else RemoteInput.enterTopBar()
-                        TvKey.Down -> rows.firstOrNull()?.let { selection.place = it.key }
-                        TvKey.Open -> if (buttons[at].enabled) buttons[at].onOpen()
-                        TvKey.Hold -> buttons[at].onHold?.invoke()
-                        TvKey.Back -> if (at > 0) selection.button = 0 else return@tvSelfDriven false
+                    onTabs -> {
+                        val at = content.seasons.indexOf(content.season)
+                        when (key) {
+                            TvKey.Up -> if (at > 0) openSeason(content.seasons[at - 1])
+                            TvKey.Down -> if (at < content.seasons.lastIndex) openSeason(content.seasons[at + 1])
+                            TvKey.Right, TvKey.Open -> selection.place = EPISODES
+                            TvKey.Hold -> content.season?.let(episodes.onSeasonOptions)
+                            TvKey.Left -> Unit
+                            TvKey.Back -> toMenu()
+                        }
                     }
-                    return@tvSelfDriven true
-                }
-                val row = rows[rowAt]
-                val card = row.cards.getOrNull(selection.cardIndex(row))
-                when (key) {
-                    TvKey.Left -> selection.move(row, -1)
-                    TvKey.Right -> selection.move(row, 1)
-                    TvKey.Down -> rows.getOrNull(rowAt + 1)?.let { selection.place = it.key }
-                    TvKey.Up -> when {
-                        row.key == EPISODES && content.seasons.size > 1 -> selection.place = TABS
-                        rowAt > 0 -> selection.place = rows[rowAt - 1].key
-                        else -> selection.place = BUTTONS
+                    else -> {
+                        val here = rows.filter { tvTitleScreenOf(it.key) == screen }
+                        val at = here.indexOfFirst { it.key == selection.place }
+                        val row = here.getOrNull(at)
+                        val card = row?.let { it.cards.getOrNull(selection.cardIndex(it)) }
+                        val list = screen == TvTitleScreen.Episodes
+                        when (key) {
+                            TvKey.Left -> if (!list) row?.let { selection.move(it, -1) } else if (content.seasons.size > 1) selection.place = TABS
+                            TvKey.Right -> if (!list) row?.let { selection.move(it, 1) }
+                            TvKey.Up -> if (list) row?.let { selection.move(it, -1) } else here.getOrNull(at - 1)?.let { selection.place = it.key }
+                            TvKey.Down -> if (list) row?.let { selection.move(it, 1) } else here.getOrNull(at + 1)?.let { selection.place = it.key }
+                            TvKey.Open -> card?.onOpen?.invoke()
+                            TvKey.Hold -> card?.onHold?.invoke()
+                            TvKey.Back -> toMenu()
+                        }
                     }
-                    TvKey.Open -> card?.onOpen?.invoke()
-                    TvKey.Hold -> card?.onHold?.invoke()
-                    TvKey.Back -> toButtons()
                 }
                 true
             },
     ) {
-        val card = rows.getOrNull(rowAt)?.let { row -> row.cards.getOrNull(selection.cardIndex(row)) }?.takeUnless { onTabs }
+        val card = rows.firstOrNull { it.key == selection.place }?.let { row -> row.cards.getOrNull(selection.cardIndex(row)) }
         val other = rememberPreviewStage(card?.preview)
         val stage = card?.stage ?: other ?: content.stage
-        TvPagePicture(stage.picture ?: content.stage.picture, maxWidth * 0.742f, dimmed = onRows)
+        val picture = stage.picture ?: content.stage.picture
+        val live = focused && panel.open == null
+        TvTitlePicture(picture, rememberTvPageTone(picture), screen)
 
-        TvStageText(
-            stage = stage,
-            Modifier.padding(start = Margin, top = 37.dp),
-            ratings = {
-                // Scores from several places take the one score's spot.
-                if (stage === content.stage && content.ratings.isNotEmpty()) RatingsRow(content.ratings, maxItems = 3, order = content.ratingOrder)
-            },
-            more = resources.readAll.takeIf { !onRows && stage === content.stage },
-            storySelected = onStory && focused && panel.open == null,
-            onStoryTap = { readStory() },
-        )
-        AnimatedVisibility(!onRows, Modifier.padding(start = Margin, top = 285.dp), fadeIn(tween(160)), fadeOut(tween(120)), label = "tv_title_buttons") {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                buttons.forEachIndexed { at, button ->
-                    TvPill(
-                        label = button.label,
-                        icon = button.icon,
-                        note = button.note,
-                        enabled = button.enabled,
-                        selected = at == selection.button.coerceIn(0, buttons.lastIndex) && !onStory && panel.open == null && focused,
-                        onTap = { selection.place = BUTTONS; selection.button = at; if (button.enabled) button.onOpen() },
+        Crossfade(screen, Modifier.fillMaxSize(), tween(200), label = "tv_title_screen") { shown ->
+            when (shown) {
+                TvTitleScreen.Menu -> Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.height(MenuTop - 18.dp).padding(start = Margin), contentAlignment = Alignment.BottomStart) {
+                        TvStageText(
+                            stage = content.stage,
+                            heading = goingName,
+                            story = story,
+                            lines = storyLines,
+                            ratings = {
+                                // Scores from several places take the one score's spot.
+                                if (content.ratings.isNotEmpty()) RatingsRow(content.ratings, maxItems = 3, order = content.ratingOrder)
+                            },
+                            more = resources.readAll,
+                            always = alwaysMore,
+                            storySelected = onStory && live,
+                            onStoryTap = { if (cut.isCut) readStory() },
+                        )
+                    }
+                    TvTitleMenu(
+                        buttons = buttons,
+                        selected = if (live && !onStory) buttonAt else -1,
+                        onTap = { button ->
+                            selection.place = BUTTONS
+                            selection.cards[BUTTONS] = button.key
+                            if (button.enabled) button.onOpen()
+                        },
+                        modifier = Modifier.padding(start = Margin - MenuInset, top = MenuTop),
                     )
+                    SocialRecommendedByLine(meta.id, Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = Margin).width(300.dp))
+                }
+                TvTitleScreen.Episodes -> Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(start = Margin, top = 55.dp).width(265.dp)) {
+                        TvLogo(content.stage, Modifier.width(250.dp).height(78.dp), small = true)
+                        TvSeasonList(
+                            content = content,
+                            selected = onTabs && live,
+                            onPick = { openSeason(it) },
+                            modifier = Modifier.padding(top = 32.dp).offset(x = -MenuInset).width(250.dp).height(MenuLine * 9),
+                        )
+                    }
+                    Text(
+                        text = stringResource(Res.string.ztv_hold_ok),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = Margin, bottom = 34.dp),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                        color = Color.White.copy(alpha = 0.5f),
+                    )
+                    rows.firstOrNull { it.key == EPISODES }?.let { row ->
+                        TvEpisodeList(
+                            row = row,
+                            at = selection.cardIndex(row),
+                            selected = live && !onTabs && screen == shown,
+                            onTap = { tapped ->
+                                selection.place = EPISODES
+                                selection.cards[EPISODES] = tapped.key
+                                tapped.onOpen()
+                            },
+                            modifier = Modifier.padding(start = 384.dp, end = Margin - 14.dp),
+                        )
+                    }
+                }
+                else -> Box(Modifier.fillMaxSize()) {
+                    TvStageText(stage, Modifier.padding(start = Margin, top = 52.dp), logoHeight = 88.dp)
+                    val here = rows.filter { tvTitleScreenOf(it.key) == shown }
+                    Box(Modifier.fillMaxSize().padding(top = RowsTop)) {
+                        TvPageRows(
+                            rows = here,
+                            selection = selection,
+                            rowAt = here.indexOfFirst { it.key == selection.place },
+                            start = Margin,
+                            end = Margin,
+                            cardSelected = live && screen == shown,
+                            onTap = { row, tapped ->
+                                selection.place = row.key
+                                selection.cards[row.key] = tapped.key
+                                tapped.onOpen()
+                            },
+                        )
+                    }
                 }
             }
         }
-        if (!onRows) {
-            SocialRecommendedByLine(meta.id, Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = Margin).width(300.dp))
-        }
-
-        val top by animateDpAsState(if (onRows) 310.dp else 372.dp, tween(240), label = "tv_title_rows_top")
-        Box(Modifier.offset(y = top).fillMaxWidth().height(maxHeight - 310.dp)) {
-            TvPageRows(
-                rows = rows,
-                selection = selection,
-                rowAt = rowAt,
-                start = Margin,
-                end = Margin,
-                cardSelected = onRows && !onTabs && panel.open == null && focused,
-                onTap = { row, tapped ->
-                    selection.place = row.key
-                    selection.cards[row.key] = tapped.key
-                    tapped.onOpen()
-                },
-                heading = { row ->
-                    if (row.key == EPISODES && content.seasons.isNotEmpty()) {
-                        TvSeasonTabs(content, selected = onTabs && focused && panel.open == null, onPick = { openSeason(it) })
-                    } else {
-                        TvRowTitle(row.title)
-                    }
-                },
-            )
-        }
-        val background = MaterialTheme.colorScheme.background
-        Box(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(42.dp)
-                .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background))),
-        )
         TvPanelHost(panel)
     }
-
     // A season opened from its last card, or a card that went away with its row.
     LaunchedEffect(rows.map { it.key }, selection.place) {
-        if (selection.place !in PLACES && rows.none { it.key == selection.place }) toButtons()
+        if (selection.place !in PLACES && rows.none { it.key == selection.place }) toMenu()
     }
 
     if (rateTitle) RatingSheet(media = ratingMedia, title = meta.name, state = rating, onDismiss = { rateTitle = false })
@@ -473,52 +536,44 @@ internal fun TvTitlePage(
     }
 }
 
-private class TvTitleButton(
-    val label: String,
-    val icon: ImageVector,
-    val note: String? = null,
-    val enabled: Boolean = true,
-    val onHold: (() -> Unit)? = null,
-    val onOpen: () -> Unit,
-)
-
-/** Name, facts and story at the top left of a TV page. */
+/** Name, facts and story on a title's page. */
 @Composable
 internal fun TvStageText(
     stage: TvStage,
     modifier: Modifier = Modifier,
-    width: Dp = StoryWidth,
+    logoHeight: Dp = 105.dp,
+    /** What [story] is about, when that is not the title itself. */
+    heading: String? = null,
+    story: String = stage.story?.trim().orEmpty(),
+    lines: Int = 3,
     ratings: @Composable () -> Unit = {},
     more: String? = null,
+    always: Boolean = false,
     storySelected: Boolean = false,
     onStoryTap: () -> Unit = {},
 ) {
     Column(modifier) {
-        val episode = stage.episode
-        if (episode == null) {
-            TvLogo(stage, Modifier.width(375.dp).height(105.dp))
-        } else {
-            TvLogo(stage, Modifier.width(212.dp).height(48.dp), small = true)
-            Box(Modifier.height(57.dp).width(780.dp), contentAlignment = Alignment.BottomStart) {
-                Text(
-                    text = episode,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        TvLogo(stage, Modifier.width(365.dp).height(logoHeight))
         Row(
-            Modifier.padding(top = 14.dp).height(26.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.padding(top = 18.dp).height(26.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TvFacts(stage.facts, stage.age, stage.imdb)
+            TvQuietFacts(stage.facts, stage.age, stage.imdb)
             ratings()
         }
-        stage.story?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            TvStory(it, width, more, storySelected, Modifier.padding(top = 9.dp).tvTap(onStoryTap))
+        heading?.let {
+            Text(
+                text = it,
+                modifier = Modifier.padding(top = 13.dp).width(StoryWidth),
+                style = TvStoryStyle.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (story.isNotEmpty()) {
+            TvStory(story, StoryWidth, more, storySelected, Modifier.padding(top = if (heading == null) 12.dp else 2.dp).tvTap(onStoryTap), lines, always)
         }
     }
 }
@@ -553,51 +608,6 @@ internal fun TvLogo(stage: TvStage, modifier: Modifier, small: Boolean = false) 
     }
 }
 
-@Composable
-private fun TvSeasonTabs(content: TvTitleContent, selected: Boolean, onPick: (Int) -> Unit) {
-    if (content.seasons.size == 1) return TvRowTitle(content.seasonLabel(content.seasons.first()))
-    val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val at = content.seasons.indexOf(content.season).coerceAtLeast(0)
-    LaunchedEffect(at) { list.animateScrollToItem((at - 2).coerceAtLeast(0)) }
-    androidx.compose.foundation.lazy.LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(6.dp), userScrollEnabled = false) {
-        items(content.seasons.size) { index ->
-            val season = content.seasons[index]
-            val open = season == content.season
-            TvTab(content.seasonLabel(season), open, selected && open) { onPick(season) }
-        }
-    }
-}
-
-@Composable
-internal fun TvTab(label: String, open: Boolean, selected: Boolean, onTap: () -> Unit) {
-    Box(
-        Modifier
-            .height(36.dp)
-            .background(
-                when {
-                    selected -> TvSelected
-                    open -> Color.White.copy(alpha = 0.13f)
-                    else -> Color.Transparent
-                },
-                androidx.compose.foundation.shape.CircleShape,
-            )
-            .tvTap(onTap)
-            .padding(horizontal = 15.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.5.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-            color = when {
-                selected -> TvOnSelected
-                open -> Color.White
-                else -> Color(0xFFA6ABB0)
-            },
-            maxLines = 1,
-        )
-    }
-}
-
 /** The page's texts, read once, because its panels are put together when a key is pressed. */
 private class TvTitleTexts(
     val play: String, val trailer: String, val library: String, val inLibrary: String, val watch: String, val watched: String,
@@ -606,6 +616,7 @@ private class TvTitleTexts(
     val wholeWatched: String, val wholeUnwatched: String, val askWatched: String, val askUnwatched: String,
     val markWatched: String, val markUnwatched: String, val upToWatched: String, val upToUnwatched: String,
     val rewatched: String, val notRewatched: String, val downloadEpisode: String, val cancel: String,
+    val castAndDetails: String, val about: String,
 )
 
 @Composable
@@ -638,10 +649,18 @@ private fun tvTitleTexts() = TvTitleTexts(
     notRewatched = stringResource(Res.string.episode_mark_not_rewatched),
     downloadEpisode = stringResource(Res.string.download_preset_episode),
     cancel = stringResource(Res.string.action_cancel),
+    castAndDetails = stringResource(Res.string.ztv_cast_and_details),
+    about = stringResource(Res.string.ztv_about),
 )
 
 internal val Margin = 60.dp
-internal val StoryWidth = 540.dp
+internal val StoryWidth = 480.dp
+
+/** Room for six lines under it, and for a logo, the facts and a story above. */
+private val MenuTop = 336.dp
+private val RowsTop = 322.dp
+private const val PLAY = "play"
+private const val MORE = "more"
 internal const val BUTTONS = "\u0000buttons"
 private const val STORY = "\u0000story"
 private const val TABS = "\u0000tabs"

@@ -271,24 +271,33 @@ internal fun TvSlowSources(modifier: Modifier) {
 
 /** Three lines, ending on a whole word. With [more], what is left out is offered behind that text. */
 @Composable
-internal fun TvStory(text: String, width: Dp, more: String?, selected: Boolean, modifier: Modifier = Modifier) {
+internal fun TvStory(
+    text: String,
+    width: Dp,
+    more: String?,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    lines: Int = STORY_LINES,
+    /** There is more to read even when all of this fits. */
+    always: Boolean = false,
+) {
     val style = TvStoryStyle
-    val cut = rememberCutStory(text, width, more)
+    val cut = rememberCutStory(text, width, more, lines, always)
     Text(
-        text = if (cut.isCut) cutStory(cut.text, more) else androidx.compose.ui.text.AnnotatedString(text),
+        text = if (cut.isCut) cutStory(cut.text, more, whole = cut.text == text) else androidx.compose.ui.text.AnnotatedString(text),
         modifier = modifier
             .width(width)
             .tvRing(selected, 5.dp),
         style = style,
         color = if (selected) Color.White else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.84f),
-        maxLines = STORY_LINES,
+        maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-private fun cutStory(text: String, more: String?) = androidx.compose.ui.text.buildAnnotatedString {
+private fun cutStory(text: String, more: String?, whole: Boolean = false) = androidx.compose.ui.text.buildAnnotatedString {
     append(text)
-    append(" …")
+    if (!whole) append(" …")
     if (more != null) {
         append(" ")
         pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = Color.White))
@@ -300,14 +309,15 @@ private fun cutStory(text: String, more: String?) = androidx.compose.ui.text.bui
 internal class TvCutStory(val text: String, val isCut: Boolean)
 
 @Composable
-internal fun rememberCutStory(text: String, width: Dp, more: String?): TvCutStory {
+internal fun rememberCutStory(text: String, width: Dp, more: String?, lines: Int = STORY_LINES, always: Boolean = false): TvCutStory {
     val measurer = rememberTextMeasurer()
     val style = TvStoryStyle
     val px = with(LocalDensity.current) { width.roundToPx() }
-    return remember(text, px, more, style) {
+    return remember(text, px, more, style, lines, always) {
         fun fits(candidate: androidx.compose.ui.text.AnnotatedString) =
-            measurer.measure(candidate, style, constraints = Constraints(maxWidth = px)).lineCount <= STORY_LINES
-        if (fits(androidx.compose.ui.text.AnnotatedString(text))) return@remember TvCutStory(text, false)
+            measurer.measure(candidate, style, constraints = Constraints(maxWidth = px)).lineCount <= lines
+        if (!always && fits(androidx.compose.ui.text.AnnotatedString(text))) return@remember TvCutStory(text, false)
+        if (always && fits(cutStory(text, more, whole = true))) return@remember TvCutStory(text, true)
         val words = text.split(' ')
         var low = 1
         var high = words.size
@@ -346,7 +356,7 @@ internal fun MetaPreview.toTvStage(): TvStage {
         facts = listOfNotNull(
             releaseInfo?.let { extractReleaseYearForDisplay(it)?.toString() ?: it },
             if (film) formatRuntimeForDisplay(runtime) else com.nuvio.app.core.i18n.localizedMediaTypeLabel(type),
-            genres.take(2).joinToString(", ").ifBlank { null },
+            tvGenres(genres),
         ),
         age = ageRating,
         imdb = tvImdb(imdbRating),
@@ -354,6 +364,10 @@ internal fun MetaPreview.toTvStage(): TvStage {
         picture = banner ?: landscapePoster ?: poster,
     )
 }
+
+/** Two of them, or one when two would be a sentence. */
+internal fun tvGenres(genres: List<String>): String? =
+    genres.take(2).joinToString(", ").takeIf { it.length <= 26 }?.ifBlank { null } ?: genres.firstOrNull()?.ifBlank { null }
 
 internal fun tvImdb(raw: String?): String? = raw?.trim()?.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { value ->
     val tenths = kotlin.math.round(value * 10).toInt()
