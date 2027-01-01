@@ -26,13 +26,16 @@ import com.nuvio.app.features.social.WatchingNowItem
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.WatchProgressClock
+import com.nuvio.app.features.settings.SettingsPage
+import com.nuvio.app.features.settings.ZSettingsNavigation
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
 import nuvio.composeapp.generated.resources.home_empty_no_rows_message
 import nuvio.composeapp.generated.resources.home_empty_no_rows_title
-import nuvio.composeapp.generated.resources.home_empty_no_sources_message
-import nuvio.composeapp.generated.resources.home_empty_no_sources_title
+import nuvio.composeapp.generated.resources.zhome_no_source_action
+import nuvio.composeapp.generated.resources.zhome_no_source_message
+import nuvio.composeapp.generated.resources.zhome_no_source_title
 import nuvio.composeapp.generated.resources.home_load_failed_title
 import nuvio.composeapp.generated.resources.social_friends
 import nuvio.composeapp.generated.resources.social_recommended_to_you
@@ -156,6 +159,7 @@ internal fun TvHomePage(
 @Composable
 private fun TvHomeEmpty(noSources: Boolean, errorMessage: String?) {
     val network by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+    val setUp = noSources && errorMessage == null
     val retry = {
         NetworkStatusRepository.requestRefresh(force = true)
         AddonRepository.refreshAll()
@@ -168,15 +172,15 @@ private fun TvHomeEmpty(noSources: Boolean, errorMessage: String?) {
             title = stringResource(
                 when {
                     errorMessage != null -> Res.string.home_load_failed_title
-                    noSources -> Res.string.home_empty_no_sources_title
+                    noSources -> Res.string.zhome_no_source_title
                     else -> Res.string.home_empty_no_rows_title
                 },
             ),
             message = errorMessage ?: stringResource(
-                if (noSources) Res.string.home_empty_no_sources_message else Res.string.home_empty_no_rows_message,
+                if (noSources) Res.string.zhome_no_source_message else Res.string.home_empty_no_rows_message,
             ),
-            actionLabel = stringResource(Res.string.action_retry),
-            onActionClick = retry,
+            actionLabel = stringResource(if (setUp) Res.string.zhome_no_source_action else Res.string.action_retry),
+            onActionClick = if (setUp) ({ ZSettingsNavigation.open(SettingsPage.ContentDiscovery) }) else retry,
         )
     }
 }

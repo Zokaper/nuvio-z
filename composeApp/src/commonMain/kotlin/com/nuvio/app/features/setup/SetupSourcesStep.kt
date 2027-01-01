@@ -85,14 +85,14 @@ internal fun SetupSourcesBody(values: SetupPageValues, actions: SetupSourcesActi
                 // An add-on is still loading: no verdict yet, so none is shown.
                 values.sourcesStatus == SetupSourcesStatus.Checking ->
                     SourcesWaiting(stringResource(Res.string.setup_sources_checking))
-                else -> SourcesWays(actions)
+                else -> SourcesWays(values, actions)
             }
         }
         SetupSourcesMode.Change -> {
-            SourcesWays(actions)
+            SourcesWays(values, actions)
             SetupFootnote(stringResource(Res.string.setup_sources_switch_note))
         }
-        SetupSourcesMode.TorBoxAccount -> SourcesAccount(values, actions)
+        SetupSourcesMode.TorBoxAccount, SetupSourcesMode.SharedCode -> SourcesAccount(values, actions)
         SetupSourcesMode.SharedKey -> SourcesSharedKey(values, actions)
         SetupSourcesMode.NoTorBox -> SourcesNoTorBox(values, actions)
         SetupSourcesMode.Manual -> SourcesManual(values, actions)
@@ -100,12 +100,14 @@ internal fun SetupSourcesBody(values: SetupPageValues, actions: SetupSourcesActi
 }
 
 @Composable
-private fun SourcesWays(actions: SetupSourcesActions) {
+private fun SourcesWays(values: SetupPageValues, actions: SetupSourcesActions) {
     SetupCards {
         SetupLinkRow(stringResource(Res.string.zsetup_sources_own), Modifier.nuvioRemoteStart()) {
             actions.onChoose(SetupSourcesMode.TorBoxAccount)
         }
-        SetupLinkRow(stringResource(Res.string.zsetup_sources_shared)) { actions.onChoose(SetupSourcesMode.SharedKey) }
+        SetupLinkRow(stringResource(Res.string.zsetup_sources_shared)) {
+            actions.onChoose(if (values.isTelevision) SetupSourcesMode.SharedCode else SetupSourcesMode.SharedKey)
+        }
         SetupLinkRow(stringResource(Res.string.zsetup_sources_none)) { actions.onChoose(SetupSourcesMode.NoTorBox) }
         SetupLinkRow(stringResource(Res.string.zsetup_sources_other)) { actions.onChoose(SetupSourcesMode.Manual) }
     }
@@ -140,6 +142,7 @@ private fun SourcesReady(values: SetupPageValues, actions: SetupSourcesActions) 
 @Composable
 private fun SourcesAccount(values: SetupPageValues, actions: SetupSourcesActions) {
     val state = values.sources
+    val shared = state.mode == SetupSourcesMode.SharedCode
     val browser = LocalUriHandler.current
     var attempt by remember { mutableStateOf(0) }
     var opened by remember { mutableStateOf(false) }
@@ -156,7 +159,7 @@ private fun SourcesAccount(values: SetupPageValues, actions: SetupSourcesActions
         TorBoxLinkState.Starting -> SourcesWaiting(stringResource(Res.string.setup_sources_link_starting))
         is TorBoxLinkState.Waiting -> {
             if (values.isTelevision) {
-                SourcesCode(link.code)
+                SourcesCode(link.code, shared)
             } else {
                 Button(
                     onClick = {
@@ -167,7 +170,9 @@ private fun SourcesAccount(values: SetupPageValues, actions: SetupSourcesActions
                 ) { Text(stringResource(Res.string.zsetup_sources_open_torbox)) }
                 SetupFootnote(stringResource(Res.string.zsetup_sources_code_hint, link.code))
             }
-            if (values.isTelevision || opened) SourcesWaiting(stringResource(Res.string.zsetup_sources_waiting))
+            if (values.isTelevision || opened) SourcesWaiting(
+                stringResource(if (shared) Res.string.zsetup_sources_waiting_shared else Res.string.zsetup_sources_waiting),
+            )
         }
         is TorBoxLinkState.Ended -> {
             SetupParagraph(
@@ -178,7 +183,7 @@ private fun SourcesAccount(values: SetupPageValues, actions: SetupSourcesActions
         TorBoxLinkState.Used -> SourcesNewCode { attempt++ }
     }
     TextButton(onClick = { actions.onChoose(SetupSourcesMode.SharedKey) }) {
-        Text(stringResource(Res.string.zsetup_sources_use_key))
+        Text(stringResource(if (values.isTelevision) Res.string.zsetup_sources_type_key else Res.string.zsetup_sources_use_key))
     }
 }
 
@@ -188,11 +193,11 @@ private fun SourcesNewCode(onClick: () -> Unit) {
 }
 
 @Composable
-private fun SourcesCode(code: String) {
+private fun SourcesCode(code: String, shared: Boolean) {
     val colors = MaterialTheme.nuvio.colors
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            stringResource(Res.string.zsetup_sources_code),
+            stringResource(if (shared) Res.string.zsetup_sources_code_shared else Res.string.zsetup_sources_code),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )

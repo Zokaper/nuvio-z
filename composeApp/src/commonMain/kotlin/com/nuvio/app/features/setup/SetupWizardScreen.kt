@@ -1697,7 +1697,9 @@ internal fun setupStepTitle(step: SetupStep, values: SetupPageValues, plan: Setu
             }
             SetupSourcesMode.Change -> Res.string.zsetup_sources_title
             SetupSourcesMode.TorBoxAccount -> Res.string.zsetup_sources_own_title
-            SetupSourcesMode.SharedKey -> Res.string.zsetup_sources_shared_title
+            SetupSourcesMode.SharedCode -> Res.string.zsetup_sources_shared_title_tv
+            SetupSourcesMode.SharedKey ->
+                if (values.isTelevision) Res.string.zsetup_sources_type_title else Res.string.zsetup_sources_shared_title
             SetupSourcesMode.NoTorBox -> Res.string.zsetup_sources_none_title
             SetupSourcesMode.Manual -> Res.string.zsetup_sources_other_title
         }
@@ -1735,6 +1737,8 @@ internal fun setupStepSubtitle(step: SetupStep, values: SetupPageValues, plan: S
             // The address comes with the code; until then there is nothing to scan or to open.
             (values.sources.torBoxLink as? TorBoxLinkState.Waiting)?.let { stringResource(Res.string.zsetup_sources_own_body_tv, it.address) }
         }
+        SetupSourcesMode.SharedCode ->
+            (values.sources.torBoxLink as? TorBoxLinkState.Waiting)?.let { stringResource(Res.string.zsetup_sources_shared_body_tv, it.address) }
         SetupSourcesMode.SharedKey -> stringResource(Res.string.zsetup_sources_shared_body)
         SetupSourcesMode.NoTorBox -> stringResource(Res.string.zsetup_sources_none_body)
         SetupSourcesMode.Manual -> stringResource(Res.string.zsetup_sources_other_body)

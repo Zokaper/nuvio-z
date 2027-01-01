@@ -1153,7 +1153,7 @@ internal fun AuthSecondaryButton(
     }
 }
 
-private fun Modifier.authGradientBackground(largeScreen: Boolean): Modifier = drawWithCache {
+internal fun Modifier.authGradientBackground(largeScreen: Boolean): Modifier = drawWithCache {
     val angleDegrees = if (largeScreen) 122.0 else 148.0
     val angleRadians = angleDegrees * PI / 180.0
     val directionX = sin(angleRadians).toFloat()

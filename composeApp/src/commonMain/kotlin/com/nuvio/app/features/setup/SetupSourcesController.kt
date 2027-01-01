@@ -23,6 +23,9 @@ internal enum class SetupSourcesMode {
     /** Their own TorBox account, approved with a code. */
     TorBoxAccount,
 
+    /** On a TV: a code for whoever shares their TorBox, so nobody types a key with a remote. */
+    SharedCode,
+
     /** A TorBox key somebody shares with them. */
     SharedKey,
 

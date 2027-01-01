@@ -289,6 +289,11 @@ Work is in Z files: `settings/ZSettingsRoot.kt`, `ZSettingsPages.kt`, `ZSettings
 - `SettingsScreen.kt`: the tablet layout (`TabletSettingsScreen`) is deleted; one list serves phones and, beside the menu, wide screens.
 - `MetaScreenSettingsPage.kt`, `addons/AddonsScreen.kt`: `zPageStart()` on the first part and the first add-on.
 
+### 2027-01-01 first start note
+
+Z files: `auth/TvAuthScreen.kt`, `profiles/FirstProfileScreen.kt`. Seams: `AppGate.kt` (the TV sign-in, and the first profile in place of an empty picker), `AuthScreen.kt` (`authGradientBackground` is internal),
+`core/ui/Components.kt` (`NuvioInputField` takes keyboard options and actions), `HomeScreen.kt` (a button on the card without sources).
+
 ### 2026-12-31 TV remote note (Android)
 
 The work is in Z files: `core/ui/RemoteNavigation.android.kt`, `core/ui/RemoteInput.kt`, `player/PlayerRemoteKeys.kt`, `tv_banner_z.xml`. Seams in upstream files:

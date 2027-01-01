@@ -118,6 +118,7 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal suspend fun warmProfileBoundRepositories() {
@@ -725,10 +726,14 @@ internal fun AppGate(
         }
     }
 
+    // Nuvio Z: read from the account, not from a list that is only empty because it could not be loaded.
+    val firstProfileScope = androidx.compose.runtime.rememberCoroutineScope()
+    var accountHasNoProfiles by remember { mutableStateOf(false) }
     LaunchedEffect((authState as? AuthState.Authenticated)?.userId) {
+        accountHasNoProfiles = false
         val authenticatedState = authState as? AuthState.Authenticated ?: return@LaunchedEffect
         ProfileRepository.ensureLoaded(authenticatedState.userId)
-        ProfileRepository.pullProfiles()
+        accountHasNoProfiles = ProfileRepository.pullProfiles()?.isEmpty() == true
     }
 
     LaunchedEffect(
@@ -822,7 +827,11 @@ internal fun AppGate(
                     }
                 }
                 AppGateScreen.Auth.name -> {
-                    AuthScreen(modifier = Modifier.fillMaxSize())
+                    if (com.nuvio.app.core.ui.RemoteInput.isTelevision) {
+                        com.nuvio.app.features.auth.TvAuthScreen(Modifier.fillMaxSize())
+                    } else {
+                        AuthScreen(modifier = Modifier.fillMaxSize())
+                    }
                 }
                 AppGateScreen.ProfileSelection.name -> {
                     Box(
@@ -967,7 +976,15 @@ internal fun AppGate(
                 ) {
                     onBack?.invoke()
                 }
-                ProfileSelectionScreen(
+                if (accountHasNoProfiles && profileState.profiles.isEmpty()) {
+                    // Without an account there is nothing here yet to lose, so Back leads to signing in again.
+                    PlatformBackHandler(enabled = gateScreen == AppGateScreen.ProfileSelection.name) {
+                        if (ProfileRepository.state.value.profiles.isEmpty() && (authState as? AuthState.Authenticated)?.isAnonymous == true) {
+                            firstProfileScope.launch { AuthRepository.signOut() }
+                        }
+                    }
+                    com.nuvio.app.features.profiles.FirstProfileScreen(Modifier.fillMaxSize())
+                } else ProfileSelectionScreen(
                     onProfileSelected = { profile ->
                         if (
                             !profileSelectionLoading &&

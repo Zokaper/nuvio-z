@@ -1332,6 +1332,12 @@ fun HomeScreen(
                                     ),
                                     title = stringResource(Res.string.home_empty_no_sources_title),
                                     message = stringResource(Res.string.home_empty_no_sources_message),
+                                    actionLabel = stringResource(Res.string.zhome_no_source_action),
+                                    onActionClick = {
+                                        com.nuvio.app.features.settings.ZSettingsNavigation.open(
+                                            com.nuvio.app.features.settings.SettingsPage.ContentDiscovery,
+                                        )
+                                    },
                                 )
                             }
                         }

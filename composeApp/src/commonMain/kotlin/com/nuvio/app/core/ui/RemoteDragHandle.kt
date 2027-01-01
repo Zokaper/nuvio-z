@@ -17,15 +17,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -45,9 +50,12 @@ internal fun NuvioRemoteDragHandle(
     val move by rememberUpdatedState(onMove)
     val intoView = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
+    val margin = with(LocalDensity.current) { 140.dp.toPx() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
     IconButton(
         onClick = { held = !held },
         modifier = modifier
+            .onSizeChanged { size = it }
             .bringIntoViewRequester(intoView)
             .onFocusChanged { if (!it.isFocused) held = false }
             .onPreviewKeyEvent { event ->
@@ -61,9 +69,12 @@ internal fun NuvioRemoteDragHandle(
                 if (direction != 0 && event.type == KeyEventType.KeyDown) {
                     move(direction)
                     scope.launch {
-                        // Once the list has been laid out in its new order.
-                        repeat(2) { withFrameNanos { } }
-                        intoView.bringIntoView()
+                        // The row glides to its new place, so ask until it has arrived. With room around it:
+                        // the page's title lies over the top of the list.
+                        repeat(FollowSteps) {
+                            delay(FOLLOW_STEP_MS)
+                            intoView.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin))
+                        }
                     }
                 }
                 true
@@ -77,3 +88,6 @@ internal fun NuvioRemoteDragHandle(
         )
     }
 }
+
+private const val FollowSteps = 5
+private const val FOLLOW_STEP_MS = 90L

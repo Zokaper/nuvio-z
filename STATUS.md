@@ -1,5 +1,16 @@
 Last updated: 2027-01-01
 
+## The first start on a TV (2027-01-01, branch `claude/simpler-setup`)
+
+Asked for by the maintainer: a new person has to manage alone. Walked from a wiped install in the TV emulator, remote keys only.
+
+- **First screen** (`TvAuthScreen.kt`): a QR code and a short code to sign in or make an account on a phone (nuvio.tv/link offers both). Typing and going on without an account are still there.
+- **First profile** (`FirstProfileScreen.kt`, phones and desktop too): a new account gets a name field and the pictures instead of an empty "Who's watching?". Only when the account itself says it has no profiles.
+- **Shared TorBox on a TV** (`SetupSourcesMode.SharedCode`): a code that whoever shares it approves, instead of typing their key.
+- **Home without a source** has a "Set up a source" button, on phones too. An add-on or row moved by remote stays in view.
+- **Tests:** settings, setup, What's New, TV, profiles, sign-in and core: 728 passed.
+- **Not checked:** approving a sign-in or a shared TorBox code with a real account, the first profile page on a phone and on desktop.
+
 ## New Settings, Advanced Setup removed (2027-01-01, branch `claude/simpler-setup`, not pushed)
 
 Details, tools and what is left: `Nuvio Z/HANDOFF-new-settings.md` (the folder above this repository).

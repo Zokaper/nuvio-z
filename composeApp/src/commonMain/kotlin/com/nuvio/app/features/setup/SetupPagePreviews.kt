@@ -92,7 +92,8 @@ private fun SourcesPreview(values: SetupPageValues, height: Dp, large: Boolean) 
     if (scan != null) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (large) 16.dp else 6.dp)) {
             NuvioQrCode(scan, Modifier.size((height - if (large) 48.dp else 26.dp).coerceIn(80.dp, 300.dp)))
-            PreviewCaption(stringResource(Res.string.zsetup_preview_scan), large)
+            val shared = values.sources.mode == SetupSourcesMode.SharedCode
+            PreviewCaption(stringResource(if (shared) Res.string.zsetup_preview_scan_shared else Res.string.zsetup_preview_scan), large)
         }
         return
     }
@@ -109,7 +110,7 @@ private val SetupPageValues.scanLink: String?
     get() = when {
         !isTelevision -> null
         sources.mode == SetupSourcesMode.NoTorBox -> TorBoxPlansUrl
-        sources.mode == SetupSourcesMode.TorBoxAccount && !sources.busy -> (sources.torBoxLink as? TorBoxLinkState.Waiting)?.link
+        (sources.mode == SetupSourcesMode.TorBoxAccount || sources.mode == SetupSourcesMode.SharedCode) && !sources.busy -> (sources.torBoxLink as? TorBoxLinkState.Waiting)?.link
         else -> null
     }
 
