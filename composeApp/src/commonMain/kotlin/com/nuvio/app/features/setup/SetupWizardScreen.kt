@@ -1084,9 +1084,8 @@ internal fun setupAdvanceFor(step: SetupStep, values: SetupPageValues): SetupAdv
  * The controls for the current step.
  *
  * `internal` so `SetupWizardRenderHarness` can draw a real step body inside the desktop layout.
- * Before the desktop layout existed no wizard step could be rendered off-screen at all - the step
- * lives in `rememberSaveable` state in [SetupWizardScreen] and there is no way in from outside -
- * so the harness could only ever cover Welcome and the bands in isolation. ⚠ Keep it callable.
+ * The step lives in `rememberSaveable` state in [SetupWizardScreen], with no way in from outside.
+ * ⚠ Keep it callable.
  *
  * ⚠ **Reads no repository for its state.** Every displayed value arrives as a parameter, which is
  * what lets the harness draw a step without the app around it, and what lets one implementation

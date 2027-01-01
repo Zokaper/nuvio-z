@@ -1,5 +1,20 @@
 Last updated: 2027-01-01
 
+## First setup is seven pages (2027-01-01, branch `claude/simpler-setup`, not pushed)
+
+Approved by the maintainer after a mock-up (`Nuvio Z/PLAN-simpler-setup.md`, `PLAN-simpler-setup-mockup.html`): **Sources, Playback mode, Downloads, Language, Social, Colour, Done.** No Welcome page; the X on page 1 skips.
+
+- **Sources asks who pays for TorBox** (my account / someone shares theirs / I have none / another source) and builds our own AIOStreams add-on. **Not debrid integration, and one shared key for two or three people must stay easy:** both decided by the maintainer.
+  An add-on that only has catalogs is no longer called ready. The page says TorBox's free plan does not work with apps.
+- **New profiles start on** Instant, Assisted, original voices, and subtitles only for foreign lines. Changing the language later also changes it in our add-on's settings (`changeLanguages`).
+- **Left the first setup, still in Settings and Advanced Setup:** card shape and size, menu style, the player, notifications, strict HDR, download fallback, the mobile-data limit, codec notes. On a TV, subtitle size is no longer asked in first setup.
+- **The button to Advanced Setup is gone from Done. Advanced Setup itself stays** until the new Settings has a place for everything in it.
+- **The highlight no longer wanders on a TV** (`RemoteNavigation.android.kt`): it is not drawn until a new page lies still, Back returns to the row that was opened, also under a full-screen page, Left lands on the open section, and a film's page no longer slides when it opens.
+- **Checked:** setup tests; phone emulator as guest and new profile (before the last layout fixes); the Xiaomi box with remote keys: all pages, Settings, Advanced Setup, What's New, a film's page.
+- **Not checked:** approving a real TorBox code, a real key, `changeLanguages` against the live server, saving a handle while signed in, a phone since the last fixes, desktop, the full suites.
+- **Next, in this order:** the new Settings (names and grouping are in the plan; **Social privacy must not be simplified**), then removing Advanced Setup, a Home card instead of the new-device pop-up, and asking for notifications at the first follow.
+- The box has two test profiles of ours, `setuptest` and `setuptest2`.
+
 ## Setup on the TV (2027-01-01, branch `claude/tv-remote`, not pushed)
 
 All setup pages now work and fit on a TV. Tried in the TV emulator (1080p) with remote keys only; the real box did not answer adb that day.
@@ -14,8 +29,7 @@ All setup pages now work and fit on a TV. Tried in the TV emulator (1080p) with 
 - **Walked:** guest and new profile, Initial Setup twice (Classic, 11 pages; Instant with automatic downloads and Social, 14), Device Setup, the Advanced Setup hub and its 21-screen tour. 179 focused host tests pass.
 - **Real box (Xiaomi, 2027-01-01 13:06):** the benchmark build is installed; the "First time on this TV" pop-up and Device Setup pass with the remote keys. Initial and Advanced Setup were only run on the emulator.
 - **Not checked:** phones and desktop since the change (shared code, guarded by `isTelevision`), the full suites.
-- **Normal setup, proposed and not built:** seven pages with the source first (our own add-on, not debrid integration), one setup instead of three. https://claude.ai/artifact/JbEtmStANS2ZYApr1KR1dk (private to the maintainer), waiting for their review.
-  Found on the way: TorBox's free plan has no API access, and setup does not say so; skipping Sources leaves Home with only "Retry"; a new guest sees "Who's watching?" with only "Manage Profiles".
+- **Normal setup:** built since, see the section above.
 
 ## The TV version is this app, with its own Home and menu (2027-01-01, branch `claude/tv-remote`, not pushed)
 

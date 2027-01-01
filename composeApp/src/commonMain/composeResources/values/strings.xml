@@ -3082,32 +3082,22 @@
 
     <!-- Setup wizard (0.5.0-beta). Shown once per profile at revision SETUP_WIZARD_REVISION. -->
     <string name="setup_step_progress">Step %1$d of %2$d</string>
-    <string name="setup_step_number">Step %1$d</string>
     <string name="setup_back">Back</string>
     <string name="setup_next">Next</string>
     <string name="setup_close">Close setup</string>
     <!-- The caption on the second Continue Watching specimen card. Its only job is to make the
          "blur what's next" toggle visible, which needs an episode the viewer has not started. -->
     <string name="setup_specimen_next_up">Next episode</string>
-    <string name="setup_still_catalog_row">Popular Series</string>
 
-    <string name="setup_welcome_title">Welcome to Nuvio Z</string>
-    <string name="setup_welcome_subtitle">A couple of minutes now, and it will look and behave the way you want.</string>
-    <string name="setup_welcome_body">We'll start with how Nuvio Z picks what to play, then let you shape how it looks. You'll see a live preview of every choice, and you can change any of it later in Settings.</string>
-    <string name="setup_welcome_start">Get started</string>
-    <string name="setup_welcome_skip">Skip for now</string>
 
     <!-- Revision 7 keeps shape and size, and only those. Corners and card titles moved to
          Settings - Appearance: nobody has an opinion about a corner radius before using the app,
          and every question asked here is one the user answers before they have seen the thing it
          changes. `setup_cards_labels` and `setup_cards_corners` are gone with them. -->
-    <string name="setup_look_title">How should artwork look?</string>
-    <string name="setup_look_subtitle">This is how every row of titles will be drawn.</string>
     <string name="setup_cards_shape">Card shape</string>
     <string name="setup_cards_shape_poster">Poster</string>
     <string name="setup_cards_shape_landscape">Wide</string>
     <string name="setup_cards_size">Card size</string>
-    <string name="setup_look_more">Corners, titles under cards and the rest of the look live in Settings → Appearance.</string>
 
     <string name="setup_theme_title">Pick a colour</string>
     <string name="setup_theme_subtitle">Buttons, highlights and accents across the whole app.</string>
@@ -3125,15 +3115,10 @@
          picker and the player's own track selection, and Classic has the second one. -->
     <string name="setup_language_title">Which language do you watch in?</string>
     <string name="setup_language_subtitle">Used both to choose a source and to pick the tracks inside it.</string>
-    <string name="setup_language_body">Nuvio prefers releases that carry your audio language, then selects the matching audio and subtitle tracks once playback starts. Both halves apply in every playback mode.</string>
-    <string name="setup_language_more">Second-choice languages, and how strictly to match, are in Settings → Playback → Language.</string>
 
     <!-- Social. The first question is whether the feature exists at all, not what it is called. -->
-    <string name="setup_social_title">Watch with friends?</string>
-    <string name="setup_social_subtitle">Nuvio Z can connect you to other people, or stay entirely private.</string>
     <string name="setup_social_toggle">Enable social features</string>
     <string name="setup_social_toggle_description">Friends, what they are watching, profiles and Watch Together.</string>
-    <string name="setup_social_on_body">You will get a Social tab, see what friends are watching, and be able to start a Watch Together party from anything you play.</string>
     <string name="setup_social_off_body">Nuvio Z stays a private player. No Social tab, no friend activity on your home screen, and nothing about what you watch is shared. You can turn this on later in Settings → Social.</string>
     <string name="setup_social_probe_unknown">We could not check whether you already have a Nuvio Z social account. You can turn this on later in Settings → Social.</string>
 
@@ -3141,31 +3126,9 @@
     <string name="setup_social_identity_subtitle">This is how friends find you.</string>
     <string name="setup_social_identity_body">Your handle is unique across Nuvio Z. Your display name and picture come from this profile.</string>
     <string name="setup_social_identity_signed_out">Sign in to your Nuvio account to set a handle. Social features stay on — you can pick one later from Settings → Social.</string>
-    <string name="setup_social_identity_skip">Choose later</string>
 
-    <string name="setup_sources_title">Sources</string>
-    <string name="setup_sources_subtitle">Where Nuvio Z finds streams and subtitles.</string>
-    <string name="setup_sources_question_body">Nuvio Z's automatic source selection, failover, language preferences, and other playback features are designed around a compatible source plugin.</string>
-    <string name="setup_sources_question_own">You can use your own plugin, but some features may not work as expected.</string>
-    <string name="setup_sources_use_recommended">Use recommended setup</string>
-    <string name="setup_sources_set_up_manually">Set up manually</string>
-    <string name="setup_sources_existing_title">Your sources are already configured</string>
-    <string name="setup_sources_existing_body">Using %1$s. Keep it, or add Nuvio Z's recommended source for the best automatic picks.</string>
-    <string name="setup_sources_use_recommended_instead">Use recommended setup instead</string>
-    <string name="setup_sources_recommended">RECOMMENDED</string>
-    <string name="setup_sources_recommended_title">AIOStreams with TorBox</string>
-    <string name="setup_sources_recommended_body">Nuvio Z creates and installs the source configuration for you. Your TorBox key is sent to AIOStreams once to set it up and is never stored by Nuvio Z.</string>
-    <string name="setup_sources_torbox_key">TorBox API key</string>
-    <string name="setup_sources_torbox_key_hint">Find your key</string>
-    <string name="setup_sources_torbox_key_link">here</string>
-    <string name="setup_sources_source_language">Source language</string>
-    <string name="setup_sources_subtitle_language">Subtitle language</string>
-    <string name="setup_sources_set_up">Set up sources</string>
     <string name="setup_sources_tracking_addon">This add-on records what you watch. Add it in Settings, Sources &amp; addons, where you can review that first.</string>
     <string name="setup_sources_setting_up">Setting up your sources. This can take up to a minute.</string>
-    <string name="setup_sources_other_options">Other options</string>
-    <string name="setup_sources_done_title">Sources configured</string>
-    <string name="setup_sources_done_body">%1$s is installed and ready.</string>
     <string name="setup_sources_recovery_show">Show AIOStreams recovery details</string>
     <string name="setup_sources_recovery_hide">Hide recovery details</string>
     <string name="setup_sources_recovery_body">Only needed to edit this configuration on the AIOStreams website. Nuvio Z does not keep these, and they disappear when you leave this step.</string>
@@ -3178,24 +3141,14 @@
     <string name="setup_sources_error_rejected">AIOStreams couldn't create the configuration. Check your TorBox API key and try again.</string>
     <string name="setup_sources_error_rate_limited">Too many attempts. Wait a minute, then try again.</string>
     <string name="setup_sources_error_install">The configuration was created but couldn't be installed.</string>
-    <string name="setup_sources_manual_title">Set up manually</string>
-    <string name="setup_sources_manual_body">Paste any Stremio-compatible addon manifest URL, such as one from your own AIOStreams instance.</string>
-    <string name="setup_sources_manual_manage">You can manage installed addons any time in Settings, under Addons.</string>
-    <string name="setup_sources_url_placeholder">Addon manifest URL</string>
     <string name="setup_sources_install">Add source</string>
-    <string name="setup_sources_configured">Sources configured: %1$s</string>
-    <string name="setup_sources_skip_hint">You can add or change sources any time in Settings → Addons.</string>
-    <string name="setup_sources_debrid_hint">Using a debrid service? Add it later in Settings → Integrations → Debrid.</string>
 
-    <string name="setup_done_title">You're all set</string>
-    <string name="setup_done_subtitle">Everything here can be changed again whenever you like.</string>
     <string name="setup_done_body">You can change any of this later in Settings, or run setup again from Settings - Setup and about.</string>
     <string name="setup_done_playback">Playback</string>
     <string name="setup_done_social">Social features</string>
     <string name="setup_done_social_on">On</string>
     <string name="setup_done_social_off">Off</string>
     <string name="setup_done_sources">Sources</string>
-    <string name="setup_done_sources_ready">Ready</string>
     <string name="setup_done_finish">Start watching</string>
 
     <!-- Settings - Social. The master control is the one social surface that stays visible when
@@ -3263,37 +3216,6 @@
          none of them (verified: zero references across composeApp/src). Kept rather
          than deleted because dropping translated strings is not reversible from here,
          and Stage H decides mobile's final setup surface. -->
-    <string name="setup_cards_corners">Corners</string>
-    <string name="setup_cards_labels">Show titles under cards</string>
-    <string name="setup_cards_subtitle">This is how every row of titles will be drawn.</string>
-    <string name="setup_cards_title">How should artwork look?</string>
-    <string name="setup_cw_blur_next_up">Blur what's next</string>
-    <string name="setup_cw_blur_next_up_description">Hides the still for episodes you haven't started, so nothing is spoiled.</string>
-    <string name="setup_cw_thumbnails">Use episode stills</string>
-    <string name="setup_cw_thumbnails_description">Show the frame from the episode rather than the show's own artwork.</string>
-    <string name="setup_details_background">Background</string>
-    <string name="setup_details_background_cinematic">Blurred art</string>
-    <string name="setup_details_background_dominant">Matched colour</string>
-    <string name="setup_details_background_normal">Plain</string>
-    <string name="setup_details_episodes">Episodes</string>
-    <string name="setup_details_episodes_horizontal">Large</string>
-    <string name="setup_details_episodes_list">Compact</string>
-    <string name="setup_details_subtitle">What you see when you open a film or a series.</string>
-    <string name="setup_details_tabs">Group sections into tabs</string>
-    <string name="setup_details_tabs_description">Cast, trailers and details share a row of tabs instead of stacking down the page.</string>
-    <string name="setup_details_title">The details screen</string>
-    <string name="setup_episodes_blur_unwatched">Blur unwatched episodes</string>
-    <string name="setup_episodes_blur_unwatched_description">Keeps stills and synopses from episodes you haven't seen out of view.</string>
-    <string name="setup_home_continue">Continue watching</string>
-    <string name="setup_home_cw_card">Card</string>
-    <string name="setup_home_cw_poster">Poster</string>
-    <string name="setup_home_cw_wide">Wide</string>
-    <string name="setup_home_hero">Featured banner</string>
-    <string name="setup_home_hero_description">A large rotating showcase at the top of the home screen.</string>
-    <string name="setup_home_subtitle">What you see first, every time you open Nuvio Z.</string>
-    <string name="setup_home_title">Your home screen</string>
-    <string name="setup_sources_body">Nuvio Z doesn't host anything itself — it plays what your own addons provide. Paste an addon manifest URL below to add your first one.</string>
-    <string name="setup_sources_installed">Added %1$s</string>
 
     <!-- Nuvio Z playback diagnostics. Surfaced only from a track-capability verdict, never
          from a timer: see VideoPresentation.kt. -->
@@ -3511,7 +3433,6 @@
     <string name="download_mobile_always">Download</string>
     <string name="download_mobile_data_detail">Whether downloads may use mobile data on this device.</string>
     <string name="download_setup_notifications">Next, your phone may ask to let Nuvio show download progress.</string>
-    <string name="setup_skip_update">Not now</string>
     <string name="setup_done_downloads">Downloads</string>
     <string name="downloads_settings_mode">Download Mode</string>
     <string name="downloads_settings_mode_derived">Following Playback Mode until you choose one.</string>
@@ -3590,14 +3511,7 @@
     <string name="playback_hdr_prefer_detail">For HDR TVs and displays.</string>
     <string name="playback_hdr_require_detail">Releases without HDR are used only if nothing else works.</string>
     <string name="playback_hdr_require_dv_detail">Releases without Dolby Vision are used only if nothing else works.</string>
-    <string name="setup_skip">Skip for now</string>
-    <string name="setup_sources_none_title">Set up sources</string>
-    <string name="setup_sources_recommended_active_title">Recommended setup is already active</string>
-    <string name="setup_sources_recommended_active_body">%1$s is installed and ready. There is nothing else to set up here.</string>
     <string name="setup_sources_switch_note">Your current addons stay installed.</string>
-    <string name="setup_sources_add_manually">Add a source manually</string>
-    <string name="setup_sources_attention_title">Your sources need attention</string>
-    <string name="setup_sources_attention_body">Nuvio Z couldn't load your sources, or they are turned off. Set up the recommended source, or add one yourself.</string>
     <string name="download_size_level_summary">%1$s · %2$s GB/h at %3$s</string>
     <string name="setup_sources_checking">Checking your sources…</string>
     <!-- Nuvio Z: Phase 9 downloaded library -->
@@ -3636,13 +3550,6 @@
     <string name="setup_import_retry_action">Try again</string>
     <string name="setup_import_retry_busy">Checking…</string>
     <string name="setup_import_retry_none">No settings from another device were found.</string>
-    <string name="setup_done_advanced_body">Nuvio Z has many more appearance, playback, discovery, and customization options to fine tune your experience. You can change them anytime in Settings, or configure them interactively now with Advanced Setup.</string>
-    <string name="setup_done_advanced">Advanced Setup</string>
-    <string name="setup_device_alerts_title">New-episode alerts</string>
-    <string name="setup_device_alerts_body">New-episode alerts are on for this profile. Allow them on this device too?</string>
-    <string name="setup_device_alerts_allow">Allow on this device</string>
-    <string name="setup_device_alerts_allowed">Allowed on this device</string>
-    <string name="setup_device_alerts_denied">Not allowed. You can allow notifications later in the system settings.</string>
     <string name="advanced_setup_title">Advanced Setup</string>
     <string name="advanced_setup_subtitle">Fine-tune how Nuvio Z plays, looks and connects. Pick any area: every change applies straight away, and all of it stays in Settings too.</string>
     <string name="advanced_setup_tour">Take the full tour</string>
@@ -3850,15 +3757,10 @@
     <string name="setup_device_navigation_subtitle_desktop">Choose a sidebar or a top bar for this computer, and how it behaves.</string>
     <string name="setup_device_subtitles_title">Subtitles on this TV</string>
     <string name="setup_device_subtitles_subtitle">Pick a size you can read from where you sit. Your other devices keep theirs.</string>
-    <string name="setup_sources_link_title">Link your TorBox account</string>
-    <string name="setup_sources_link_body">On your phone, scan this or go to %1$s and enter the code. Nuvio Z does the rest.</string>
     <string name="setup_sources_link_starting">Getting a code…</string>
-    <string name="setup_sources_link_waiting">Waiting for you to approve it on TorBox…</string>
     <string name="setup_sources_link_failed">Couldn’t get a code from TorBox. Check your connection and try again.</string>
     <string name="setup_sources_link_expired">The code ran out. Get a new one.</string>
     <string name="setup_sources_link_again">Get a new code</string>
-    <string name="setup_sources_link_type_key">Type the key instead</string>
-    <string name="setup_sources_link_use_code">Use a code instead</string>
     <string name="setup_device_player_title">The player on this device</string>
     <string name="setup_device_player_subtitle">Controls and touch gestures for watching on this phone. Try them on the preview.</string>
     <string name="advanced_setup_tour_body">Walk through all %1$d screens, one at a time, with a live preview of each.</string>
@@ -4283,7 +4185,6 @@
     <string name="zlang_example_other_second">We have to go.</string>
     <string name="zlang_example_other_sound">[fire crackling]</string>
     <string name="zlang_example_other_speaker">[in Japanese]</string>
-    <string name="zlang_wizard_footnote">You can change all of this later in Settings → Playback → Language.</string>
     <string name="zsubsync_busy">Syncing subtitles…</string>
     <string name="zsubsync_synced">Subtitles synced</string>
     <string name="zsubsync_switched">Switched to subtitles that fit</string>

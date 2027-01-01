@@ -277,6 +277,8 @@ New Z files: `features/tv/**` and `player/Vc1DecoderNames.kt`, `player/AmlogicVc
 - `search/SearchScreen.kt`: recent searches stay on a TV. `details/components/DetailSeriesContent.kt`: the open season says it is selected, two lines.
 - `MainActivity.kt`: `attachBaseContext` calls `TvScale.apply`. `PlayerEngine.android.kt`: the codec selector and a second wrapper in `SubtitleOffsetRenderersFactory`.
 - `androidApp/src/main/baseline-prof.txt`: three lines at the end for the TV code.
+- `settings/SettingsComponents.kt`, `SettingsSidebarItem`: `selectable` instead of `clickable`, one line, so a remote finds the open section.
+- `AppGate.kt`: three lines less, the wizard no longer hands over to Advanced Setup (2027-01-01).
 - TV setup: `core/sync/ProfileSettingsSync.kt`, three marked lines so a TV's subtitle size is not uploaded (the rule is in `DeviceOwnedSettings.kt`).
   `PlayerEngine.android.kt`, `applySubtitleStyle`: the size comes from `exoSubtitleSizeSp`. `strings.xml`: in the Z block.
 

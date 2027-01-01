@@ -13,6 +13,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -23,8 +24,13 @@ import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.node.RootForTest
@@ -51,7 +57,28 @@ import kotlin.math.max
  *
  * Dialogs, sheets and menus are windows of their own, so each window gets its own [RemoteWindow].
  */
+@OptIn(ExperimentalFoundationApi::class)
 internal object RemoteNavigation {
+    private var stillUntil = 0L
+
+    /**
+     * A TV scrolls whatever gets selected towards the middle. That is right for the arrows, but a page
+     * that gets its first selection slid down and back up, so what is on screen already stays there.
+     */
+    fun holdStill() {
+        stillUntil = SystemClock.uptimeMillis() + 300L
+    }
+
+    fun scrollFreely() {
+        stillUntil = 0L
+    }
+
+    fun stillUnlessHidden(usual: BringIntoViewSpec) = object : BringIntoViewSpec {
+        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+            if (SystemClock.uptimeMillis() < stillUntil && offset >= 0f && offset + size <= containerSize) 0f
+            else usual.calculateScrollDistance(offset, size, containerSize)
+    }
+
     private val windows = mutableMapOf<View, RemoteWindow>()
 
     fun attach(composeView: View) {
@@ -141,7 +168,10 @@ private class RemoteWindow(private val composeView: View) {
     private fun onKey(event: KeyEvent, dispatch: () -> Boolean): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
         val code = event.keyCode
-        if (down) stopSettling()
+        if (down) {
+            stopSettling()
+            RemoteNavigation.scrollFreely()
+        }
         keyUsed = keyUsed || down
         RemoteInput.menuReachable = code == KeyEvent.KEYCODE_DPAD_LEFT
         // Only for this press: a selection that gets lost a moment later must not end in the menu.
@@ -318,6 +348,7 @@ private class RemoteWindow(private val composeView: View) {
         var lastSeen = 0
         val attempt = object : Runnable {
             override fun run() {
+                RemoteNavigation.holdStill()
                 val selected = ring.selectedBounds()
                 val movedAlone = focusedNode()?.id != settledOn
                 val misplaced = isMisplaced(selected, movedAlone)
@@ -339,13 +370,15 @@ private class RemoteWindow(private val composeView: View) {
                     lastSeen = seen
                 } else {
                     calm++
-                    settled = true
+                    // Still on what was pressed says nothing yet: the page may only be about to go.
+                    settled = movedAlone && calm > 1
                 }
                 composeView.postInvalidateOnAnimation()
                 if (--left > 0 && calm < CALM_TRIES) composeView.postDelayed(this, SETTLE_EVERY_MS) else stopSettling()
             }
         }
         settling = attempt
+        RemoteNavigation.holdStill()
         composeView.postDelayed(attempt, first)
     }
 
@@ -414,6 +447,7 @@ private class RemoteWindow(private val composeView: View) {
                 }
                 log { "nothing selected: idle=$idle settling=${settling != null} window=${composeView.hasWindowFocus()}" }
                 if (!idle || settling != null) return@postDelayed
+                RemoteNavigation.holdStill()
                 if (composeView.hasWindowFocus() && start()) {
                     startTries = 0
                     checkedGeneration = -1
@@ -939,6 +973,7 @@ private class RemoteFocusRing(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RemoteNavigationHost(content: @Composable () -> Unit) {
     val view = LocalView.current
@@ -948,5 +983,7 @@ internal fun RemoteNavigationHost(content: @Composable () -> Unit) {
         RemoteNavigation.attach(view)
         onDispose { RemoteNavigation.detach(view) }
     }
-    content()
+    val usual = LocalBringIntoViewSpec.current
+    val spec = remember(usual) { RemoteNavigation.stillUnlessHidden(usual) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
 }

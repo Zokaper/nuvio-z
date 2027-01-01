@@ -31,7 +31,7 @@ import com.nuvio.app.features.playback.PlaybackMode
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 
 /**
- * The wizard's steps 2-8 on a desktop window.
+ * The wizard's steps on a wide window: desktop, a tablet on its side and a TV.
  *
  * ## Why this exists at all
  *
@@ -52,10 +52,8 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
  *
  * This composable reads **no repository** - every appearance value arrives as an argument, exactly
  * as [SetupSpecimenBand] does and for the same reason. `SetupWizardScreen` holds the current step
- * in `rememberSaveable` state, so before this file existed there was no way to render a single
- * wizard step off-screen: the harness could only ever draw Welcome and the bands in isolation.
- * Taking [step] as a parameter is what lets `SetupWizardRenderHarness` draw all seven remaining
- * steps. ⚠ If a value is ever read internally here instead of passed in, that coverage is gone.
+ * in `rememberSaveable` state, so taking [step] as a parameter is what lets
+ * `SetupWizardRenderHarness` draw a step off-screen. ⚠ If a value is ever read internally here instead of passed in, that coverage is gone.
  *
  * ## The seam is vertical now, and the band needed no change for it
  *
