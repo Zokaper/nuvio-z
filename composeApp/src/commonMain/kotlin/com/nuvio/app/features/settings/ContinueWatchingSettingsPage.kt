@@ -95,8 +95,10 @@ internal fun LazyListScope.continueWatchingSettingsContent(
     showResumePromptOnLaunch: Boolean,
     sortMode: ContinueWatchingSortMode,
     clickAction: ContinueWatchingClickAction,
+    // Nuvio Z: what it looks like is on Home; this page has the order and the rules.
+    rulesOnly: Boolean = false,
 ) {
-    item {
+    if (!rulesOnly) item {
         SettingsSection(
             title = stringResource(Res.string.settings_continue_watching_section_visibility),
             isTablet = isTablet,
@@ -112,7 +114,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
             }
         }
     }
-    item {
+    if (!rulesOnly) item {
         SettingsSection(
             title = stringResource(Res.string.settings_continue_watching_section_card_style),
             isTablet = isTablet,
@@ -132,7 +134,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
         ) {
             SettingsGroup(isTablet = isTablet) {
                 val episodeThumbnailsApply = style != ContinueWatchingSectionStyle.Poster
-                SettingsSwitchRow(
+                if (!rulesOnly) SettingsSwitchRow(
                     title = stringResource(
                         if (episodeThumbnailsApply) {
                             Res.string.settings_continue_watching_use_episode_thumbnails_title
@@ -151,7 +153,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = ContinueWatchingPreferencesRepository::setUseEpisodeThumbnails,
                 )
-                SettingsGroupDivider(isTablet = isTablet)
+                if (!rulesOnly) SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_continue_watching_up_next_title),
                     description = stringResource(Res.string.settings_continue_watching_up_next_description),
@@ -175,7 +177,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = ContinueWatchingPreferencesRepository::setShowPremieresInCw,
                 )
-                if (useEpisodeThumbnails) {
+                if (useEpisodeThumbnails && !rulesOnly) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(
@@ -218,7 +220,8 @@ internal fun LazyListScope.continueWatchingSettingsContent(
             )
         }
     }
-    item {
+    // A TV opens on Home, where the first card is the one to resume.
+    if (!com.nuvio.app.core.ui.RemoteInput.isTelevision) item {
         SettingsSection(
             title = stringResource(Res.string.settings_continue_watching_section_on_launch),
             isTablet = isTablet,
@@ -392,7 +395,7 @@ private val ContinueWatchingClickAction.descriptionRes: StringResource
     }
 
 @Composable
-private fun ContinueWatchingClickActionDialog(
+internal fun ContinueWatchingClickActionDialog(
     currentAction: ContinueWatchingClickAction,
     onActionSelected: (ContinueWatchingClickAction) -> Unit,
     onDismiss: () -> Unit,
@@ -419,7 +422,7 @@ private fun ContinueWatchingClickActionDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ContinueWatchingSortModeDialog(
+internal fun ContinueWatchingSortModeDialog(
     currentMode: ContinueWatchingSortMode,
     onModeSelected: (ContinueWatchingSortMode) -> Unit,
     onDismiss: () -> Unit,

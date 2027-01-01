@@ -22,6 +22,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AutoSyncPlaybackSettingsRows(
     isTablet: Boolean,
     enabled: Boolean,
+    // Nuvio Z: the switch itself is on the Subtitles page; Subtitle loading has the rest.
+    detailsOnly: Boolean = false,
 ) {
     val preferredSubtitleAutoSyncOnStart by remember {
         AutoSyncPreferencesRepository.ensureLoaded()
@@ -36,7 +38,7 @@ internal fun AutoSyncPlaybackSettingsRows(
         AutoSyncPreferencesRepository.syncToleranceMs
     }.collectAsStateWithLifecycle()
 
-    SettingsSwitchRow(
+    if (!detailsOnly) SettingsSwitchRow(
         title = stringResource(Res.string.settings_playback_subtitle_auto_sync),
         description = stringResource(
             Res.string.settings_playback_subtitle_auto_sync_description,
@@ -47,7 +49,7 @@ internal fun AutoSyncPlaybackSettingsRows(
         onCheckedChange = AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart,
     )
     if (!preferredSubtitleAutoSyncOnStart) return
-    SettingsGroupDivider(isTablet = isTablet)
+    if (!detailsOnly) SettingsGroupDivider(isTablet = isTablet)
     SettingsSwitchRow(
         title = stringResource(
             if (aggressiveMode) {

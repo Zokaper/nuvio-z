@@ -36,11 +36,14 @@ import org.jetbrains.compose.resources.stringResource
 internal fun LazyListScope.subtitlesSettingsContent(
     isTablet: Boolean,
     onOpenPlaybackLanguage: () -> Unit,
+    // Nuvio Z: only what decides which subtitles are loaded and how styled ones are drawn.
+    loadingOnly: Boolean = false,
 ) {
     item {
         SubtitlesSettingsSection(
             isTablet = isTablet,
             onOpenPlaybackLanguage = onOpenPlaybackLanguage,
+            loadingOnly = loadingOnly,
         )
     }
 }
@@ -49,6 +52,7 @@ internal fun LazyListScope.subtitlesSettingsContent(
 private fun SubtitlesSettingsSection(
     isTablet: Boolean,
     onOpenPlaybackLanguage: () -> Unit,
+    loadingOnly: Boolean,
 ) {
     var showAddonSubtitleStartupModeDialog by remember { mutableStateOf(false) }
     var showLibassRenderModeDialog by remember { mutableStateOf(false) }
@@ -76,6 +80,7 @@ private fun SubtitlesSettingsSection(
             val otherSubtitleOptionsEnabled = !isExternalPlayer
 
             SettingsGroup(isTablet = isTablet) {
+                if (!loadingOnly) {
                 // ⚠ **A pointer, not a duplicate.** The two language pickers moved to
                 // Playback - Language, beside the audio ones, because they are one answer to one
                 // question. A settings search for "subtitle language" still lands here, so the
@@ -95,6 +100,7 @@ private fun SubtitlesSettingsSection(
                 // Z: "Use Forced Subtitles" is gone - Forced is one of the subtitle choices in
                 // Playback → Language now, per group of titles (`LanguageSettingsSections`).
                 SettingsGroupDivider(isTablet = isTablet)
+                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_subtitle_show_preferred_only),
                     description = stringResource(Res.string.settings_playback_subtitle_show_preferred_only_description),
@@ -133,18 +139,19 @@ private fun SubtitlesSettingsSection(
             }
         }
 
-        SettingsSection(
+        val libassApplies = !isIos && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
+        if (!loadingOnly || libassApplies) SettingsSection(
             title = stringResource(Res.string.settings_subtitles_section_rendering),
             isTablet = isTablet,
         ) {
             val subtitleRenderingEnabled = !autoPlayPlayerSettings.externalPlayerEnabled
-            SubtitleAppearanceSettings(
+            if (!loadingOnly) SubtitleAppearanceSettings(
                 style = autoPlayPlayerSettings.subtitleStyle,
                 isTablet = isTablet,
                 enabled = subtitleRenderingEnabled,
                 onStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
             )
-            if (!isIos && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv) {
+            if (libassApplies) {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_enable_libass),

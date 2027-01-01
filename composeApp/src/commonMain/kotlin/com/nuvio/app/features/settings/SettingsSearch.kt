@@ -70,8 +70,6 @@ internal sealed class SettingsSearchTarget {
     object SwitchProfile : SettingsSearchTarget()
     object CheckForUpdates : SettingsSearchTarget()
     object RunSetupAgain : SettingsSearchTarget()
-    // Nuvio Z: Advanced Setup is an overlay, not a page (setup + settings pass).
-    object AdvancedSetup : SettingsSearchTarget()
     object ReportProblem : SettingsSearchTarget()
 }
 
@@ -1459,5 +1457,6 @@ private fun settingsSearchResults(
 }
 
 private fun SettingsSearchEntry.resultDescription(): String {
-    return description.ifBlank { contextLabel }
+    // Nuvio Z: where a row is says more about it than upstream's own line.
+    return if (page != title && page.isNotBlank()) page else description
 }

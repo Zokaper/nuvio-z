@@ -7,42 +7,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.compose_settings_category_about
-import nuvio.composeapp.generated.resources.downloads_settings_title
-import nuvio.composeapp.generated.resources.compose_settings_category_general
-import nuvio.composeapp.generated.resources.selfsign_title
-import nuvio.composeapp.generated.resources.compose_settings_page_account
-import nuvio.composeapp.generated.resources.compose_settings_page_addons
-import nuvio.composeapp.generated.resources.compose_settings_page_advanced
-import nuvio.composeapp.generated.resources.compose_settings_page_appearance
-import nuvio.composeapp.generated.resources.compose_settings_page_content_discovery
-import nuvio.composeapp.generated.resources.compose_settings_page_debrid
-import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
-import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
-import nuvio.composeapp.generated.resources.compose_settings_page_hover_preview
-import nuvio.composeapp.generated.resources.compose_settings_page_integrations
-import nuvio.composeapp.generated.resources.compose_settings_page_licenses_attributions
-import nuvio.composeapp.generated.resources.compose_settings_page_mdblist_ratings
-import nuvio.composeapp.generated.resources.compose_settings_page_media_server
-import nuvio.composeapp.generated.resources.compose_settings_page_media_servers
-import nuvio.composeapp.generated.resources.compose_settings_page_meta_screen
-import nuvio.composeapp.generated.resources.compose_settings_page_notifications
-import nuvio.composeapp.generated.resources.compose_settings_page_playback
-import nuvio.composeapp.generated.resources.compose_settings_page_plugins
-import nuvio.composeapp.generated.resources.compose_settings_page_poster_customization
-import nuvio.composeapp.generated.resources.compose_settings_page_root
-import nuvio.composeapp.generated.resources.compose_settings_page_streams
-import nuvio.composeapp.generated.resources.compose_settings_page_subtitles
-import nuvio.composeapp.generated.resources.compose_settings_page_supporters_contributors
-import nuvio.composeapp.generated.resources.compose_settings_page_tmdb_enrichment
-import nuvio.composeapp.generated.resources.compose_settings_page_trakt
-import nuvio.composeapp.generated.resources.compose_settings_page_tracking
-import nuvio.composeapp.generated.resources.settings_account
-import nuvio.composeapp.generated.resources.settings_social_title
-import nuvio.composeapp.generated.resources.zsettings_appearance
-import nuvio.composeapp.generated.resources.zsettings_navigation
-import nuvio.composeapp.generated.resources.zsettings_sources
+import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 
 internal enum class SettingsCategory(
@@ -66,7 +31,7 @@ internal enum class SettingsPage(
         parentPage = null,
     ),
     Account(
-        titleRes = Res.string.compose_settings_page_account,
+        titleRes = Res.string.zset_account,
         category = SettingsCategory.Account,
         parentPage = Root,
     ),
@@ -81,7 +46,7 @@ internal enum class SettingsPage(
         parentPage = Root,
     ),
     Playback(
-        titleRes = Res.string.compose_settings_page_playback,
+        titleRes = Res.string.zsetup_done_playback_mode,
         category = SettingsCategory.General,
         parentPage = Root,
     ),
@@ -92,34 +57,30 @@ internal enum class SettingsPage(
         category = SettingsCategory.General,
         parentPage = Root,
     ),
-    // A child of Playback, so the back arrow and the breadcrumb both lead where the user
-    // came from.
-    //
     // Never rename an existing constant in this enum - saved navigation state and the "Debrid"
     // literal in `App.kt` are matched by name.
     Subtitles(
         titleRes = Res.string.compose_settings_page_subtitles,
         category = SettingsCategory.General,
-        parentPage = Playback,
+        parentPage = Root,
     ),
     Appearance(
-        // Nuvio Z: "Appearance" (upstream's page title is "Layout"), to match the hub row.
-        titleRes = Res.string.zsettings_appearance,
+        titleRes = Res.string.zset_colour,
         category = SettingsCategory.General,
         parentPage = Root,
     ),
     HoverPreview(
         titleRes = Res.string.compose_settings_page_hover_preview,
         category = SettingsCategory.General,
-        parentPage = Appearance,
+        parentPage = Root,
     ),
     Streams(
-        titleRes = Res.string.compose_settings_page_streams,
+        titleRes = Res.string.zset_source_list,
         category = SettingsCategory.General,
-        parentPage = Appearance,
+        parentPage = Playback,
     ),
     Advanced(
-        titleRes = Res.string.compose_settings_page_advanced,
+        titleRes = Res.string.zset_advanced,
         category = SettingsCategory.Advanced,
         parentPage = Root,
     ),
@@ -129,18 +90,17 @@ internal enum class SettingsPage(
         parentPage = Root,
     ),
     ContinueWatching(
-        titleRes = Res.string.compose_settings_page_continue_watching,
+        titleRes = Res.string.zset_cw_rules,
         category = SettingsCategory.General,
-        parentPage = Appearance,
+        parentPage = Root,
     ),
     PosterCustomization(
-        titleRes = Res.string.compose_settings_page_poster_customization,
+        titleRes = Res.string.zset_posters,
         category = SettingsCategory.General,
-        parentPage = Appearance,
+        parentPage = Root,
     ),
     ContentDiscovery(
-        // Nuvio Z: "Sources & addons", to match the hub row.
-        titleRes = Res.string.zsettings_sources,
+        titleRes = Res.string.zset_sources,
         category = SettingsCategory.General,
         parentPage = Root,
     ),
@@ -165,17 +125,17 @@ internal enum class SettingsPage(
         parentPage = MediaServers,
     ),
     Homescreen(
-        titleRes = Res.string.compose_settings_page_homescreen,
+        titleRes = Res.string.zset_home,
         category = SettingsCategory.General,
-        parentPage = Appearance,
+        parentPage = Root,
     ),
     MetaScreen(
-        titleRes = Res.string.compose_settings_page_meta_screen,
+        titleRes = Res.string.zset_film_pages,
         category = SettingsCategory.General,
-        parentPage = Appearance,
+        parentPage = Root,
     ),
     Integrations(
-        titleRes = Res.string.compose_settings_page_integrations,
+        titleRes = Res.string.zset_services,
         category = SettingsCategory.General,
         parentPage = Root,
     ),
@@ -204,18 +164,18 @@ internal enum class SettingsPage(
     // Nuvio Z pages, appended - never rename or reorder the constants above (saved state and
     // `SettingsPageRoute` match them by name). See `ZSettingsRoot.kt`.
     Navigation(
-        titleRes = Res.string.zsettings_navigation,
+        titleRes = Res.string.zset_menu,
         category = SettingsCategory.General,
         parentPage = Root,
     ),
     About(
-        titleRes = Res.string.compose_settings_category_about,
+        titleRes = Res.string.zset_about,
         category = SettingsCategory.About,
         parentPage = Root,
     ),
     // Settings -> Downloads as an ordinary page (2026-10-16); it used to be a route of its own.
     Downloads(
-        titleRes = Res.string.downloads_settings_title,
+        titleRes = Res.string.setup_done_downloads,
         category = SettingsCategory.General,
         parentPage = Root,
     ),
@@ -225,9 +185,96 @@ internal enum class SettingsPage(
         category = SettingsCategory.About,
         parentPage = Root,
     ),
+    // The pages of the Settings approved on 2027-01-01 (`ZSettingsPages.kt`, `ZSettingsAdvanced.kt`).
+    Language(
+        titleRes = Res.string.zsetup_done_language,
+        category = SettingsCategory.General,
+        parentPage = Root,
+    ),
+    SkippingAndControls(
+        titleRes = Res.string.zset_skipping,
+        category = SettingsCategory.General,
+        parentPage = Root,
+    ),
+    ThisDevice(
+        titleRes = Res.string.zset_this_phone,
+        category = SettingsCategory.General,
+        parentPage = Root,
+    ),
+    HomeRows(
+        titleRes = Res.string.zset_rows,
+        category = SettingsCategory.General,
+        parentPage = Homescreen,
+    ),
+    PageParts(
+        titleRes = Res.string.zset_parts,
+        category = SettingsCategory.General,
+        parentPage = MetaScreen,
+    ),
+    ChoosingFiles(
+        titleRes = Res.string.zset_choosing,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    PlayerEngine(
+        titleRes = Res.string.zset_engine,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    Buffering(
+        titleRes = Res.string.zset_buffering,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    SoundOutput(
+        titleRes = Res.string.zset_sound,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    SubtitleLoading(
+        titleRes = Res.string.zset_subtitle_loading,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    SkipTimes(
+        titleRes = Res.string.zset_skip_times,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    TmdbAndRatings(
+        titleRes = Res.string.zset_tmdb,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    PostersAndBadges(
+        titleRes = Res.string.zset_badges,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    MoreConnections(
+        titleRes = Res.string.zset_connections,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
+    CrashReports(
+        titleRes = Res.string.zset_crash,
+        category = SettingsCategory.Advanced,
+        parentPage = Advanced,
+    ),
 }
 
 internal val SettingsPage.opensInlineOnTablet: Boolean
     get() = parentPage != null
 
-internal fun SettingsPage.previousPage(): SettingsPage? = parentPage
+/**
+ * Where Back goes when the page was not opened from another one. An enum constant cannot name a
+ * later one as its parent, so those are here.
+ */
+internal fun SettingsPage.previousPage(): SettingsPage? = when (this) {
+    SettingsPage.ContinueWatching -> SettingsPage.Homescreen
+    SettingsPage.HoverPreview -> SettingsPage.ThisDevice
+    SettingsPage.MediaServers -> SettingsPage.Integrations
+    SettingsPage.TmdbEnrichment -> SettingsPage.TmdbAndRatings
+    SettingsPage.Debrid, SettingsPage.Plugins -> SettingsPage.MoreConnections
+    else -> parentPage
+}

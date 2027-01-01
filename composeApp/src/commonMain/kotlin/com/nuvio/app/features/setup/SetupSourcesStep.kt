@@ -368,7 +368,7 @@ private fun SourcesFailure(state: SetupSourcesState) {
  * only reason the generated password is shown anywhere at all.
  */
 @Composable
-private fun SourcesRecovery(recovery: AioStreamsRecovery) {
+internal fun SourcesRecovery(recovery: AioStreamsRecovery) {
     val colors = MaterialTheme.nuvio.colors
     var shown by remember { mutableStateOf(false) }
     TextButton(onClick = { shown = !shown }) {

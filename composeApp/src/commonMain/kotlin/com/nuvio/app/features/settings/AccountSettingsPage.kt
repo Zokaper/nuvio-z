@@ -55,15 +55,19 @@ import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.accountSettingsContent(
     isTablet: Boolean,
+    // Nuvio Z: false keeps deleting the account behind "More options".
+    showDelete: Boolean = true,
 ) {
     item {
-        AccountSettingsBody(isTablet = isTablet)
+        AccountSettingsBody(isTablet = isTablet, showDelete = showDelete)
     }
 }
 
 @Composable
-private fun AccountSettingsBody(
+internal fun AccountSettingsBody(
     isTablet: Boolean,
+    showDelete: Boolean = true,
+    beforeDelete: @Composable () -> Unit = {},
 ) {
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -127,7 +131,8 @@ private fun AccountSettingsBody(
             )
         }
 
-        if (canDeleteAccount) {
+        if (canDeleteAccount) beforeDelete()
+        if (canDeleteAccount && showDelete) {
             DeleteAccountCard(
                 errorMessage = deleteErrorMessage,
                 onDeleteClick = {

@@ -47,6 +47,7 @@ import com.nuvio.app.isIos
 internal fun AudioSyncPlaybackSettingsRows(
     isTablet: Boolean,
     enabled: Boolean,
+    detailsOnly: Boolean = false,
 ) {
     ensureAudioSyncInitialized()
     val autoSyncOn by remember {
@@ -56,7 +57,7 @@ internal fun AudioSyncPlaybackSettingsRows(
     val fallbackOn by AudioSyncSettings.fallbackEnabled.collectAsStateWithLifecycle()
     var showSamplingDialog by remember { mutableStateOf(false) }
 
-    SettingsSwitchRow(
+    if (!detailsOnly) SettingsSwitchRow(
         title = stringResource(Res.string.audio_sync_setting_title),
         description = stringResource(Res.string.audio_sync_setting_description),
         checked = fallbackOn,

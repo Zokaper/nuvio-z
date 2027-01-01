@@ -32,11 +32,13 @@ internal fun SubtitleAppearanceSettings(
     isTablet: Boolean = false,
     enabled: Boolean = true,
     onStyleChanged: (SubtitleStyleState) -> Unit,
+    // Nuvio Z: size, colour and preview are on the page itself; this is the rest.
+    moreOnly: Boolean = false,
 ) {
     var showFonts by remember { mutableStateOf(false) }
     var colorTarget by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
+        if (!moreOnly) Column(
             Modifier.fillMaxWidth().background(
                 Brush.linearGradient(listOf(Color(0xFF182A35), Color(0xFF53646B), Color(0xFF1C2934))),
                 RoundedCornerShape(16.dp),
@@ -74,7 +76,7 @@ internal fun SubtitleAppearanceSettings(
                 onCheckedChange = { onStyleChanged(style.copy(bold = it)) },
             )
             SettingsGroupDivider(isTablet)
-            SettingsNavigationRow(
+            if (!moreOnly) SettingsNavigationRow(
                 title = stringResource(Res.string.settings_playback_subtitle_text_color),
                 description = subtitleColorLabel(style.textColor),
                 enabled = enabled, isTablet = isTablet, onClick = { colorTarget = "text" },

@@ -1,32 +1,30 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
+import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.rememberOfferedTrackers
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Settings search for the reorganised hub (setup + settings pass, plan §2).
+ * Settings search for Nuvio Z's pages.
  *
- * ⚠ **Search fails silently.** A row that moved but was never re-indexed still *finds* - and then
- * lands on the old page, where the row no longer is. `ZSettingsSearchTest` pins every entry this
- * touches, because nothing else would notice.
+ * ⚠ **Search fails silently.** A row that moved but was never re-indexed still *finds*, and then lands
+ * on the old page, where the row no longer is. So where each row lives is written down once, in
+ * [zSearchHome], and `ZSettingsHubTest` fails for a row that is missing from it.
  *
- * Called once, at the end of upstream's `settingsSearchEntries`, so upstream's list stays as it is
- * and a sync only has to keep one line:
- * - the Z rows: Advanced Setup, the Navigation page and its rows, the About page;
- * - the moved rows retargeted: Run Initial Setup again and Check for updates now live under Setup &
- *   about / About, and the pages renamed for the hub ("Layout" is "Appearance", "Content &
- *   Discovery" is "Sources & addons") carry their new names so the result reads right.
+ * Called once, at the end of upstream's `settingsSearchEntries`, so upstream's list stays as it is and
+ * a sync only has to keep one line.
  */
 @Composable
 internal fun zAmendSettingsSearchEntries(
@@ -34,180 +32,172 @@ internal fun zAmendSettingsSearchEntries(
     liquidGlassNativeTabBarSupported: Boolean,
     runSetupAgainAvailable: Boolean,
 ) {
-    val setupSection = stringResource(Res.string.zsettings_section_setup)
-    val setupCategory = stringResource(Res.string.zsettings_rail_setup)
-    val lookCategory = stringResource(Res.string.zsettings_rail_look)
-    val aboutPage = stringResource(Res.string.compose_settings_category_about)
-    val appearancePage = stringResource(Res.string.zsettings_appearance)
-    val sourcesPage = stringResource(Res.string.zsettings_sources)
-    val navigationPage = stringResource(Res.string.zsettings_navigation)
-    val oldLayoutPage = stringResource(Res.string.compose_settings_page_appearance)
-    val oldContentPage = stringResource(Res.string.compose_settings_page_content_discovery)
-    val runInitialSetupTitle = stringResource(Res.string.zsettings_run_initial_setup)
-    val runInitialSetupDescription = stringResource(Res.string.zsettings_run_initial_setup_description)
-
-    // The renamed pages: every entry that named them, as title or as the page it sits on.
-    entries.updateEach { entry ->
-        entry.copy(
-            title = when (entry.title) {
-                oldLayoutPage -> appearancePage
-                oldContentPage -> sourcesPage
-                else -> entry.title
-            },
-            page = when (entry.page) {
-                oldLayoutPage -> appearancePage
-                oldContentPage -> sourcesPage
-                else -> entry.page
-            },
-        )
-    }
-
-    // Moved rows: they are found under their new section, and say so.
-    entries.updateEach { entry ->
-        when (entry.key) {
-            "run-setup-again" -> entry.copy(
-                title = runInitialSetupTitle,
-                description = runInitialSetupDescription,
-                page = setupSection,
-                section = setupSection,
-                category = setupCategory,
-            )
-            "check-updates" -> entry.copy(page = aboutPage, section = aboutPage, category = setupCategory)
-            else -> entry
-        }
-    }
-    if (!runSetupAgainAvailable) entries.removeAll { it.key == "run-setup-again" }
+    val television = RemoteInput.isTelevision
     val offered = rememberOfferedTrackers()
     entries.removeAll { entry ->
         when (entry.key) {
+            // Technical settings have pages of their own now, so nothing is left to show or hide.
+            "show-advanced-settings" -> true
+            "run-setup-again" -> !runSetupAgainAvailable
             "trakt-authentication" -> TrackingProviderId.TRAKT !in offered
             "simkl-authentication" -> TrackingProviderId.SIMKL !in offered
             "mdblist-authentication" -> TrackingProviderId.MDBLIST !in offered
+            in zNotOnTelevision -> television
             else -> offered.isEmpty() && entry.target == SettingsSearchTarget.Page(SettingsPage.TraktAuthentication)
         }
     }
 
-    fun add(key: String, title: String, description: String, page: String, section: String, category: String, target: SettingsSearchTarget, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    val titles = SettingsPage.entries.associateWith { zPageTitle(it) }
+    val again = stringResource(Res.string.zset_again)
+    entries.updateEach { entry ->
+        val home = zSearchHome(entry.key) ?: (entry.target as? SettingsSearchTarget.Page)?.page
+        when {
+            entry.key == "run-setup-again" -> entry.copy(title = again, page = again, section = "", category = "")
+            home == null -> entry
+            // The page itself: found, and shown, by the name it has on the first page.
+            entry.key in zPageKeys -> entry.copy(
+                title = titles.getValue(home),
+                page = titles.getValue(home),
+                section = "",
+                category = "",
+                target = SettingsSearchTarget.Page(home),
+            )
+            else -> entry.copy(
+                page = titles.getValue(home),
+                section = "",
+                category = "",
+                // An action, such as checking for updates, is done from the result itself.
+                target = if (entry.target is SettingsSearchTarget.Page || entry.target == SettingsSearchTarget.Downloads) {
+                    SettingsSearchTarget.Page(home)
+                } else {
+                    entry.target
+                },
+            )
+        }
+    }
+
+    fun add(key: String, title: String, page: SettingsPage?, description: String = "", target: SettingsSearchTarget? = null) {
         entries += SettingsSearchEntry(
             key = key,
             title = title,
             description = description,
-            page = page,
-            section = section,
-            category = category,
-            icon = icon,
-            target = target,
+            page = page?.let(titles::getValue) ?: title,
+            section = "",
+            category = "",
+            icon = if (key == "report-problem") Icons.Rounded.BugReport else Icons.Rounded.Tune,
+            target = target ?: SettingsSearchTarget.Page(checkNotNull(page)),
         )
     }
 
-    add(
-        key = "advanced-setup",
-        title = stringResource(Res.string.advanced_setup_title),
-        description = stringResource(Res.string.zsettings_advanced_setup_description),
-        page = setupSection,
-        section = setupSection,
-        category = setupCategory,
-        target = SettingsSearchTarget.AdvancedSetup,
-        icon = Icons.Rounded.AutoAwesome,
-    )
+    val player = PlayerSettingsRepository.uiState.value
+    val pages = listOf(
+        SettingsPage.Language,
+        SettingsPage.SkippingAndControls,
+        SettingsPage.ThisDevice,
+        SettingsPage.About,
+        SettingsPage.HomeRows,
+        SettingsPage.PageParts,
+    ) + zAdvancedPages(player, television).map { it.first }
+    pages.forEach { add("page-${it.name}", titles.getValue(it), it) }
+
     add(
         key = "report-problem",
         title = stringResource(Res.string.report_title),
+        page = null,
         description = stringResource(Res.string.report_settings_description),
-        page = setupSection,
-        section = setupSection,
-        category = setupCategory,
         target = SettingsSearchTarget.ReportProblem,
-        icon = Icons.Rounded.BugReport,
-    )
-    add(
-        key = "about",
-        title = aboutPage,
-        description = stringResource(Res.string.zsettings_about_description),
-        page = aboutPage,
-        section = setupSection,
-        category = setupCategory,
-        target = SettingsSearchTarget.Page(SettingsPage.About),
-        icon = Icons.Rounded.Info,
     )
 
-    if (!zNavigationPageAvailable()) return
-    val toNavigation = SettingsSearchTarget.Page(SettingsPage.Navigation)
-    add(
-        key = "navigation",
-        title = navigationPage,
-        description = stringResource(
-            when {
-                isDesktop -> Res.string.zsettings_navigation_description_desktop
-                isIos -> Res.string.zsettings_navigation_description_ios
-                else -> Res.string.zsettings_navigation_description_android
-            },
-        ),
-        page = navigationPage,
-        section = stringResource(Res.string.zsettings_section_look),
-        category = lookCategory,
-        target = toNavigation,
-        icon = Icons.Rounded.Explore,
-    )
+    /** Rows upstream's list never had. */
+    @Composable
+    fun row(key: String, title: StringResource, page: SettingsPage) = add(key, stringResource(title), page)
+    row("subtitle-size", Res.string.settings_playback_subtitle_size, SettingsPage.Subtitles)
+    row("subtitle-colour", Res.string.settings_playback_subtitle_text_color, SettingsPage.Subtitles)
+    row("subtitle-auto-sync", Res.string.settings_playback_subtitle_auto_sync, SettingsPage.Subtitles)
+    row("auto-skip", Res.string.settings_playback_auto_skip_segments, SettingsPage.SkippingAndControls)
+    row("pause-overlay", Res.string.settings_playback_pause_overlay, SettingsPage.SkippingAndControls)
+    row("content-warnings", Res.string.settings_playback_parental_guide, SettingsPage.SkippingAndControls)
+    row("stall-switch", Res.string.settings_playback_stall_switch, SettingsPage.ChoosingFiles)
+    row("preload-next", Res.string.settings_playback_preload_next_episode, SettingsPage.ChoosingFiles)
+    if (AppFeaturePolicy.downloadsEnabled) row("download-sources", Res.string.downloads_allowed_sources, SettingsPage.ChoosingFiles)
+    if (!television && !isDesktop) {
+        row("legacy-layout", Res.string.settings_playback_legacy_layout, SettingsPage.SkippingAndControls)
+        row("shake-to-report", Res.string.report_shake_setting, SettingsPage.ThisDevice)
+    }
+
+    if (television || !zNavigationPageAvailable()) return
+    add("navigation", titles.getValue(SettingsPage.Navigation), SettingsPage.Navigation)
     when {
         isIos -> if (liquidGlassNativeTabBarSupported) {
-            add(
-                key = "liquid-glass",
-                title = stringResource(Res.string.settings_appearance_liquid_glass),
-                description = stringResource(Res.string.settings_appearance_liquid_glass_description),
-                page = navigationPage,
-                section = navigationPage,
-                category = lookCategory,
-                target = toNavigation,
-                icon = Icons.Rounded.Explore,
-            )
+            row("liquid-glass", Res.string.settings_appearance_liquid_glass, SettingsPage.Navigation)
         }
         isDesktop -> {
-            add(
-                key = "desktop-navigation",
-                title = stringResource(Res.string.settings_appearance_desktop_navigation),
-                description = stringResource(Res.string.advanced_setup_desktop_nav_detail),
-                page = navigationPage,
-                section = navigationPage,
-                category = lookCategory,
-                target = toNavigation,
-                icon = Icons.Rounded.Explore,
-            )
-            add(
-                key = "nav-bar-style",
-                title = stringResource(Res.string.settings_appearance_top_bar_style),
-                description = stringResource(Res.string.settings_appearance_sidebar_style),
-                page = navigationPage,
-                section = navigationPage,
-                category = lookCategory,
-                target = toNavigation,
-                icon = Icons.Rounded.Explore,
-            )
+            row("desktop-navigation", Res.string.settings_appearance_desktop_navigation, SettingsPage.Navigation)
+            row("nav-bar-style", Res.string.settings_appearance_top_bar_style, SettingsPage.Navigation)
         }
         else -> {
-            add(
-                key = "nav-bar-style",
-                title = stringResource(Res.string.settings_appearance_nav_bar_style),
-                description = stringResource(Res.string.zsettings_navigation_style_android),
-                page = navigationPage,
-                section = navigationPage,
-                category = lookCategory,
-                target = toNavigation,
-                icon = Icons.Rounded.Explore,
-            )
-            if (floatingNavigationGlowSupported) {
-                add(
-                    key = "nav-bar-glow",
-                    title = stringResource(Res.string.settings_nav_bar_glow),
-                    description = stringResource(Res.string.settings_nav_bar_glow_description),
-                    page = navigationPage,
-                    section = navigationPage,
-                    category = lookCategory,
-                    target = toNavigation,
-                    icon = Icons.Rounded.Explore,
-                )
-            }
+            row("nav-bar-style", Res.string.settings_appearance_nav_bar_style, SettingsPage.Navigation)
+            if (floatingNavigationGlowSupported) row("nav-bar-glow", Res.string.settings_nav_bar_glow, SettingsPage.Navigation)
         }
+    }
+}
+
+/** Entries that are a page, rather than a row on one. */
+private val zPageKeys = setOf(
+    "account", "tracking", "layout", "advanced", "social", "content-discovery", "downloads", "playback",
+    "streams", "integrations", "notifications", "continue-watching", "poster-card-style", "home-layout", "detail-page",
+)
+
+/** What a TV has no use for: see the page that would show it. */
+private val zNotOnTelevision = setOf(
+    "notifications", "episode-release-alerts", "hover-preview", "stream-background", "downloads-mobile-data",
+    "playback-touch-gestures", "playback-hold-to-speed", "playback-hold-speed", "playback-remember-brightness",
+    "home-hero", "home-hero-sources", "continue-watching-blur-next-up", "continue-watching-resume-prompt",
+)
+
+/** The page a row is on. Null for one that stayed on the page upstream's entry names. */
+internal fun zSearchHome(key: String): SettingsPage? = when (key) {
+    "playback-playback-mode", "playback-playback-prefer-embedded-subtitles", "playback-playback-codec-preference",
+    "playback-playback-dynamic-range", "playback-playback-quality-ceiling", "playback-audio-preference",
+    "playback-playback-audio-preference",
+    -> SettingsPage.Playback
+    "playback-playback-language-strictness", "playback-preferred-audio", "playback-secondary-audio",
+    "playback-preferred-subtitles", "playback-secondary-subtitles", "app-language",
+    -> SettingsPage.Language
+    "playback-playback-torrent-autopick", "playback-stream-mode", "playback-regex-pattern", "playback-stream-timeout",
+    "playback-source-scope", "playback-allowed-addons", "playback-allowed-plugins", "playback-prefer-binge",
+    -> SettingsPage.ChoosingFiles
+    "playback-loading-overlay", "playback-remember-brightness", "playback-chapters", "playback-hold-to-speed",
+    "playback-touch-gestures", "playback-hold-speed", "playback-night-mode", "playback-skip-intro",
+    "playback-auto-play-next", "playback-still-watching", "playback-threshold-mode", "playback-threshold-percent",
+    "playback-threshold-minutes",
+    -> SettingsPage.SkippingAndControls
+    "playback-external-player", "playback-external-player-app", "playback-decoder-priority", "playback-dv7-hevc",
+    "playback-tunneled-playback", "desktop-opengl-renderer",
+    -> SettingsPage.PlayerEngine
+    "playback-audio-sync", "playback-subtitle-sync-wait", "playback-subtitle-font", "playback-subtitle-shadow",
+    "playback-subtitle-background-opacity",
+    -> SettingsPage.Subtitles
+    "playback-subtitle-strip-sdh", "playback-libass", "playback-libass-render", "playback-libass-scale",
+    -> SettingsPage.SubtitleLoading
+    "playback-remember-audio-delay", "playback-downmix" -> SettingsPage.SoundOutput
+    "playback-exo-native-memory", "playback-custom-buffers", "playback-vod-cache" -> SettingsPage.Buffering
+    "playback-anime-skip", "playback-anime-skip-client", "playback-intro-submit", "playback-introdb-key",
+    -> SettingsPage.SkipTimes
+    "remember-last-profile", "switch-profile" -> SettingsPage.Account
+    "sentry-crash-reports", "clear-cw-cache" -> SettingsPage.CrashReports
+    "stream-badge-urls", "poster-card-depth-sheen" -> SettingsPage.PostersAndBadges
+    "recent-searches", "check-updates" -> SettingsPage.About
+    "collections",
+    "continue-watching-show-continue-watching", "continue-watching-episode-thumbnails", "continue-watching-blur-next-up",
+    -> SettingsPage.Homescreen
+    "home-hero-sources", "home-catalogs" -> SettingsPage.HomeRows
+    "meta-overview", "meta-actions", "meta-details", "meta-trailers", "meta-cast", "meta-episodes", "meta-production",
+    "meta-more-like-this", "meta-collection", "meta-comments",
+    -> SettingsPage.PageParts
+    else -> when {
+        key.startsWith("downloads") -> SettingsPage.Downloads
+        else -> null
     }
 }
 

@@ -1326,7 +1326,7 @@ internal fun PlaybackModeDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun PlayerPreferenceDialog(
+internal fun PlayerPreferenceDialog(
     isExternal: Boolean,
     onPreferenceSelected: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -1372,7 +1372,7 @@ private fun PlayerPreferenceDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun ExternalPlayerSelectionDialog(
+internal fun ExternalPlayerSelectionDialog(
     players: List<ExternalPlayerApp>,
     selectedPlayerId: String?,
     onPlayerSelected: (String) -> Unit,
@@ -1568,7 +1568,7 @@ internal fun <T> IosEnumSelectionDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun HoldToSpeedValueDialog(
+internal fun HoldToSpeedValueDialog(
     selectedSpeed: Float,
     onSpeedSelected: (Float) -> Unit,
     onDismiss: () -> Unit,
@@ -2089,7 +2089,7 @@ internal fun StreamAutoPlayRegexDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun AnimeSkipClientIdDialog(
+internal fun AnimeSkipClientIdDialog(
     initialValue: String,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -2139,7 +2139,7 @@ private fun AnimeSkipClientIdDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun IntroDbApiKeyDialog(
+internal fun IntroDbApiKeyDialog(
     initialValue: String,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,

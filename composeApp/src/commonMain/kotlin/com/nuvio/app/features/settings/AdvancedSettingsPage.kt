@@ -118,8 +118,10 @@ import org.jetbrains.compose.resources.stringResource
 internal fun LazyListScope.advancedSettingsContent(
     isTablet: Boolean,
     rememberLastProfileEnabled: Boolean,
+    // Nuvio Z: one share of this page per technical page (`ZSettingsAdvanced.kt`).
+    part: ZSettingsPart? = null,
 ) {
-    item {
+    if (part.shows(ZSettingsPart.Startup)) item {
         SettingsSection(
             title = stringResource(Res.string.settings_advanced_section_startup),
             isTablet = isTablet,
@@ -136,7 +138,7 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    if (DesktopRendererSettings.isSupported) {
+    if (DesktopRendererSettings.isSupported && part.shows(ZSettingsPart.Engine)) {
         item {
             val externallyControlled = remember { DesktopRendererSettings.isExternallyControlled }
             var useOpenGl by remember { mutableStateOf(DesktopRendererSettings.useOpenGl) }
@@ -171,7 +173,7 @@ internal fun LazyListScope.advancedSettingsContent(
     // section has to survive Sentry being unsupported on a platform - otherwise the button
     // disappears with it.
     val selfTestAvailable = isDebugBuild && SelfTestHooks.launch != null
-    if (SentrySettingsRepository.isSupported || selfTestAvailable) {
+    if ((SentrySettingsRepository.isSupported || selfTestAvailable) && part.shows(ZSettingsPart.CrashReports)) {
         item {
             val sentryEnabledFlow: StateFlow<Boolean> = remember {
                 if (SentrySettingsRepository.isSupported) {
@@ -234,7 +236,7 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    if (DiscordRichPresenceRepository.isSupported) {
+    if (DiscordRichPresenceRepository.isSupported && part.shows(ZSettingsPart.Discord)) {
         item {
             val discordEnabledFlow = remember {
                 DiscordRichPresenceRepository.ensureLoaded()
@@ -258,7 +260,7 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    item {
+    if (part.shows(ZSettingsPart.CrashReports)) item {
         SettingsSection(
             title = stringResource(Res.string.settings_advanced_section_cache),
             isTablet = isTablet,
@@ -292,8 +294,8 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    item {
-        AdvancedPlaybackSections(isTablet = isTablet)
+    if (part.shows(ZSettingsPart.Engine) || part == ZSettingsPart.Sound || part == ZSettingsPart.ChoosingFiles) item {
+        AdvancedPlaybackSections(isTablet = isTablet, part = part)
     }
 }
 
@@ -459,7 +461,7 @@ private fun SentryInfoSection(
  * lines between the repositories.
  */
 @Composable
-private fun AdvancedPlaybackSections(isTablet: Boolean) {
+private fun AdvancedPlaybackSections(isTablet: Boolean, part: ZSettingsPart? = null) {
     var showP2pProfileDialog by remember { mutableStateOf(false) }
     var showP2pCacheSizeDialog by remember { mutableStateOf(false) }
     var showP2pConsentDialog by remember { mutableStateOf(false) }
@@ -508,7 +510,7 @@ private fun AdvancedPlaybackSections(isTablet: Boolean) {
     Column(
         verticalArrangement = Arrangement.spacedBy(sectionSpacing),
     ) {
-        if (!isIos) {
+        if (!isIos && part.shows(ZSettingsPart.Engine)) {
             val decoderEnabled = !autoPlayPlayerSettings.externalPlayerEnabled
             // Nuvio Z: desktop has one engine (libmpv behind JCEF); its Android engine, libmpv, DV7
             // and tunneling rows did nothing. Vanilla desktop hides them the same way and keeps
@@ -588,14 +590,14 @@ private fun AdvancedPlaybackSections(isTablet: Boolean) {
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setTunnelingEnabled,
                     )
-                    PlaybackBufferSettingsRows(autoPlayPlayerSettings, isTablet, exoOptionsEnabled)
+                    if (part == null) PlaybackBufferSettingsRows(autoPlayPlayerSettings, isTablet, exoOptionsEnabled)
                     }
                 }
             }
         }
 
         if (isIos) {
-            SettingsSection(
+            if (part.shows(ZSettingsPart.Sound)) SettingsSection(
                 title = stringResource(Res.string.settings_playback_ios_audio_output_section),
                 isTablet = isTablet,
             ) {
@@ -609,7 +611,7 @@ private fun AdvancedPlaybackSections(isTablet: Boolean) {
                 }
             }
 
-            SettingsSection(
+            if (part.shows(ZSettingsPart.Engine)) SettingsSection(
                 title = stringResource(Res.string.settings_playback_ios_video_output),
                 isTablet = isTablet,
             ) {
@@ -654,7 +656,7 @@ private fun AdvancedPlaybackSections(isTablet: Boolean) {
             }
         }
 
-        if (isWindows) {
+        if (isWindows && part.shows(ZSettingsPart.Engine)) {
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_nvidia_rtx_video_section),
                 isTablet = isTablet,
@@ -671,7 +673,7 @@ private fun AdvancedPlaybackSections(isTablet: Boolean) {
             }
         }
 
-        if (P2pSettingsRepository.isVisible) {
+        if (P2pSettingsRepository.isVisible && part.shows(ZSettingsPart.ChoosingFiles)) {
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_section_p2p),
                 isTablet = isTablet,
@@ -754,7 +756,7 @@ private fun AdvancedPlaybackSections(isTablet: Boolean) {
             }
         }
 
-        SettingsSection(
+        if (part.shows(ZSettingsPart.ChoosingFiles)) SettingsSection(
             title = stringResource(Res.string.settings_playback_section_stream_auto_play),
             isTablet = isTablet,
         ) {

@@ -1414,7 +1414,7 @@ private val AdvancedSetupPanel.previewKey: String
     }
 
 /** How tall a panel's preview band is on a phone (capped against the window by the caller). */
-private fun AdvancedSetupPanel.previewHeight(desktop: Boolean): Dp = when (this) {
+internal fun AdvancedSetupPanel.previewHeight(desktop: Boolean): Dp = when (this) {
     AdvancedSetupPanel.Languages, AdvancedSetupPanel.OwnLanguageTitles, AdvancedSetupPanel.OtherLanguageTitles -> 250.dp
     AdvancedSetupPanel.PlaybackModeChoice,
     AdvancedSetupPanel.PlaybackSourcePreferences,
@@ -2500,7 +2500,7 @@ private fun <T> AdvancedChipGroup(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AdvancedSwatches(
+internal fun AdvancedSwatches(
     colors: List<Color>,
     selected: Color,
     onSelected: (Color) -> Unit,

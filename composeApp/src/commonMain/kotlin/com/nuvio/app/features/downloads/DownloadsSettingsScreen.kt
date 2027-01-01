@@ -78,7 +78,7 @@ internal fun LazyListScope.downloadsSettingsPageContent(isTablet: Boolean) {
 }
 
 @Composable
-internal fun DownloadsSettingsPageBody(isTablet: Boolean) {
+internal fun DownloadsSettingsPageBody(isTablet: Boolean, allowedSourcesOnly: Boolean = false) {
     val sourcePolicy by remember {
         DownloadsRepository.ensureLoaded()
         DownloadsRepository.sourcePolicy
@@ -106,6 +106,7 @@ internal fun DownloadsSettingsPageBody(isTablet: Boolean) {
                 NuvioToastController.show(openDownloadsDirectoryFailedText)
             }
         },
+        allowedSourcesOnly = allowedSourcesOnly,
     )
 }
 
@@ -135,10 +136,12 @@ private fun DownloadsSettingsSections(
     effectiveMode: DownloadMode,
     deviceSettings: DownloadDeviceSettings,
     onOpenFolder: () -> Unit,
+    allowedSourcesOnly: Boolean = false,
 ) {
     var dialog by remember { mutableStateOf<DownloadsDialog?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 22.dp else 18.dp)) {
+        if (!allowedSourcesOnly) {
         // --- Download Mode -------------------------------------------------------------------
         SettingsSection(title = stringResource(Res.string.downloads_settings_mode), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
@@ -233,6 +236,8 @@ private fun DownloadsSettingsSections(
                     }
                 }
             }
+        }
+
         }
 
         // --- Sources: which addons downloads may use -----------------------------------------

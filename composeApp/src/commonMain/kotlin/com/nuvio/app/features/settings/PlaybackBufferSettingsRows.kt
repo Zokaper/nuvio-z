@@ -16,8 +16,9 @@ internal fun PlaybackBufferSettingsRows(
     autoPlayPlayerSettings: PlayerSettingsUiState,
     isTablet: Boolean,
     exoOptionsEnabled: Boolean,
+    startsGroup: Boolean = false,
 ) {
-    SettingsGroupDivider(isTablet = isTablet)
+    if (!startsGroup) SettingsGroupDivider(isTablet = isTablet)
     val nativeMemorySupported = isExoNativeMemorySupported()
     val nativeMemoryInfo = if (nativeMemorySupported && autoPlayPlayerSettings.exoNativeMemoryEnabled) {
         exoNativeMemoryInfo()

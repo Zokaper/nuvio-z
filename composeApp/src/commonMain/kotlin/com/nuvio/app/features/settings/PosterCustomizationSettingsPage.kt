@@ -145,8 +145,26 @@ import org.jetbrains.compose.resources.stringResource
 internal fun LazyListScope.posterCustomizationSettingsContent(
     isTablet: Boolean,
     uiState: PosterCardStyleUiState,
+    // Nuvio Z: the card's shape and size are on Posters and cards; this page has the rest.
+    technicalOnly: Boolean = false,
 ) {
-    item {
+    if (technicalOnly) item {
+        SettingsGroup(isTablet = isTablet) {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.settings_poster_always_show_landscape_clearlogo),
+                checked = uiState.alwaysShowLandscapeClearlogo,
+                isTablet = isTablet,
+                onCheckedChange = PosterCardStyleRepository::setAlwaysShowLandscapeClearlogo,
+            )
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.settings_poster_show_library_badge),
+                checked = uiState.showLibraryBadge,
+                isTablet = isTablet,
+                onCheckedChange = PosterCardStyleRepository::setShowLibraryBadge,
+            )
+        }
+    } else item {
         SettingsSection(
             title = stringResource(Res.string.settings_poster_card_style),
             isTablet = isTablet,

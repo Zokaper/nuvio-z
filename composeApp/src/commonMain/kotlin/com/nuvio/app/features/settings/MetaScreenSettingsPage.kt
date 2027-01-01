@@ -130,10 +130,12 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 internal fun LazyListScope.metaScreenSettingsContent(
     isTablet: Boolean,
     uiState: MetaScreenSettingsUiState,
+    // Nuvio Z: the look is on Film and series pages; the parts and their order have a page of their own.
+    partsOnly: Boolean = false,
 ) {
     val showHeroTrailerPlaybackSetting = AppFeaturePolicy.heroTrailerPlaybackSupported &&
         AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP
-    item {
+    if (!partsOnly) item {
         SettingsSection(
             title = stringResource(Res.string.settings_meta_section_appearance),
             isTablet = isTablet,

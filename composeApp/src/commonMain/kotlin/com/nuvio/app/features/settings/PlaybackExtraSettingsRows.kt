@@ -91,7 +91,7 @@ internal fun StillWatchingRows(settings: PlayerSettingsUiState, isTablet: Boolea
 
 /** Android only: night mode and the downmix run inside ExoPlayer, and iOS and desktop use mpv. */
 @Composable
-internal fun PlaybackAudioSection(settings: PlayerSettingsUiState, isTablet: Boolean) {
+internal fun PlaybackAudioSection(settings: PlayerSettingsUiState, isTablet: Boolean, nightMode: Boolean = true) {
     var showNightModeDialog by remember { mutableStateOf(false) }
     var showChannelsDialog by remember { mutableStateOf(false) }
     val exoOptionsEnabled = !settings.externalPlayerEnabled &&
@@ -101,7 +101,7 @@ internal fun PlaybackAudioSection(settings: PlayerSettingsUiState, isTablet: Boo
         isTablet = isTablet,
     ) {
         SettingsGroup(isTablet = isTablet) {
-            SettingsNavigationRow(
+            if (nightMode) SettingsNavigationRow(
                 title = stringResource(Res.string.settings_playback_night_mode),
                 description = stringResource(Res.string.settings_playback_night_mode_description),
                 enabled = exoOptionsEnabled,
@@ -109,7 +109,7 @@ internal fun PlaybackAudioSection(settings: PlayerSettingsUiState, isTablet: Boo
                 trailingContent = { ValueBox(text = nightModeLabel(settings.nightMode)) },
                 onClick = { showNightModeDialog = true },
             )
-            SettingsGroupDivider(isTablet = isTablet)
+            if (nightMode) SettingsGroupDivider(isTablet = isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.settings_playback_remember_audio_delay),
                 description = stringResource(Res.string.settings_playback_remember_audio_delay_description),
@@ -190,7 +190,7 @@ internal fun PlaybackAudioSection(settings: PlayerSettingsUiState, isTablet: Boo
 }
 
 @Composable
-private fun nightModeLabel(mode: NightMode): String = stringResource(
+internal fun nightModeLabel(mode: NightMode): String = stringResource(
     when (mode) {
         NightMode.OFF -> Res.string.settings_playback_night_mode_off
         NightMode.LIGHT -> Res.string.settings_playback_night_mode_light

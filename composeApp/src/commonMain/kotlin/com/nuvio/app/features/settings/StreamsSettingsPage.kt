@@ -292,12 +292,12 @@ private fun StreamBackgroundModeDialog(
 }
 
 @Composable
-private fun playerBadgesLabel(rules: StreamBadgeRules, source: String): String =
+internal fun playerBadgesLabel(rules: StreamBadgeRules, source: String): String =
     rules.imports.firstOrNull { it.sourceUrl.equals(source, ignoreCase = true) }?.sourceUrl
         ?: stringResource(Res.string.settings_stream_player_badges_same)
 
 @Composable
-private fun PlayerBadgesDialog(
+internal fun PlayerBadgesDialog(
     rules: StreamBadgeRules,
     selectedSource: String,
     onSourceSelected: (String) -> Unit,
@@ -332,7 +332,7 @@ private fun PlayerBadgesDialog(
 }
 
 @Composable
-private fun badgeRulesPreview(rules: StreamBadgeRules): String {
+internal fun badgeRulesPreview(rules: StreamBadgeRules): String {
     val normalizedRules = rules.normalized()
     return if (normalizedRules.hasImport) {
         stringResource(
@@ -391,7 +391,7 @@ private fun StreamBadgePositionDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun BadgeUrlManagerDialog(
+internal fun BadgeUrlManagerDialog(
     currentRules: StreamBadgeRules,
     onDismiss: () -> Unit,
 ) {

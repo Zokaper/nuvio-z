@@ -79,9 +79,11 @@ internal fun LazyListScope.homescreenSettingsContent(
     showCatalogType: Boolean,
     hideUnreleasedContent: Boolean,
     items: List<HomeCatalogSettingsItem>,
+    // Nuvio Z: the switches are on Home; the banner's sources sit with the rows they are picked from.
+    sourcesOnly: Boolean = false,
 ) {
     val selectedHeroSourceCount = items.count { it.heroSourceEnabled }
-    item {
+    if (!sourcesOnly) item {
         SettingsSection(
             title = stringResource(Res.string.settings_homescreen_section_hero),
             isTablet = isTablet,

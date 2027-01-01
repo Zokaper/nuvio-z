@@ -230,9 +230,6 @@ fun SetupWizardScreen(
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val selectedTheme by remember { ThemeSettingsRepository.selectedTheme }.collectAsStateWithLifecycle()
-    val amoledEnabled by remember { ThemeSettingsRepository.amoledEnabled }.collectAsStateWithLifecycle()
-    val addons by remember { AddonRepository.uiState }.collectAsStateWithLifecycle()
     val socialPreferences by remember {
         SocialFeaturePreferencesRepository.ensureLoaded()
         SocialFeaturePreferencesRepository.uiState
@@ -247,9 +244,6 @@ fun SetupWizardScreen(
         DownloadPolicyRepository.ensureLoaded()
         DownloadPolicyRepository.policy
     }.collectAsStateWithLifecycle()
-    // Read, not loaded: loading the download store starts the engine, so that waits for the step
-    // that asks the device question (below).
-    val deviceDownloadSettings by remember { DownloadsRepository.deviceSettings }.collectAsStateWithLifecycle()
 
     // The mode the download steps show: the stored answer, or the one Playback Mode implies while
     // there is none - exactly what downloads would use right now.
@@ -312,15 +306,6 @@ fun SetupWizardScreen(
     // records the revision like finishing does, so it is not asked again.
     // First setup can be skipped from its first page, and then counts as done the same way.
     val skippable = !dismissible && (run != SetupWizardRun.Full || step == SetupStep.Sources)
-    val sourcesStatus = addons.addons.setupSourcesStatus()
-    // The name the Sources step shows: the recommended source itself when that is what is active,
-    // otherwise the first working stream addon.
-    val existingStreamAddonName = if (sourcesStatus == SetupSourcesStatus.Recommended) {
-        addons.addons.recommendedSourceName()
-    } else {
-        null
-    } ?: addons.addons.firstEnabledStreamAddonName()
-
     // A step can leave the plan while the user is standing on it (a device run's facts are live).
     // `nextSetupStep` already answers for a step outside the plan; this acts on that answer.
     LaunchedEffect(plan) {
@@ -392,8 +377,6 @@ fun SetupWizardScreen(
     // The social layer is not running while setup gates the app, so a handle saved here is remembered here.
     var savedHandle by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val emptyUrlMessage = stringResource(Res.string.addons_error_enter_url)
-    val noStreamsMessage = stringResource(Res.string.zsetup_sources_no_streams)
     val nextUpLabel = stringResource(Res.string.setup_specimen_next_up)
 
     /**
@@ -484,15 +467,8 @@ fun SetupWizardScreen(
         }
     }
 
-    val values = SetupPageValues(
-        playbackMode = playerSettings.playbackMode,
-        qualityCeilingMbps = playerSettings.playbackQualityCeilingMbps,
-        dynamicRangePolicy = playerSettings.playbackDynamicRangePolicy,
-        languageStrictness = playerSettings.playbackLanguageStrictness,
-        downloadMode = effectiveDownloadMode,
-        downloadPolicy = downloadPolicy,
-        mobileDataRule = deviceDownloadSettings.mobileData,
-        languages = languages,
+    val values = rememberSetupPageValues(
+        sources = sources,
         social = SetupSocialValues(
             // Somebody who already uses Social has answered, whether or not it was ever written down.
             answer = socialPreferences.storedPreference ?: true.takeIf { socialPreferences.enabled },
@@ -506,14 +482,8 @@ fun SetupWizardScreen(
             busy = socialHandleBusy,
             message = socialHandleMessage,
         ),
-        sources = sources,
-        sourcesStatus = sourcesStatus,
-        existingSourceName = existingStreamAddonName,
-        selectedTheme = selectedTheme,
-        amoledEnabled = amoledEnabled,
-        isPhone = isPhone,
-        isTelevision = isTelevision,
     )
+    val sourcesActions = rememberSetupSourcesActions(sourcesController, importRetry)
 
     val previous = previousSetupStep(step, plan)
     // Sources is several short pages, and Back from any of them is its four rows.
@@ -565,15 +535,7 @@ fun SetupWizardScreen(
             meteredCapHeight = playerSettings.playbackMeteredCapHeight.takeIf {
                 isPhone && playerSettings.playbackMode == PlaybackMode.INSTANT
             },
-            sourcesActions = SetupSourcesActions(
-                onChoose = sourcesController::choose,
-                onTorBoxApiKeyChange = sourcesController::setTorBoxApiKey,
-                onSetUpWithKey = { scope.launch { sourcesController.setUpRecommended() } },
-                onLinkTorBox = sourcesController::linkTorBoxAndSetUp,
-                onManualUrlChange = sourcesController::setManualUrl,
-                onInstallManual = { scope.launch { sourcesController.installManual(emptyUrlMessage, noStreamsMessage) } },
-                onImportRetry = importRetry,
-            ),
+            sourcesActions = sourcesActions,
             onSocialAnswer = ::setSocialEnabled,
             onSocialDraftChange = {
                 socialHandle = it
@@ -803,7 +765,7 @@ private fun DeviceStepPreview(step: SetupStep, live: AdvancedSetupLive, desktop:
 }
 
 /** The finished wizard's upload: it must outlive the wizard, which finishing disposes. */
-private val setupUploadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+internal val setupUploadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 /**
  * The width the two-pane layout needs before it is worth using.

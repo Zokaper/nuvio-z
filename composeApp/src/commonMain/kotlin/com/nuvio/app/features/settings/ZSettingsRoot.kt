@@ -1,5 +1,34 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.core.ui.nuvioRemoteStart
+import com.nuvio.app.features.mdblist.MdbListTracker
+import com.nuvio.app.features.setup.AdvancedSetupLive
+import com.nuvio.app.features.setup.SetupPageValues
+import com.nuvio.app.features.setup.SetupStep
+import com.nuvio.app.features.setup.setupAnswer
+import com.nuvio.app.features.simkl.SimklAuthRepository
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.trakt.TraktAuthRepository
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,24 +37,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Policy
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +53,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,116 +63,20 @@ import com.nuvio.app.core.debug.SelfSigningSpike
 import com.nuvio.app.core.build.NuvioZVersion
 import com.nuvio.app.core.ui.NuvioSegment
 import com.nuvio.app.core.ui.NuvioSegmentedChoice
-import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
 import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.downloads.DownloadPolicyRepository
-import com.nuvio.app.features.downloads.downloadModeName
-import com.nuvio.app.features.downloads.forDownloads
-import com.nuvio.app.features.playback.playbackModeName
-import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.report.ProblemReports
 import com.nuvio.app.features.report.ReportOrigin
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.setup.AdvancedSetupBadge
 import com.nuvio.app.features.whatsnew.WhatsNewBadge
-import com.nuvio.app.features.setup.AdvancedSetupLauncher
-import com.nuvio.app.features.social.SocialFeaturePreferencesRepository
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.material.icons.rounded.Devices
-import com.nuvio.app.features.setup.DeviceSetupLauncher
-import nuvio.composeapp.generated.resources.zsettings_device_setup_desktop
-import nuvio.composeapp.generated.resources.zsettings_device_setup_mobile
-import nuvio.composeapp.generated.resources.zsettings_device_setup_description
-import nuvio.composeapp.generated.resources.zsettings_device_setup_description_tv
-import nuvio.composeapp.generated.resources.zsettings_device_setup_tv
 
 // String keys by wildcard: this file reads about forty, most of them upstream's own row copy.
-
-/**
- * The Nuvio Z Settings hub (setup + settings pass, plan §1).
- *
- * ## Why a second root rather than an edited one
- *
- * The earlier settings re-layout (C2) edited upstream's pages in place and became the named
- * anti-pattern in `Docs/UPSTREAM.md`: every upstream sync re-fought it. This pass reorganises at the
- * **hub** only. Upstream's `settingsRootContent` stays untouched (and unused); `SettingsScreen.kt`
- * calls [zSettingsRootContent] at its two call sites, and every page it links to is upstream's own
- * page, re-parented at most. The two Z pages - [SettingsPage.Navigation] and [SettingsPage.About] -
- * hold rows that had no home of their own.
- *
- * | Section | Rows |
- * | --- | --- |
- * | Watching | Playback (mode as its description), Downloads (derived mode) |
- * | Look & feel | Appearance, Navigation (hidden where it would be empty: iOS before 26) |
- * | Content & services | Sources & addons, Integrations (now with Trakt & Simkl) |
- * | Profile & social | Account, Switch profile, Social, Notifications (mobile) |
- * | Setup & about | Advanced Setup [New], Run Initial Setup again, What's New, About |
- * | Advanced | Show advanced settings, Advanced |
- *
- * On a phone every section is listed; on a tablet or desktop window each section is one entry of
- * the rail ([ZSettingsSection]) and the root shows that section only.
- */
-internal enum class ZSettingsSection(
-    val labelRes: StringResource,
-    val railLabelRes: StringResource,
-    val icon: ImageVector,
-) {
-    Watching(Res.string.zsettings_section_watching, Res.string.zsettings_rail_watching, Icons.Rounded.PlayArrow),
-    LookAndFeel(Res.string.zsettings_section_look, Res.string.zsettings_rail_look, Icons.Rounded.Palette),
-    ContentAndServices(Res.string.zsettings_section_content, Res.string.zsettings_rail_content, Icons.Rounded.Extension),
-    ProfileAndSocial(Res.string.zsettings_section_profile, Res.string.zsettings_rail_profile, Icons.Rounded.People),
-    SetupAndAbout(Res.string.zsettings_section_setup, Res.string.zsettings_rail_setup, Icons.Rounded.Info),
-    Advanced(Res.string.compose_settings_root_advanced_section, Res.string.compose_settings_page_advanced, Icons.Rounded.Tune),
-}
-
-/** The rail entry a page belongs to, so a tablet opening a page highlights the right section. */
-internal fun zSettingsSectionFor(page: SettingsPage): ZSettingsSection = when (page) {
-    SettingsPage.Root,
-    SettingsPage.Playback,
-    SettingsPage.Subtitles,
-    SettingsPage.Downloads,
-    -> ZSettingsSection.Watching
-    SettingsPage.Appearance,
-    SettingsPage.HoverPreview,
-    SettingsPage.Streams,
-    SettingsPage.ContinueWatching,
-    SettingsPage.PosterCustomization,
-    SettingsPage.Homescreen,
-    SettingsPage.MetaScreen,
-    SettingsPage.Navigation,
-    -> ZSettingsSection.LookAndFeel
-    SettingsPage.MediaServers,
-    SettingsPage.MediaServer,
-    SettingsPage.ContentDiscovery,
-    SettingsPage.Addons,
-    SettingsPage.Plugins,
-    SettingsPage.Integrations,
-    SettingsPage.TmdbEnrichment,
-    SettingsPage.MdbListRatings,
-    SettingsPage.Debrid,
-    SettingsPage.TraktAuthentication,
-    -> ZSettingsSection.ContentAndServices
-    SettingsPage.Account,
-    SettingsPage.Social,
-    SettingsPage.Notifications,
-    -> ZSettingsSection.ProfileAndSocial
-    SettingsPage.About,
-    SettingsPage.KeepNuvioWorking,
-    SettingsPage.SupportersContributors,
-    SettingsPage.LicensesAttributions,
-    -> ZSettingsSection.SetupAndAbout
-    SettingsPage.Advanced -> ZSettingsSection.Advanced
-}
-
-/** A rail selection restored by name; a stale upstream category name falls back to the first. */
-internal fun zSettingsSectionForSavedName(name: String?): ZSettingsSection =
-    ZSettingsSection.entries.firstOrNull { it.name == name } ?: ZSettingsSection.Watching
 
 /**
  * The navigation rows left Appearance → Display for their own page. Read by the one guard in
@@ -171,289 +91,192 @@ internal const val zNavigationHasOwnPage: Boolean = true
 internal fun zNavigationPageAvailable(): Boolean =
     !isIos || isLiquidGlassNativeTabBarSupported()
 
-internal fun LazyListScope.zSettingsRootContent(
-    isTablet: Boolean,
-    /** The rail's section on a tablet; null lists every section (phone). */
-    section: ZSettingsSection?,
-    onPageChange: (SettingsPage) -> Unit,
-    onDownloadsClick: () -> Unit,
-    onSwitchProfileClick: (() -> Unit)?,
-    onWhatsNewClick: (() -> Unit)?,
-    onRunSetupAgainClick: (() -> Unit)?,
-    showDownloadsEntry: Boolean,
-    showNotificationsEntry: Boolean,
-) {
-    fun shows(target: ZSettingsSection) = section == null || section == target
+/** What the first page needs besides the pages themselves. */
+internal class ZRootActions(
+    val open: (SettingsPage) -> Unit,
+    /** The row that is pointed at, by the remote or the mouse: the picture beside the list follows it. */
+    val onPoint: (SettingsPage) -> Unit,
+    val onWhatsNew: (() -> Unit)?,
+    val onRunSetupAgain: (() -> Unit)?,
+)
 
-    if (shows(ZSettingsSection.Watching)) {
-        item(key = "z-watching") {
-            val playerSettings by remember {
-                PlayerSettingsRepository.ensureLoaded()
-                PlayerSettingsRepository.uiState
-            }.collectAsStateWithLifecycle()
-            val downloadPolicy by remember {
-                DownloadPolicyRepository.ensureLoaded()
-                DownloadPolicyRepository.policy
-            }.collectAsStateWithLifecycle()
-            ZSection(ZSettingsSection.Watching, isTablet) {
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.compose_settings_page_playback),
-                    // The mode is the one playback answer worth reading at a glance; it used to be
-                    // a second row under Account that opened a duplicate dialog.
-                    description = playbackModeName(playerSettings.playbackMode),
-                    icon = Icons.Rounded.PlayArrow,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.Playback) },
-                )
-                if (showDownloadsEntry) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.downloads_settings_title),
-                        // The stored mode, or the one Playback Mode implies while there is none -
-                        // exactly what a download would use right now.
-                        description = downloadModeName(downloadPolicy.effectiveMode(playerSettings.playbackMode.forDownloads())),
-                        icon = Icons.Rounded.CloudDownload,
-                        isTablet = isTablet,
-                        onClick = onDownloadsClick,
-                    )
-                }
+/**
+ * The first page of Settings (approved 2027-01-01, `PLAN-simpler-setup-mockup.html`): a name and the
+ * current answer per row, in four groups, with everything technical behind one row at the end.
+ *
+ * Upstream's `settingsRootContent` is kept, unused, so a sync does not fight over it.
+ */
+internal fun LazyListScope.zSettingsRootContent(values: SetupPageValues, live: AdvancedSetupLive, actions: ZRootActions) {
+    val television = values.isTelevision
+    item(key = "z-watching") {
+        ZRootGroup(Res.string.zset_group_watching) {
+            ZRootRow(
+                SettingsPage.ContentDiscovery,
+                actions,
+                // Nothing while an add-on is still loading: that would be an answer that changes.
+                value = when {
+                    values.sourceReady -> stringResource(Res.string.zset_value_ready)
+                    values.sourceMissing -> stringResource(Res.string.zsetup_done_source_missing)
+                    else -> null
+                },
+                modifier = Modifier.nuvioRemoteStart(),
+            )
+            ZRootRow(SettingsPage.Playback, actions, setupAnswer(SetupStep.PlaybackMode, values))
+            if (AppFeaturePolicy.downloadsEnabled) {
+                ZRootRow(SettingsPage.Downloads, actions, setupAnswer(SetupStep.DownloadMode, values))
             }
+            ZRootRow(SettingsPage.Language, actions, setupAnswer(SetupStep.Language, values))
+            ZRootRow(SettingsPage.Subtitles, actions)
+            ZRootRow(SettingsPage.SkippingAndControls, actions)
         }
     }
-
-    if (shows(ZSettingsSection.LookAndFeel)) {
-        item(key = "z-look") {
-            ZSection(ZSettingsSection.LookAndFeel, isTablet) {
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.zsettings_appearance),
-                    description = stringResource(Res.string.zsettings_appearance_description),
-                    icon = Icons.Rounded.Palette,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.Appearance) },
-                )
-                if (zNavigationPageAvailable()) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.zsettings_navigation),
-                        description = stringResource(zNavigationDescription()),
-                        icon = Icons.Rounded.Explore,
-                        isTablet = isTablet,
-                        onClick = { onPageChange(SettingsPage.Navigation) },
-                    )
-                }
+    item(key = "z-look") {
+        ZRootGroup(Res.string.zset_group_look) {
+            ZRootRow(SettingsPage.Appearance, actions, stringResource(values.selectedTheme.labelRes))
+            ZRootRow(
+                SettingsPage.PosterCustomization,
+                actions,
+                stringResource(if (live.values.landscapeCards) Res.string.zset_value_wide else Res.string.zset_value_poster),
+            )
+            ZRootRow(SettingsPage.Homescreen, actions)
+            ZRootRow(SettingsPage.MetaScreen, actions)
+            if (!television && zNavigationPageAvailable()) {
+                ZRootRow(SettingsPage.Navigation, actions, if (isIos) null else stringResource(live.values.navBarStyle.labelRes))
             }
+            if (!television && AppIconPlatform.isSupported) ZAppIconRow()
         }
     }
-
-    if (shows(ZSettingsSection.ContentAndServices)) {
-        item(key = "z-content") {
-            ZSection(ZSettingsSection.ContentAndServices, isTablet) {
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.zsettings_sources),
-                    description = stringResource(Res.string.compose_settings_root_content_discovery_description),
-                    icon = Icons.Rounded.Extension,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.ContentDiscovery) },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.compose_settings_page_integrations),
-                    description = stringResource(Res.string.zsettings_integrations_description),
-                    icon = Icons.Rounded.Link,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.Integrations) },
+    item(key = "z-you") {
+        val profiles by remember { ProfileRepository.state }.collectAsStateWithLifecycle()
+        ZRootGroup(Res.string.zset_group_you) {
+            // ⚠ Always listed, in both states: it is the only way back into social once it is off.
+            ZRootRow(SettingsPage.Social, actions, setupAnswer(SetupStep.Social, values))
+            if (!television && AppFeaturePolicy.notificationsEnabled) {
+                ZRootRow(
+                    SettingsPage.Notifications,
+                    actions,
+                    stringResource(if (live.values.episodeAlerts) Res.string.advanced_setup_on else Res.string.advanced_setup_off),
                 )
             }
+            ZRootRow(SettingsPage.Integrations, actions, zConnectedServices())
+            ZRootRow(SettingsPage.Account, actions, profiles.activeProfile?.name)
         }
     }
-
-    if (shows(ZSettingsSection.ProfileAndSocial)) {
-        item(key = "z-profile") {
-            val socialPreferences by remember {
-                SocialFeaturePreferencesRepository.ensureLoaded()
-                SocialFeaturePreferencesRepository.uiState
-            }.collectAsStateWithLifecycle()
-            ZSection(ZSettingsSection.ProfileAndSocial, isTablet) {
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.compose_settings_page_account),
-                    description = stringResource(Res.string.compose_settings_root_account_description),
-                    icon = Icons.Rounded.AccountCircle,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.Account) },
-                )
-                if (onSwitchProfileClick != null) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_root_switch_profile_title),
-                        description = stringResource(Res.string.compose_settings_root_switch_profile_description),
-                        icon = Icons.Rounded.People,
-                        isTablet = isTablet,
-                        onClick = onSwitchProfileClick,
-                    )
-                }
-                SettingsGroupDivider(isTablet = isTablet)
-                // ⚠ Always listed, in both states: it is the only way back into social once it is off.
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.settings_social_title),
-                    description = stringResource(if (socialPreferences.enabled) Res.string.advanced_setup_on else Res.string.advanced_setup_off),
-                    icon = Icons.Rounded.People,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.Social) },
-                )
-                if (showNotificationsEntry) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_notifications),
-                        description = stringResource(Res.string.compose_settings_root_notifications_description),
-                        icon = Icons.Rounded.Notifications,
-                        isTablet = isTablet,
-                        onClick = { onPageChange(SettingsPage.Notifications) },
-                    )
-                }
+    item(key = "z-app") {
+        // An event released here has not been looked at yet. Opening What's New clears it.
+        val news by WhatsNewBadge.pending.collectAsStateWithLifecycle()
+        ZRootGroup(Res.string.zset_group_app) {
+            // iPhone builds that sign themselves: first, because when it matters the app is about to stop opening.
+            SelfSigningSpike.platform?.let { platform ->
+                val until by produceState<String?>(null) { value = platform.signedUntilLabel() }
+                ZRootRow(SettingsPage.KeepNuvioWorking, actions, until)
             }
-        }
-    }
-
-    if (shows(ZSettingsSection.SetupAndAbout)) {
-        item(key = "z-setup") {
-            val opened by AdvancedSetupBadge.opened.collectAsStateWithLifecycle()
-            // An event released here has not been looked at yet (a fresh install, mostly). Opening
-            // What's New clears it - see `markWhatsNewViewed`.
-            val whatsNewPending by WhatsNewBadge.pending.collectAsStateWithLifecycle()
-            val profileId = ProfileRepository.activeProfileId
-            LaunchedEffect(profileId) { AdvancedSetupBadge.refresh(profileId) }
-            ZSection(ZSettingsSection.SetupAndAbout, isTablet) {
-                // iPhone builds that sign themselves: first, because when it matters the app is about to stop opening.
-                SelfSigningSpike.platform?.let { platform ->
-                    val until by produceState<String?>(null) { value = platform.signedUntilLabel() }
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.selfsign_title),
-                        description = until?.let { stringResource(Res.string.selfsign_root_opens_until, it) }
-                            ?: stringResource(Res.string.selfsign_root_description),
-                        icon = Icons.Rounded.Autorenew,
-                        isTablet = isTablet,
-                        onClick = { onPageChange(SettingsPage.KeepNuvioWorking) },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                }
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.advanced_setup_title),
-                    description = stringResource(Res.string.zsettings_advanced_setup_description),
-                    icon = Icons.Rounded.AutoAwesome,
-                    isTablet = isTablet,
-                    trailingContent = if (opened) null else { { ZNewBadge() } },
-                    onClick = AdvancedSetupLauncher::open,
-                )
-                if (onRunSetupAgainClick != null) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.zsettings_run_initial_setup),
-                        description = stringResource(Res.string.zsettings_run_initial_setup_description),
-                        icon = Icons.Rounded.Replay,
-                        isTablet = isTablet,
-                        onClick = onRunSetupAgainClick,
-                    )
-                }
-                // Device Setup on demand (2026-10-24): the per-device steps, for this profile, here.
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = stringResource(
-                        when {
-                            isDesktop -> Res.string.zsettings_device_setup_desktop
-                            RemoteInput.isTelevision -> Res.string.zsettings_device_setup_tv
-                            else -> Res.string.zsettings_device_setup_mobile
-                        },
-                    ),
-                    description = stringResource(
-                        if (RemoteInput.isTelevision) Res.string.zsettings_device_setup_description_tv else Res.string.zsettings_device_setup_description,
-                    ),
-                    icon = Icons.Rounded.Devices,
-                    isTablet = isTablet,
-                    onClick = DeviceSetupLauncher::open,
-                )
-                if (onWhatsNewClick != null) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.whats_new_title),
-                        description = stringResource(Res.string.whats_new_version, AppVersionPolicy.displayVersionName),
-                        icon = Icons.Rounded.NewReleases,
-                        isTablet = isTablet,
-                        trailingContent = if (whatsNewPending) { { ZNewBadge() } } else null,
-                        onClick = onWhatsNewClick,
-                    )
-                }
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.report_title),
-                    description = stringResource(Res.string.report_settings_description),
-                    icon = Icons.Rounded.BugReport,
-                    isTablet = isTablet,
-                    onClick = { ProblemReports.open(ReportOrigin.Settings) },
-                )
-                if (!isDesktop && !RemoteInput.isTelevision) {
-                    val shake by ProblemReports.shakeEnabled.collectAsStateWithLifecycle()
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.report_shake_setting),
-                        description = stringResource(Res.string.report_shake_setting_description),
-                        checked = shake,
-                        isTablet = isTablet,
-                        onCheckedChange = ProblemReports::setShakeEnabled,
-                    )
-                }
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.compose_settings_category_about),
-                    description = stringResource(Res.string.zsettings_about_description),
-                    icon = Icons.Rounded.Info,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.About) },
+            ZRootRow(SettingsPage.ThisDevice, actions)
+            actions.onRunSetupAgain?.let { ZRootRow(stringResource(Res.string.zset_again), onClick = it) }
+            actions.onWhatsNew?.let {
+                ZRootRow(
+                    stringResource(Res.string.whats_new_title),
+                    value = if (news) null else AppVersionPolicy.displayVersionName,
+                    badge = news,
+                    onClick = it,
                 )
             }
+            ZRootRow(stringResource(Res.string.report_title)) { ProblemReports.open(ReportOrigin.Settings) }
+            ZRootRow(SettingsPage.About, actions)
         }
     }
+    item(key = "z-advanced") {
+        SettingsGroup(isTablet = false) { ZRootRow(SettingsPage.Advanced, actions) }
+    }
+    item(key = "z-footer") { ZSettingsFooter(isTablet = false) }
+}
 
-    if (shows(ZSettingsSection.Advanced)) {
-        item(key = "z-advanced") {
-            // The stored value, not the search-reveal-augmented `LocalShowAdvancedSettings`.
-            val playerSettings by remember {
-                PlayerSettingsRepository.ensureLoaded()
-                PlayerSettingsRepository.uiState
-            }.collectAsStateWithLifecycle()
-            ZSection(ZSettingsSection.Advanced, isTablet) {
-                // Never advanced itself: hiding the way back would trap whoever turned it off.
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.compose_settings_root_show_advanced),
-                    description = stringResource(Res.string.compose_settings_root_show_advanced_description),
-                    checked = playerSettings.showAdvancedSettings,
-                    isTablet = isTablet,
-                    onCheckedChange = PlayerSettingsRepository::setShowAdvancedSettings,
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.compose_settings_page_advanced),
-                    description = stringResource(Res.string.compose_settings_root_advanced_description),
-                    icon = Icons.Rounded.Tune,
-                    isTablet = isTablet,
-                    onClick = { onPageChange(SettingsPage.Advanced) },
-                )
-            }
+@Composable
+private fun zConnectedServices(): String? {
+    val trakt by remember { TraktAuthRepository.ensureLoaded(); TraktAuthRepository.isAuthenticated }.collectAsStateWithLifecycle()
+    val simkl by remember { SimklAuthRepository.ensureLoaded(); SimklAuthRepository.isAuthenticated }.collectAsStateWithLifecycle()
+    val mdbList by remember { MdbListTracker.ensureLoaded(); MdbListTracker.isAuthenticated }.collectAsStateWithLifecycle()
+    return listOfNotNull(
+        TrackingProviderId.TRAKT.displayName.takeIf { trakt },
+        TrackingProviderId.SIMKL.displayName.takeIf { simkl },
+        TrackingProviderId.MDBLIST.displayName.takeIf { mdbList },
+    ).joinToString(", ").ifEmpty { null }
+}
+
+@Composable
+private fun ZAppIconRow() {
+    val icon by remember {
+        AppIconRepository.ensureLoaded()
+        AppIconRepository.state
+    }.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    ZRootRow(stringResource(Res.string.zset_app_icon), value = stringResource(icon.selected.labelResource)) {
+        if (icon.pending == null) {
+            AppIconRepository.clearFailure()
+            picking = true
         }
     }
-
-    if (section == null) {
-        item(key = "z-footer") { ZSettingsFooter(isTablet = isTablet) }
+    if (picking) {
+        AppIconPicker(
+            isTablet = false,
+            state = icon,
+            onSelected = { scope.launch { AppIconRepository.select(it) } },
+            onDismiss = {
+                AppIconRepository.clearFailure()
+                picking = false
+            },
+        )
     }
 }
 
 @Composable
-private fun ZSection(
-    section: ZSettingsSection,
-    isTablet: Boolean,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+private fun ZRootGroup(title: StringResource, rows: @Composable ColumnScope.() -> Unit) {
+    SettingsSection(title = stringResource(title), isTablet = false) {
+        SettingsGroup(isTablet = false, content = rows)
+    }
+}
+
+@Composable
+private fun ZRootRow(page: SettingsPage, actions: ZRootActions, value: String? = null, modifier: Modifier = Modifier) {
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val hovered by interactions.collectIsHoveredAsState()
+    LaunchedEffect(focused, hovered) { if (focused || hovered) actions.onPoint(page) }
+    ZRootRow(zPageTitle(page), value, modifier, interactions = interactions) { actions.open(page) }
+}
+
+@Composable
+private fun ZRootRow(
+    title: String,
+    value: String? = null,
+    modifier: Modifier = Modifier,
+    badge: Boolean = false,
+    interactions: MutableInteractionSource? = null,
+    onClick: () -> Unit,
 ) {
-    SettingsSection(title = stringResource(section.labelRes), isTablet = isTablet) {
-        SettingsGroup(isTablet = isTablet, content = content)
+    val colors = MaterialTheme.nuvio.colors
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = interactions, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary, fontWeight = FontWeight.Medium)
+        Text(
+            value.orEmpty(),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textMuted,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (badge) ZNewBadge()
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textMuted)
     }
 }
 
@@ -475,7 +298,7 @@ private fun ZNewBadge() {
     }
 }
 
-private fun zNavigationDescription(): StringResource = when {
+internal fun zNavigationDescription(): StringResource = when {
     isDesktop -> Res.string.zsettings_navigation_description_desktop
     isIos -> Res.string.zsettings_navigation_description_ios
     else -> Res.string.zsettings_navigation_description_android
@@ -628,6 +451,7 @@ internal fun LazyListScope.zAboutSettingsContent(
     onTestUpdateBannerClick: (() -> Unit)?,
     showSupportersContributorsPage: Boolean,
 ) {
+    item(key = "z-about-search") { SettingsGroup(isTablet = isTablet) { ZRecentSearchesRow() } }
     item(key = "z-about") {
         val uriHandler = LocalUriHandler.current
         SettingsSection(title = stringResource(Res.string.compose_settings_root_about_section), isTablet = isTablet) {

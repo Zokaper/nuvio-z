@@ -525,7 +525,7 @@ internal fun String.sentencePart(): String = replaceFirstChar { it.lowercase() }
 
 /** One page's answer in a few words: "Instant, auto quality". */
 @Composable
-private fun setupAnswer(step: SetupStep, values: SetupPageValues): String = when (step) {
+internal fun setupAnswer(step: SetupStep, values: SetupPageValues): String = when (step) {
     SetupStep.Sources ->
         stringResource(if (values.sourceMissing) Res.string.zsetup_done_source_missing else Res.string.zsetup_done_source_ready)
     SetupStep.PlaybackMode -> {
