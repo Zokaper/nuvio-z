@@ -1,8 +1,25 @@
-Last updated: 2026-12-31
+Last updated: 2027-01-01
+
+## The TV version is this app, with its own Home and menu (2027-01-01, branch `claude/tv-remote`, not pushed)
+
+The maintainer tried the app on the real Xiaomi TV Box S 3rd Gen: smooth, but the layout, the highlight and the order of selection felt wrong on a TV. They left the choice between this app and
+a NuvioTV fork to the agent, and may still overrule it. **Chosen: this app.** It played the 4K film in one press where NuvioTV played an add-on's error clip, and a fork would need the modes, Social and the settings built again.
+
+- **New on a TV only** (`features/tv/`): a Home with the selected title on top and one shelf of cards under it, and a menu on the left. Each keeps its own selection. `TvScale.kt` makes everything about a fifth smaller on a TV.
+- **Every other page** (`RemoteNavigation.android.kt`): something is always selected, the highlight has the element's shape and glides, Up and Down go row by row and land on the open tab or season,
+  Back returns to what was opened. `nuvioRemoteModal()` is now on the Social pages drawn over the tab; the arrows used to stay behind them.
+- **Blu-ray VC-1 on Amlogic boxes** ran in software at 7 pictures a second, now 24 in hardware. See V16 in `VANILLA-BUGS.md`.
+- **Scrolling Home on the box, same arrows, both apps compiled from their profile:** late frames 6-9 % here, 5-7 % in NuvioTV 1.2.0; memory about 240 against 225-245 MB; cold start 0.45 s against 1.2-1.9 s (NuvioTV's start was measured before it was compiled).
+  **Straight after an install nothing is compiled and about 19 % is late,** until Android does it overnight, or `adb shell cmd package compile -m speed-profile -f <package>`. `baseline-prof.txt` now names the TV code; before that it was 9-12 %.
+- **Checked on the box at 1080p with remote keys:** profiles, Home, a film's and a series' page, View All, Search, Library, Social and a friend's page, Settings and a page in it, the long-press menu, the exit question,
+  the player with its subtitle panel, a 1080p VC-1 episode and a 37 GB 2160p film. 1,385 host tests of the touched areas pass, 8 skipped.
+- **Not checked:** HDR and Dolby Vision (the capture card does not offer HDR, it needs a TV), surround sound, PIN dialogs, the audio panel, sign-in and setup since the change, "See all" for friends, phones and tablets
+  (the highlight and the VC-1 code are shared with them), the full suites.
+- **Open, small:** the highlight on the player's time bar covers the year above it. Cast shows initials in local builds only (no TMDB key).
 
 ## The Android app with a TV remote (2026-12-31, branch `claude/tv-remote`, not pushed)
 
-The maintainer wants this app on a TV instead of the Tizen port. A Xiaomi TV Box S 3rd Gen is on its way; nothing below has run on a real box yet.
+The maintainer wants this app on a TV instead of the Tizen port. Everything below is from the emulator; the section above is from the real box.
 
 - **How it works:** `core/ui/RemoteNavigation.android.kt` draws a ring on the selected element of any screen, dialog or menu, and picks the nearest element when Compose finds none. Pages need no work.
   Something drawn over a page in the same window needs `nuvioRemoteModal()`, or the arrows reach what is behind it. Player keys: `PlayerRemoteKeys.kt`. The TV home entry and banner are in the full flavour's manifest.
@@ -11,7 +28,7 @@ The maintainer wants this app on a TV instead of the Tizen port. A Xiaomi TV Box
 - **Not tried:** a real box, 4K and HDR, a series' episode list, Library, PIN dialogs, the audio panel, the ring on a phone with a keyboard. No unit tests; the full suites were not run.
 - **Home, optimised build against NuvioTV 1.2.0 (same emulator and arrows, both warm):** late frames 22-28 % against 7-15 %, half of the frames under 30-36 ms against 25-27 ms, memory about the same (230-250 MB).
   Starts in 0.7-1.0 s against 1.1-1.6 s. Not the same Home: ours was a guest with Cinemeta, NuvioTV was signed in. The emulator says nothing about the box's own speed.
-- **Open, small:** with the update banner up, Back lands on the Home tab instead of the card. Down can stop on the dots of the big picture on Home. Setup talks about "this phone" and touch.
+- **Open, small:** Setup talks about "this phone" and touch.
 - **Open, probably on phones too:** Back pressed in the moment the player opens is lost (seen twice; the debug build stood still for 1.6 s there). Likely `dispatchNavigationBack`, which does nothing
   until the player has registered its handler. Not proven, not changed.
 - **Seen once or twice, unexplained:** Continue Watching opened the source list although the profile is on Instant; the last time it was right after leaving a loading film with Back.

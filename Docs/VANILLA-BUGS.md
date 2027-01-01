@@ -141,3 +141,11 @@ position itself, and `PlayerSeekBar` now does the same. Patched 2026-12-28 at th
 out of sight (the desktop list too). The heading of the audio and subtitle panels is drawn over the dimmed film title. A
 film's paused screen shows the source's name where an episode's number goes, which with us reads "Nuvio Z Recommended".
 
+## V16: Blu-ray VC-1 is a slideshow on Amlogic TV boxes
+
+**Seen on a Xiaomi TV Box S 3rd Gen with our app (2027-01-01); not tried in vanilla.** The box decodes VC-1 in hardware, but Amlogic registers the
+decoder as `video/vc1` while Media3 asks for `video/wvc1`, so the film goes to libmpv in software, 7 pictures a second. Once it is found,
+it gives about half of its pictures a wrong time, and only every second one is shown.
+
+Patched because it hits the first source Instant picks for The Mentalist season 1: `Vc1DecoderNames.kt` finds the decoder, `AmlogicVc1CodecAdapter.kt` gives the
+pictures their times back (both Z). Now 24 a second. Drop them if Media3 learns the name and Amlogic fixes the times.

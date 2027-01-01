@@ -268,6 +268,16 @@ them as moved and `FloatingNavigationBar.android.kt` as rewritten - keep `common
 the shared dialog / sheet / menu components were taken from mobile upstream ahead of desktop
 upstream, so desktop's next sync should find them already identical.
 
+### 2027-01-01 TV Home and menu note (Android)
+
+New Z files: `features/tv/**` and `player/Vc1DecoderNames.kt`, `player/AmlogicVc1CodecAdapter.kt`. **This widens the surface.** Seams in upstream files:
+
+- `home/HomeScreen.kt`: one call to `TvHomePage(...)` and a return on a TV. `HomeContinueWatchingSection.kt`: two functions made `internal`.
+- `MainTabsDestination.kt`: the TV menu instead of the floating bar, and the padding beside it. `MainAppContent.kt`: no "Continue where you left off" card on a TV.
+- `search/SearchScreen.kt`: recent searches stay on a TV. `details/components/DetailSeriesContent.kt`: the open season says it is selected, two lines.
+- `MainActivity.kt`: `attachBaseContext` calls `TvScale.apply`. `PlayerEngine.android.kt`: the codec selector and a second wrapper in `SubtitleOffsetRenderersFactory`.
+- `androidApp/src/main/baseline-prof.txt`: three lines at the end for the TV code.
+
 ### 2026-12-31 TV remote note (Android)
 
 The work is in Z files: `core/ui/RemoteNavigation.android.kt`, `core/ui/RemoteInput.kt`, `player/PlayerRemoteKeys.kt`, `tv_banner_z.xml`. Seams in upstream files:
