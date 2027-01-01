@@ -161,9 +161,11 @@ private class RemoteWindow(private val composeView: View) {
         if (down && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) && isEditing()) {
             if (before != null && step(code, before)) return true
         }
-        val origin = if (RemoteInput.isTelevision && down && isVertical(code)) focusedNode() else null
+        val origin = if (RemoteInput.isTelevision && down && code in ARROWS) focusedNode() else null
         val handled = dispatch()
-        if (origin != null && before != null && selfDriven == null) correct(code, origin, before)
+        if (origin != null && before != null && selfDriven == null) {
+            if (isVertical(code)) correct(code, origin, before) else stayOutOfBar(origin, before)
+        }
         if (RemoteInput.isTelevision) {
             if (down && code in ARROWS) {
                 if (selfDriven == RemoteSurface.Menu) leftPage = before
@@ -294,7 +296,7 @@ private class RemoteWindow(private val composeView: View) {
                     // The menu keeps the remote only until the page it opened has something to select.
                     RemoteSurface.Menu -> true
                     null -> !pictureSelected &&
-                        (selected == null || isInBar(selected) || focusedNode() == null)
+                        (selected == null || isInBar(selected) || focusedNode() == null || isInOtherPane(selected))
                 }
                 if (lost && place()) {
                     checkedGeneration = -1
@@ -308,6 +310,12 @@ private class RemoteWindow(private val composeView: View) {
         }
         settling = attempt
         composeView.postDelayed(attempt, first)
+    }
+
+    /** What was pressed went away with its pane, and Android gave the focus to the pane on its left. */
+    private fun isInOtherPane(selected: Rect): Boolean {
+        val from = pressed ?: return false
+        return onTvTab() && selected.right <= from.left
     }
 
     /** On a TV there is no finger to start with, so a page that has been still for a moment gets a selection. */
@@ -342,6 +350,10 @@ private class RemoteWindow(private val composeView: View) {
     private fun androidx.compose.ui.geometry.Rect.isAt(other: Rect): Boolean =
         abs(left - other.left) < SAME_PX && abs(top - other.top) < SAME_PX &&
             abs(right - other.right) < SAME_PX && abs(bottom - other.bottom) < SAME_PX
+
+    /** The Back arrow beside a page's title. */
+    private fun isHeading(node: SemanticsNode): Boolean =
+        node.boundsInRoot.center.y < composeView.height * BAR_FRACTION
 
     private fun isInBar(bounds: Rect): Boolean = !onTvTab() && bounds.exactCenterY() < composeView.height * BAR_FRACTION
 
@@ -394,12 +406,14 @@ private class RemoteWindow(private val composeView: View) {
         val targets = targets()
         if (modal() == null) targets.firstOrNull { it.owns(RemoteSurface.Page) }?.let { return it.focus() }
         val from = pressed
-        if (contentOnly && from != null && isPageOf(targets)) {
+        if (contentOnly && from != null && isPageOf(targets, from)) {
             val middle = androidx.compose.ui.geometry.Offset(from.exactCenterX(), from.exactCenterY())
             return targets.minByOrNull { (it.boundsInRoot.center - middle).getDistanceSquared() }.focus()
         }
         if (modal() != null) {
-            return targets.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left })).focus()
+            // A whole page over a tab: its Back arrow is the last thing to offer, the remote has its own.
+            val content = if (onTvTab()) targets.filterNot(::isHeading) else emptyList()
+            return content.ifEmpty { targets }.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left })).focus()
         }
         // From the picture in the player, the way in is the button in the middle.
         if (pictureSelected) {
@@ -408,7 +422,11 @@ private class RemoteWindow(private val composeView: View) {
         }
         // Beside the menu, the way in is the element nearest to it and to the top.
         if (onTvTab()) {
-            return targets.filter { !it.owns(RemoteSurface.Menu) }
+            val page = targets.filter { !it.owns(RemoteSurface.Menu) }
+            val pane = if (contentOnly && from != null) {
+                page.filter { it.boundsInRoot.right > from.left && !isHeading(it) }
+            } else emptyList()
+            return pane.ifEmpty { page }
                 .minByOrNull { it.boundsInRoot.left * 2 + it.boundsInRoot.top }
                 .focus()
         }
@@ -422,9 +440,11 @@ private class RemoteWindow(private val composeView: View) {
     private fun onTvTab(): Boolean = nodes().any { it.owns(RemoteSurface.Menu) }
 
     /** The pressed element went away but its page did not, such as a button that turns into a code. */
-    private fun isPageOf(targets: List<SemanticsNode>): Boolean {
-        val same = targets.count { it.boundsInRoot in pressedPage }
-        return same > 1 && same * 2 >= pressedPage.size
+    private fun isPageOf(targets: List<SemanticsNode>, from: Rect): Boolean {
+        // What is left of it, such as the menu or a list of sections, stays when the page changes.
+        val before = pressedPage.filter { it.right > from.left }
+        val same = targets.count { it.boundsInRoot in before }
+        return same > 1 && same * 2 >= before.size
     }
 
     private fun step(keyCode: Int, from: Rect): Boolean {
@@ -466,9 +486,9 @@ private class RemoteWindow(private val composeView: View) {
      */
     private fun choose(keyCode: Int, origin: SemanticsNode, from: Rect): SemanticsNode? {
         val down = keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-        val ahead = targets(includeSelected = true).filter {
+        val ahead = targets(includeSelected = true, offScreen = true).filter {
             if (it.id == origin.id) return@filter false
-            val to = it.boundsInRoot
+            val to = it.place
             if (down) to.center.y > from.bottom && to.bottom > from.bottom else to.center.y < from.top && to.top < from.top
         }
         // Panes beside each other scroll on their own, and the next row of this one comes first.
@@ -477,13 +497,21 @@ private class RemoteWindow(private val composeView: View) {
             ahead.filter { it.ancestor(SemanticsProperties.VerticalScrollAxisRange)?.id == pane }
         }
         val candidates = inPane.ifEmpty {
-            ahead.filter { it.boundsInRoot.right > from.left && it.boundsInRoot.left < from.right }.ifEmpty { ahead }
+            ahead.filter { it.place.right > from.left && it.place.left < from.right }.ifEmpty { ahead }
         }
-        val nearest = candidates.minByOrNull {
-            if (down) it.boundsInRoot.top - from.bottom else from.top - it.boundsInRoot.bottom
-        }?.boundsInRoot ?: return null
+        fun gap(node: SemanticsNode) =
+            if (down) node.place.top - from.bottom else from.top - node.place.bottom
+        fun isInLine(node: SemanticsNode): Boolean {
+            val to = node.ancestor(SemanticsProperties.HorizontalScrollAxisRange)?.place ?: node.place
+            return to.right > from.left && to.left < from.right
+        }
+        val closest = candidates.minByOrNull(::gap) ?: return null
+        // A lone button far to the side, such as a heading's, does not stop the way down to what it heads.
+        val inLine = candidates.filter(::isInLine).minByOrNull(::gap)
+            ?.takeIf { gap(it) - gap(closest) < composeView.height * SKIP_FRACTION }
+        val nearest = (inLine ?: closest).place
         val row = candidates.filter {
-            val to = it.boundsInRoot
+            val to = it.place
             minOf(to.bottom, nearest.bottom) - max(to.top, nearest.top) > minOf(to.height, nearest.height) / 2f
         }
         if (row.size > 1 && row.all { it.config.getOrNull(SemanticsProperties.Selected) != null }) {
@@ -493,11 +521,15 @@ private class RemoteWindow(private val composeView: View) {
             ?.let { return it }
         return row.minWithOrNull(
             compareBy(
-                { max(0f, max(it.boundsInRoot.left - from.right, from.left - it.boundsInRoot.right)) },
-                { abs(it.boundsInRoot.left - from.left) },
+                { max(0f, max(it.place.left - from.right, from.left - it.place.right)) },
+                { abs(it.place.left - from.left) },
             ),
         )
     }
+
+    /** With what is off the screen, where the next row often still is. [SemanticsNode.boundsInRoot] is cut to the screen. */
+    private val SemanticsNode.place
+        get() = androidx.compose.ui.geometry.Rect(positionInRoot, Size(size.width.toFloat(), size.height.toFloat()))
 
     /** Compose has moved already; a press it used for something else, such as a slider, is left alone. */
     private fun correct(keyCode: Int, origin: SemanticsNode, from: Rect) {
@@ -505,6 +537,12 @@ private class RemoteWindow(private val composeView: View) {
         if (now.id == origin.id) return
         val better = choose(keyCode, origin, from) ?: return
         if (better.id != now.id) better.focus()
+    }
+
+    /** Sideways out of a row must not end in the buttons over the page. */
+    private fun stayOutOfBar(origin: SemanticsNode, from: Rect) {
+        val to = ring.selectedBounds() ?: return
+        if (to != from && !isInBar(from) && isInBar(to)) origin.focus()
     }
 
     private fun remember(node: SemanticsNode?) {
@@ -550,15 +588,16 @@ private class RemoteWindow(private val composeView: View) {
     private fun nodes(): List<SemanticsNode> =
         (composeView as RootForTest).semanticsOwner.unmergedRootSemanticsNode.withDescendants()
 
-    private fun targets(includeSelected: Boolean = false): List<SemanticsNode> {
+    private fun targets(includeSelected: Boolean = false, offScreen: Boolean = false): List<SemanticsNode> {
         // A panel's own background takes clicks too, and is as tall as the screen.
-        val modal = modal() ?: return targetsIn(nodes(), includeSelected)
-        return targetsIn(modal.withDescendants(), includeSelected).filter { it.boundsInRoot.height < composeView.height * PANEL_FRACTION }
+        val modal = modal() ?: return targetsIn(nodes(), includeSelected, offScreen)
+        return targetsIn(modal.withDescendants(), includeSelected, offScreen).filter { it.boundsInRoot.height < composeView.height * PANEL_FRACTION }
     }
 
-    private fun targetsIn(nodes: List<SemanticsNode>, includeSelected: Boolean): List<SemanticsNode> = nodes.filter { node ->
+    private fun targetsIn(nodes: List<SemanticsNode>, includeSelected: Boolean, offScreen: Boolean): List<SemanticsNode> = nodes.filter { node ->
         val bounds = node.boundsInRoot
-        node.config.getOrNull(SemanticsActions.RequestFocus) != null && !bounds.isEmpty &&
+        node.config.getOrNull(SemanticsActions.RequestFocus) != null &&
+            (!bounds.isEmpty || offScreen && node.layoutInfo.isPlaced && node.size.height > 0) &&
             (includeSelected || node.config.getOrNull(SemanticsProperties.Focused) != true) &&
             !(bounds.width >= composeView.width && bounds.height >= composeView.height)
     }
@@ -598,6 +637,7 @@ private class RemoteWindow(private val composeView: View) {
         const val SAME_PX = 8f
         const val REMEMBERED_ROWS = 60
         const val SHOW_TOP_MS = 260L
+        const val SKIP_FRACTION = 0.3f
         const val NOTHING_SELECTED_MS = 500L
         const val SETTLE_TRIES = 20
         const val SETTLE_FIRST_MS = 400L

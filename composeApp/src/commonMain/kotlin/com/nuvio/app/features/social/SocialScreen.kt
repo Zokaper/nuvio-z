@@ -98,6 +98,7 @@ import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.nuvioRemoteModal
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.profiles.parseHexColor
 import com.nuvio.app.features.settings.SocialSettingsSections
@@ -881,7 +882,7 @@ internal fun SocialPageShell(
 ) {
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     if (wide) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().nuvioRemoteModal()) {
             Box(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
@@ -907,7 +908,7 @@ internal fun SocialPageShell(
             }
         }
     } else {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize().nuvioRemoteModal(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().padding(top = topInset)) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),

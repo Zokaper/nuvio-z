@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.nuvioRemoteModal
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.watchparty.currentEpochMs
 import kotlinx.coroutines.launch
@@ -227,7 +228,7 @@ internal fun SocialFriendProfilePage(
         )
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().nuvioRemoteModal().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ProfileBanner(friend, months, watching, wide, topInset)
             if (wide) {
