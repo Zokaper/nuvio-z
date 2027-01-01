@@ -21,6 +21,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.semantics
+import com.nuvio.app.core.ui.RemoteBlockedKey
 import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.RemoteSelfDrivenKey
 import com.nuvio.app.core.ui.RemoteSurface
@@ -51,6 +52,8 @@ internal fun Modifier.tvSelfDriven(
     requester: FocusRequester,
     surface: RemoteSurface,
     onFocused: (Boolean) -> Unit,
+    /** False while something else on the page has the remote, so that it is not handed back unasked. */
+    reachable: () -> Boolean = { true },
     onKey: (TvKey) -> Boolean,
 ): Modifier = composed {
     val scope = rememberCoroutineScope()
@@ -111,7 +114,7 @@ internal fun Modifier.tvSelfDriven(
                 else -> false
             }
         }
-        .semantics { this[RemoteSelfDrivenKey] = surface }
+        .semantics { if (reachable()) this[RemoteSelfDrivenKey] = surface else this[RemoteBlockedKey] = true }
         .focusable()
 }
 

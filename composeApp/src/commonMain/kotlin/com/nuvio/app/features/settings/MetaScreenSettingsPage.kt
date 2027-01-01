@@ -39,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
-import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.core.ui.NuvioToastController
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.layout_random_episode_sub
@@ -387,7 +386,7 @@ private fun MetaSectionRow(
             Switch(
                 checked = item.enabled,
                 onCheckedChange = onEnabledChange,
-                modifier = if (remoteStart) Modifier.nuvioRemoteStart() else Modifier,
+                modifier = if (remoteStart) Modifier.zPageStart() else Modifier,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = MaterialTheme.colorScheme.primary,

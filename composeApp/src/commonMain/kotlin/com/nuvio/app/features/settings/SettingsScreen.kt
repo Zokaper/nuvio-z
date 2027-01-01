@@ -119,6 +119,12 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
 /** Settings search shows advanced rows on the page it lands on, and on an iPhone that page is a screen of its own. */
 private var revealAdvancedOnNextPage = false
 
+/** Above the names of the menu and the page beside it, so that both start level. */
+@Composable
+private fun zWideTopPadding(topChromePadding: Dp?): Dp =
+    (topChromePadding ?: (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + nuvioPlatformExtraTopPadding)) +
+        if (RemoteInput.isTelevision) 24.dp else 12.dp
+
 private fun settingsPageNamed(name: String): SettingsPage =
     SettingsPage.entries.firstOrNull { it.name == name } ?: SettingsPage.ContentDiscovery
 
@@ -265,6 +271,17 @@ fun SettingsScreen(
                 ?: SettingsPage.Root
         }
         val previousPage = page.previousPage()
+        val wide = maxWidth >= 960.dp || RemoteInput.isTelevision
+        // The menu beside the page. A page that is a screen of its own, as on an iPad, has the system's bar instead.
+        val besideMenu = wide && onExternalBack == null
+        val pane = rememberZPaneState()
+        // Which entry of the menu is shown. Its page is not "opened": Back from it would only lead to the menu beside it.
+        var menuEntry by rememberSaveable { mutableStateOf(SettingsPage.ContentDiscovery.name) }
+        val shown = if (besideMenu && page == SettingsPage.Root) {
+            SettingsPage.entries.firstOrNull { it.name == menuEntry } ?: SettingsPage.Root
+        } else {
+            page
+        }
         val pageTitles = settingsPageTitles()
 
         // Pages opened in place, oldest first: a page with two ways in goes back to the one that was used.
@@ -274,6 +291,14 @@ fun SettingsScreen(
 
         fun openPage(target: SettingsPage) {
             if (target != page) revealAdvancedForSearch = false
+            if (besideMenu) {
+                target.zMenuPage()?.let { menuEntry = it.name }
+                if (target.zMenuPage() == target) {
+                    trail = ""
+                    currentPage = SettingsPage.Root.name
+                    return
+                }
+            }
             when {
                 onNavigatePage == null -> {
                     trail = when {
@@ -294,9 +319,9 @@ fun SettingsScreen(
         // ⚠ `remember`, never `rememberSaveable`: this holds a TorBox key while it is being typed.
         val sourcesController = remember { SetupSourcesController() }
         val sources by sourcesController.state.collectAsStateWithLifecycle()
-        LaunchedEffect(page) {
+        LaunchedEffect(shown) {
             val languages = sourceLanguages(LanguagePreferencesRepository.uiState.value, DeviceLanguagePreferences.preferredLanguageCodes())
-            when (page) {
+            when (shown) {
                 SettingsPage.ContentDiscovery -> sourcesController.setLanguages(languages)
                 SettingsPage.Language -> sourcesController.leavePage()
                 else -> {
@@ -307,10 +332,17 @@ fun SettingsScreen(
             }
         }
         // Sources is several short pages, and Back from any of them is the first of its own.
-        val insideSources = page == SettingsPage.ContentDiscovery && sources.mode != SetupSourcesMode.Choice
+        val insideSources = shown == SettingsPage.ContentDiscovery && sources.mode != SetupSourcesMode.Choice
 
         fun goBack() {
             if (insideSources) sourcesController.backToChoice() else backPage?.let(::openPage)
+        }
+
+        /** Opens [target] because something on the page was pressed. */
+        fun openFromPage(target: SettingsPage) {
+            val back = target == backPage
+            openPage(target)
+            if (besideMenu && !back) pane.enter()
         }
 
         fun revealAdvanced() {
@@ -323,15 +355,31 @@ fun SettingsScreen(
             values = values,
             sourcesActions = rememberSetupSourcesActions(sourcesController),
             live = live,
-            open = ::openPage,
+            open = ::openFromPage,
             expanded = revealAdvancedForSearch,
             onCollections = onCollectionsClick,
             onSwitchProfile = onSwitchProfile,
         )
-        val wide = maxWidth >= 960.dp || RemoteInput.isTelevision
-        // Which row of the first page the picture beside it is of.
-        var pointedName by rememberSaveable { mutableStateOf(SettingsPage.ContentDiscovery.name) }
-        var pointedAction by remember { mutableStateOf<Pair<String, String>?>(null) }
+        var pickingIcon by rememberSaveable { mutableStateOf(false) }
+        val menu = if (besideMenu || page == SettingsPage.Root) {
+            zSettingsMenu(
+                values,
+                live,
+                ZRootActions(
+                    onAppIcon = {
+                        if (AppIconRepository.state.value.pending == null) {
+                            AppIconRepository.clearFailure()
+                            pickingIcon = true
+                        }
+                    },
+                    onWhatsNew = onWhatsNewClick,
+                    onRunSetupAgain = onRunSetupAgainClick,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        if (pickingIcon) ZAppIconDialog { pickingIcon = false }
 
         LaunchedEffect(page, currentPage) {
             if (page.name != currentPage) {
@@ -359,7 +407,11 @@ fun SettingsScreen(
             }
             if (!rootActionsEnabled) return@LaunchedEffect
             // Asked for from elsewhere in the app: Back leads up from it, not to where Settings was left.
-            if (onNavigatePage == null) {
+            if (besideMenu) {
+                trail = ""
+                openPage(targetPage)
+                pane.enter()
+            } else if (onNavigatePage == null) {
                 trail = ""
                 currentPage = targetPage.name
             } else {
@@ -369,8 +421,8 @@ fun SettingsScreen(
         }
 
         PlatformBackHandler(
-            enabled = rootActionsEnabled && (backPage != null || insideSources),
-            onBack = ::goBack,
+            enabled = rootActionsEnabled && (backPage != null || insideSources || pane.inPage),
+            onBack = { if (backPage != null || insideSources) goBack() else pane.leave() },
         )
 
         CompositionLocalProvider(
@@ -379,22 +431,19 @@ fun SettingsScreen(
         ) {
         val list: @Composable () -> Unit = {
             MobileSettingsScreen(
-                page = page,
+                page = shown,
+                menu = menu,
+                entry = if (besideMenu && shown == SettingsPage.Root) menu.flatMap { it.entries }.firstOrNull { it.key == menuEntry } else null,
                 isTabletLayout = maxWidth >= 768.dp,
                 wide = wide,
                 windowHeight = maxHeight,
                 backPage = backPage,
                 onBack = ::goBack,
                 pages = pages,
-                onPoint = {
-                    pointedName = it.name
-                    pointedAction = null
-                },
-                onPointAction = { title, line -> pointedAction = title to line },
                 topChromePadding = topChromePadding,
                 scrollToTopRequests = scrollToTopRequests,
                 opensInPlace = onExternalBack == null,
-                onPageChange = ::openPage,
+                onPageChange = ::openFromPage,
                 onSearchNavigation = ::revealAdvanced,
                 liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                 episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
@@ -425,18 +474,22 @@ fun SettingsScreen(
                 onCollectionsClick = onCollectionsClick,
             )
         }
-        if (wide) {
-            val shown = if (page == SettingsPage.Root) settingsPageNamed(pointedName) else page
-            ZSettingsSplit(
-                page = page,
-                onBack = ::goBack.takeIf { backPage != null },
-                topChromePadding = topChromePadding,
-                opensInPlace = onExternalBack == null,
-                shown = shown,
-                action = pointedAction.takeIf { page == SettingsPage.Root },
-                values = values,
-                live = live,
-                content = list,
+        if (besideMenu) {
+            ZSettingsWide(
+                state = pane,
+                menu = menu,
+                selected = menuEntry,
+                windowWidth = maxWidth,
+                topPadding = zWideTopPadding(topChromePadding),
+                onShow = { entry ->
+                    if (entry.key != menuEntry || page != SettingsPage.Root) {
+                        revealAdvancedForSearch = false
+                        trail = ""
+                        currentPage = SettingsPage.Root.name
+                        menuEntry = entry.key
+                    }
+                },
+                page = list,
             )
         } else {
             list()
@@ -448,16 +501,17 @@ fun SettingsScreen(
 @Composable
 private fun MobileSettingsScreen(
     page: SettingsPage,
+    menu: List<ZMenuGroup>,
+    /** The menu's entry that is shown when it leads to no page. */
+    entry: ZMenuEntry?,
     isTabletLayout: Boolean = false,
-    /** Beside its picture (`ZSettingsSplit`) rather than under it. */
+    /** Beside the menu (`ZSettingsWide.kt`), so the first page is not one. */
     wide: Boolean = false,
     windowHeight: Dp,
     /** Where Back leads; null on the first page. */
     backPage: SettingsPage?,
     onBack: () -> Unit,
     pages: ZPageScope,
-    onPoint: (SettingsPage) -> Unit,
-    onPointAction: (String, String) -> Unit,
     topChromePadding: Dp? = null,
     scrollToTopRequests: Flow<Unit>,
     /** The page is drawn over the tab, so no system bar carries its title and Back. */
@@ -494,7 +548,7 @@ private fun MobileSettingsScreen(
     onWatchPartyClick: () -> Unit = {},
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
-    saveableStateHolder.SaveableStateProvider(page.name) {
+    saveableStateHolder.SaveableStateProvider(if (wide && page == SettingsPage.Root) entry?.key ?: ZSearchEntryKey else page.name) {
         var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
         var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
         var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
@@ -574,26 +628,32 @@ private fun MobileSettingsScreen(
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
         NuvioScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
-            topPadding = when {
-                wide -> (topChromePadding ?: (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + nuvioPlatformExtraTopPadding)) + zWideTopGap()
-                topChromePadding != null -> 0.dp
-                else -> null
-            },
+            topPadding = if (topChromePadding != null || wide) 0.dp else null,
             listState = listState,
             onReorder = ::moveSettingsListRow,
         ) {
-            // Beside its picture the page's name is over the picture instead (`ZWideHeader`).
-            if (!wide) stickyHeader {
+            stickyHeader {
                 CompositionLocalProvider(
                     LocalNativeNavigationBarHidden provides (opensInPlace || LocalNativeNavigationBarHidden.current),
                 ) {
                     NuvioScreenHeader(
-                        title = zPageTitle(page),
-                        topPadding = topChromePadding,
-                        onBack = onBack.takeIf { backPage != null },
+                        title = when {
+                            !wide || page != SettingsPage.Root -> zPageTitle(page)
+                            else -> entry?.title ?: stringResource(Res.string.compose_nav_search)
+                        },
+                        topPadding = if (wide) zWideTopPadding(topChromePadding) else topChromePadding,
+                        // A remote has the button itself.
+                        onBack = onBack.takeIf { backPage != null && !RemoteInput.isTelevision },
                     )
                 }
-                ZNarrowPicture(page, pages.values, pages.live, windowHeight)
+                ZPagePicture(page, pages.live, windowHeight, wide)
+            }
+            if (wide) {
+                val line = zPageLine(page)
+                if (entry?.line != null || line != null) {
+                    item(key = "z-line") { SetupParagraph(entry?.line ?: line?.let { stringResource(it) }.orEmpty()) }
+                }
+                if (entry != null) return@NuvioScreen
             }
 
             // Nuvio Z's own pages (`ZSettingsPages.kt`, `ZSettingsAdvanced.kt`), then the ones that are upstream's.
@@ -611,18 +671,8 @@ private fun MobileSettingsScreen(
                         onQueryChange = { settingsSearchQuery = it },
                         onTargetClick = { openSearchTarget(it) },
                     )
-                    if (settingsSearchQuery.isBlank()) {
-                        zSettingsRootContent(
-                            values = pages.values,
-                            live = pages.live,
-                            actions = ZRootActions(
-                                open = onPageChange,
-                                onPoint = onPoint,
-                                onPointAction = onPointAction,
-                                onWhatsNew = onWhatsNewClick,
-                                onRunSetupAgain = onRunSetupAgainClick,
-                            ),
-                        )
+                    if (settingsSearchQuery.isBlank() && !wide) {
+                        zSettingsRootContent(menu, onPageChange)
                     }
                 }
                 SettingsPage.Social -> socialSettingsContent(isTablet = false)

@@ -1,25 +1,17 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.labelRes
-import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.features.mdblist.MdbListTracker
 import com.nuvio.app.features.setup.AdvancedSetupLive
 import com.nuvio.app.features.setup.SetupPageValues
@@ -47,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -91,110 +82,183 @@ internal const val zNavigationHasOwnPage: Boolean = true
 internal fun zNavigationPageAvailable(): Boolean =
     !isIos || isLiquidGlassNativeTabBarSupported()
 
-/** What the first page needs besides the pages themselves. */
+/** One line of the first page: a page of Settings, or something that is done at once. */
+internal class ZMenuEntry(
+    val key: String,
+    val title: String,
+    /** What it is for, where the name alone does not say. */
+    val line: String? = null,
+    /** The current answer, shown where there is room for it. */
+    val value: String? = null,
+    val badge: Boolean = false,
+    /** Null for a row that leads to no page; [onClick] is what it does. */
+    val page: SettingsPage? = null,
+    val onClick: (() -> Unit)? = null,
+)
+
+internal class ZMenuGroup(val key: String, val title: String?, val entries: List<ZMenuEntry>)
+
+/** What the first page does besides opening pages. */
 internal class ZRootActions(
-    val open: (SettingsPage) -> Unit,
-    /** The row that is pointed at, by the remote or the mouse: the picture beside the list follows it. */
-    val onPoint: (SettingsPage) -> Unit,
-    /** The same for a row that does something itself: its name and a line about it. */
-    val onPointAction: (title: String, line: String) -> Unit,
+    val onAppIcon: () -> Unit,
     val onWhatsNew: (() -> Unit)?,
     val onRunSetupAgain: (() -> Unit)?,
 )
 
+/** The pages that are on the first page. Every other one is under one of them, see [zMenuPage]. */
+private val zMenuPages = setOf(
+    SettingsPage.ContentDiscovery, SettingsPage.Playback, SettingsPage.Downloads, SettingsPage.Language,
+    SettingsPage.Subtitles, SettingsPage.SkippingAndControls, SettingsPage.Appearance, SettingsPage.PosterCustomization,
+    SettingsPage.Homescreen, SettingsPage.MetaScreen, SettingsPage.Navigation, SettingsPage.Social,
+    SettingsPage.Notifications, SettingsPage.Integrations, SettingsPage.Account, SettingsPage.KeepNuvioWorking,
+    SettingsPage.ThisDevice, SettingsPage.About, SettingsPage.Advanced,
+)
+
+/** The page on the first page that this one is under, or itself. */
+internal fun SettingsPage.zMenuPage(): SettingsPage? = when (this) {
+    in zMenuPages -> this
+    SettingsPage.LicensesAttributions, SettingsPage.SupportersContributors -> SettingsPage.About
+    else -> previousPage()?.zMenuPage()
+}
+
 /**
- * The first page of Settings (approved 2027-01-01, `PLAN-simpler-setup-mockup.html`): a name and the
- * current answer per row, in four groups, with everything technical behind one row at the end.
+ * The first page of Settings (approved 2027-01-01, `PLAN-simpler-setup-mockup.html`): four groups, with
+ * everything technical behind one row at the end. A phone shows it as a page, a wide window and a TV as the
+ * menu on the left (`ZSettingsWide.kt`).
  *
  * Upstream's `settingsRootContent` is kept, unused, so a sync does not fight over it.
  */
-internal fun LazyListScope.zSettingsRootContent(values: SetupPageValues, live: AdvancedSetupLive, actions: ZRootActions) {
+@Composable
+internal fun zSettingsMenu(values: SetupPageValues, live: AdvancedSetupLive, actions: ZRootActions): List<ZMenuGroup> {
     val television = values.isTelevision
-    item(key = "z-watching") {
-        ZRootGroup(Res.string.zset_group_watching) {
-            ZRootRow(
-                SettingsPage.ContentDiscovery,
-                actions,
-                // Nothing while an add-on is still loading: that would be an answer that changes.
-                value = when {
-                    values.sourceReady -> stringResource(Res.string.zset_value_ready)
-                    values.sourceMissing -> stringResource(Res.string.zsetup_done_source_missing)
-                    else -> null
+    val profiles by remember { ProfileRepository.state }.collectAsStateWithLifecycle()
+    // An event released here has not been looked at yet. Opening What's New clears it.
+    val news by WhatsNewBadge.pending.collectAsStateWithLifecycle()
+    val signing = SelfSigningSpike.platform
+    val signedUntil by produceState<String?>(null, signing) { value = signing?.signedUntilLabel() }
+
+    @Composable
+    fun page(page: SettingsPage, value: String? = null) =
+        ZMenuEntry(page.name, zPageTitle(page), line = zPageLine(page)?.let { stringResource(it) }, value = value, page = page)
+
+    return listOf(
+        ZMenuGroup(
+            "z-watching",
+            stringResource(Res.string.zset_group_watching),
+            listOfNotNull(
+                page(
+                    SettingsPage.ContentDiscovery,
+                    // Nothing while an add-on is still loading: that would be an answer that changes.
+                    when {
+                        values.sourceReady -> stringResource(Res.string.zset_value_ready)
+                        values.sourceMissing -> stringResource(Res.string.zsetup_done_source_missing)
+                        else -> null
+                    },
+                ),
+                page(SettingsPage.Playback, setupAnswer(SetupStep.PlaybackMode, values)),
+                if (AppFeaturePolicy.downloadsEnabled) page(SettingsPage.Downloads, setupAnswer(SetupStep.DownloadMode, values)) else null,
+                page(SettingsPage.Language, setupAnswer(SetupStep.Language, values)),
+                page(SettingsPage.Subtitles),
+                page(SettingsPage.SkippingAndControls),
+            ),
+        ),
+        ZMenuGroup(
+            "z-look",
+            stringResource(Res.string.zset_group_look),
+            listOfNotNull(
+                page(SettingsPage.Appearance, stringResource(values.selectedTheme.labelRes)),
+                page(
+                    SettingsPage.PosterCustomization,
+                    stringResource(if (live.values.landscapeCards) Res.string.zset_value_wide else Res.string.zset_value_poster),
+                ),
+                page(SettingsPage.Homescreen),
+                page(SettingsPage.MetaScreen),
+                if (!television && zNavigationPageAvailable()) {
+                    page(SettingsPage.Navigation, if (isIos) null else stringResource(live.values.navBarStyle.labelRes))
+                } else null,
+                if (!television && AppIconPlatform.isSupported) {
+                    val icon by remember {
+                        AppIconRepository.ensureLoaded()
+                        AppIconRepository.state
+                    }.collectAsStateWithLifecycle()
+                    ZMenuEntry(
+                        "app-icon",
+                        stringResource(Res.string.zset_app_icon),
+                        value = stringResource(icon.selected.labelResource),
+                        onClick = actions.onAppIcon,
+                    )
+                } else null,
+            ),
+        ),
+        ZMenuGroup(
+            "z-you",
+            stringResource(Res.string.zset_group_you),
+            listOfNotNull(
+                // ⚠ Always listed, in both states: it is the only way back into social once it is off.
+                page(SettingsPage.Social, setupAnswer(SetupStep.Social, values)),
+                if (!television && AppFeaturePolicy.notificationsEnabled) {
+                    page(
+                        SettingsPage.Notifications,
+                        stringResource(if (live.values.episodeAlerts) Res.string.advanced_setup_on else Res.string.advanced_setup_off),
+                    )
+                } else null,
+                page(SettingsPage.Integrations, zConnectedServices()),
+                page(SettingsPage.Account, profiles.activeProfile?.name),
+            ),
+        ),
+        ZMenuGroup(
+            "z-app",
+            stringResource(Res.string.zset_group_app),
+            listOfNotNull(
+                // iPhone builds that sign themselves: first, because when it matters the app is about to stop opening.
+                if (signing != null) page(SettingsPage.KeepNuvioWorking, signedUntil) else null,
+                page(SettingsPage.ThisDevice),
+                actions.onRunSetupAgain?.let {
+                    ZMenuEntry(
+                        "setup-again",
+                        stringResource(Res.string.zset_again),
+                        line = stringResource(Res.string.zsettings_run_initial_setup_description),
+                        onClick = it,
+                    )
                 },
-                modifier = Modifier.nuvioRemoteStart(),
-            )
-            ZRootRow(SettingsPage.Playback, actions, setupAnswer(SetupStep.PlaybackMode, values))
-            if (AppFeaturePolicy.downloadsEnabled) {
-                ZRootRow(SettingsPage.Downloads, actions, setupAnswer(SetupStep.DownloadMode, values))
+                actions.onWhatsNew?.let {
+                    ZMenuEntry(
+                        "whats-new",
+                        stringResource(Res.string.whats_new_title),
+                        line = stringResource(Res.string.zset_whatsnew_line),
+                        value = if (news) null else AppVersionPolicy.displayVersionName,
+                        badge = news,
+                        onClick = it,
+                    )
+                },
+                ZMenuEntry(
+                    "report",
+                    stringResource(Res.string.report_title),
+                    line = stringResource(Res.string.report_settings_description),
+                    onClick = { ProblemReports.open(ReportOrigin.Settings) },
+                ),
+                page(SettingsPage.About),
+            ),
+        ),
+        ZMenuGroup("z-advanced", null, listOf(page(SettingsPage.Advanced))),
+    )
+}
+
+/** The first page as a phone shows it: a name and the current answer per row. */
+internal fun LazyListScope.zSettingsRootContent(menu: List<ZMenuGroup>, open: (SettingsPage) -> Unit) {
+    menu.forEach { group ->
+        item(key = group.key) {
+            val rows: @Composable ColumnScope.() -> Unit = {
+                group.entries.forEach { entry ->
+                    ZRootRow(entry.title, entry.value, badge = entry.badge) { entry.onClick?.invoke() ?: entry.page?.let(open) }
+                }
             }
-            ZRootRow(SettingsPage.Language, actions, setupAnswer(SetupStep.Language, values))
-            ZRootRow(SettingsPage.Subtitles, actions)
-            ZRootRow(SettingsPage.SkippingAndControls, actions)
+            if (group.title == null) {
+                SettingsGroup(isTablet = false, content = rows)
+            } else {
+                SettingsSection(title = group.title, isTablet = false) { SettingsGroup(isTablet = false, content = rows) }
+            }
         }
-    }
-    item(key = "z-look") {
-        ZRootGroup(Res.string.zset_group_look) {
-            ZRootRow(SettingsPage.Appearance, actions, stringResource(values.selectedTheme.labelRes))
-            ZRootRow(
-                SettingsPage.PosterCustomization,
-                actions,
-                stringResource(if (live.values.landscapeCards) Res.string.zset_value_wide else Res.string.zset_value_poster),
-            )
-            ZRootRow(SettingsPage.Homescreen, actions)
-            ZRootRow(SettingsPage.MetaScreen, actions)
-            if (!television && zNavigationPageAvailable()) {
-                ZRootRow(SettingsPage.Navigation, actions, if (isIos) null else stringResource(live.values.navBarStyle.labelRes))
-            }
-            if (!television && AppIconPlatform.isSupported) ZAppIconRow()
-        }
-    }
-    item(key = "z-you") {
-        val profiles by remember { ProfileRepository.state }.collectAsStateWithLifecycle()
-        ZRootGroup(Res.string.zset_group_you) {
-            // ⚠ Always listed, in both states: it is the only way back into social once it is off.
-            ZRootRow(SettingsPage.Social, actions, setupAnswer(SetupStep.Social, values))
-            if (!television && AppFeaturePolicy.notificationsEnabled) {
-                ZRootRow(
-                    SettingsPage.Notifications,
-                    actions,
-                    stringResource(if (live.values.episodeAlerts) Res.string.advanced_setup_on else Res.string.advanced_setup_off),
-                )
-            }
-            ZRootRow(SettingsPage.Integrations, actions, zConnectedServices())
-            ZRootRow(SettingsPage.Account, actions, profiles.activeProfile?.name)
-        }
-    }
-    item(key = "z-app") {
-        // An event released here has not been looked at yet. Opening What's New clears it.
-        val news by WhatsNewBadge.pending.collectAsStateWithLifecycle()
-        ZRootGroup(Res.string.zset_group_app) {
-            // iPhone builds that sign themselves: first, because when it matters the app is about to stop opening.
-            SelfSigningSpike.platform?.let { platform ->
-                val until by produceState<String?>(null) { value = platform.signedUntilLabel() }
-                ZRootRow(SettingsPage.KeepNuvioWorking, actions, until)
-            }
-            ZRootRow(SettingsPage.ThisDevice, actions)
-            actions.onRunSetupAgain?.let {
-                ZActionRow(stringResource(Res.string.zset_again), stringResource(Res.string.zsettings_run_initial_setup_description), actions, onClick = it)
-            }
-            actions.onWhatsNew?.let {
-                ZActionRow(
-                    stringResource(Res.string.whats_new_title),
-                    stringResource(Res.string.zset_whatsnew_line),
-                    actions,
-                    value = if (news) null else AppVersionPolicy.displayVersionName,
-                    badge = news,
-                    onClick = it,
-                )
-            }
-            ZActionRow(stringResource(Res.string.report_title), stringResource(Res.string.report_settings_description), actions) {
-                ProblemReports.open(ReportOrigin.Settings)
-            }
-            ZRootRow(SettingsPage.About, actions)
-        }
-    }
-    item(key = "z-advanced") {
-        SettingsGroup(isTablet = false) { ZRootRow(SettingsPage.Advanced, actions) }
     }
     item(key = "z-footer") { ZSettingsFooter(isTablet = false) }
 }
@@ -211,79 +275,34 @@ private fun zConnectedServices(): String? {
     ).joinToString(", ").ifEmpty { null }
 }
 
+/** The list of app icons, over the page. */
 @Composable
-private fun ZAppIconRow() {
-    val icon by remember {
-        AppIconRepository.ensureLoaded()
-        AppIconRepository.state
-    }.collectAsStateWithLifecycle()
+internal fun ZAppIconDialog(onDismiss: () -> Unit) {
+    val icon by remember { AppIconRepository.state }.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var picking by rememberSaveable { mutableStateOf(false) }
-    ZRootRow(stringResource(Res.string.zset_app_icon), value = stringResource(icon.selected.labelResource)) {
-        if (icon.pending == null) {
+    AppIconPicker(
+        isTablet = false,
+        state = icon,
+        onSelected = { scope.launch { AppIconRepository.select(it) } },
+        onDismiss = {
             AppIconRepository.clearFailure()
-            picking = true
-        }
-    }
-    if (picking) {
-        AppIconPicker(
-            isTablet = false,
-            state = icon,
-            onSelected = { scope.launch { AppIconRepository.select(it) } },
-            onDismiss = {
-                AppIconRepository.clearFailure()
-                picking = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun ZRootGroup(title: StringResource, rows: @Composable ColumnScope.() -> Unit) {
-    SettingsSection(title = stringResource(title), isTablet = false) {
-        SettingsGroup(isTablet = false, content = rows)
-    }
-}
-
-@Composable
-private fun ZActionRow(
-    title: String,
-    line: String,
-    actions: ZRootActions,
-    value: String? = null,
-    badge: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    val hovered by interactions.collectIsHoveredAsState()
-    LaunchedEffect(focused, hovered) { if (focused || hovered) actions.onPointAction(title, line) }
-    ZRootRow(title, value, badge = badge, interactions = interactions, onClick = onClick)
-}
-
-@Composable
-private fun ZRootRow(page: SettingsPage, actions: ZRootActions, value: String? = null, modifier: Modifier = Modifier) {
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    val hovered by interactions.collectIsHoveredAsState()
-    LaunchedEffect(focused, hovered) { if (focused || hovered) actions.onPoint(page) }
-    ZRootRow(zPageTitle(page), value, modifier, interactions = interactions) { actions.open(page) }
+            onDismiss()
+        },
+    )
 }
 
 @Composable
 private fun ZRootRow(
     title: String,
     value: String? = null,
-    modifier: Modifier = Modifier,
     badge: Boolean = false,
-    interactions: MutableInteractionSource? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.nuvio.colors
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .clickable(interactionSource = interactions, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 54.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -305,7 +324,7 @@ private fun ZRootRow(
 }
 
 @Composable
-private fun ZNewBadge() {
+internal fun ZNewBadge() {
     val tokens = MaterialTheme.nuvio
     Surface(
         color = tokens.colors.accent,

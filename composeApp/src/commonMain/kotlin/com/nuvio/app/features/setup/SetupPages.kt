@@ -27,8 +27,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -138,7 +141,7 @@ internal data class SetupSocialValues(
 
 @Composable
 internal fun SetupPlaybackPage(values: SetupPageValues) {
-    SetupCards {
+    SetupChoices {
         PlaybackModeOrder.forEach { mode ->
             PlaybackModeCard(
                 mode = mode,
@@ -214,7 +217,7 @@ private fun gigabytesPerHour(mbps: Int): Double {
 @Composable
 internal fun SetupDownloadPage(values: SetupPageValues) {
     val policy = values.downloadPolicy
-    SetupCards {
+    SetupChoices {
         DownloadModeOrder.forEach { mode ->
             DownloadModeCard(
                 mode = mode,
@@ -572,6 +575,24 @@ internal fun setupAnswer(step: SetupStep, values: SetupPageValues): String = whe
 // --- the pieces they are built from ------------------------------------------------------------
 
 /** Choices that belong together sit closer than the questions around them. */
+/** True where a page has the width for its choices side by side, as Settings has beside its menu. */
+internal val LocalSetupChoicesInRow = staticCompositionLocalOf { false }
+
+/** The few answers to one question: under each other, or side by side and equally tall. */
+@Composable
+internal fun SetupChoices(content: @Composable () -> Unit) {
+    if (!LocalSetupChoicesInRow.current) return SetupCards(content)
+    Layout(content, Modifier.fillMaxWidth()) { cards, constraints ->
+        val gap = 8.dp.roundToPx()
+        val width = (constraints.maxWidth - gap * (cards.size - 1)) / cards.size.coerceAtLeast(1)
+        val height = cards.maxOfOrNull { it.maxIntrinsicHeight(width) } ?: 0
+        val placed = cards.map { it.measure(Constraints.fixed(width, height)) }
+        layout(constraints.maxWidth, height) {
+            placed.forEachIndexed { index, card -> card.placeRelative(index * (width + gap), 0) }
+        }
+    }
+}
+
 @Composable
 internal fun SetupCards(content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }

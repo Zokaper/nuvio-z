@@ -144,7 +144,10 @@ private class RemoteWindow(private val composeView: View) {
 
     fun attach() {
         ring.attach()
-        if (isPage) RemoteInput.enterPage = ::enterPage
+        if (isPage) {
+            RemoteInput.enterPage = ::enterPage
+            RemoteInput.selectedRow = { ring.selectedBounds()?.let { it.top..it.bottom } }
+        }
         selectSomethingSoon()
         if (!isPage) startWhereAsked(START_TRIES)
         composeView.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
@@ -352,7 +355,8 @@ private class RemoteWindow(private val composeView: View) {
                 val selected = ring.selectedBounds()
                 val movedAlone = focusedNode()?.id != settledOn
                 val misplaced = isMisplaced(selected, movedAlone)
-                if (misplaced || goesBack && movedAlone) {
+                // A surface that keeps its own selection has put the remote where it belongs.
+                if (misplaced || goesBack && movedAlone && selfDriven == null) {
                     calm = 0
                     settled = false
                     val seen = targets(includeSelected = true).map { it.boundsInRoot }.hashCode()
@@ -482,10 +486,9 @@ private class RemoteWindow(private val composeView: View) {
         abs(left - other.left) < SAME_PX && abs(top - other.top) < SAME_PX &&
             abs(right - other.right) < SAME_PX && abs(bottom - other.bottom) < SAME_PX
 
-    /** The Back arrow beside a page's title. A list marked as having none starts with its first row. */
+    /** The Back arrow beside a page's title. */
     private fun isHeading(node: SemanticsNode): Boolean =
-        node.boundsInRoot.center.y < composeView.height * BAR_FRACTION &&
-            nodes().none { RemoteNoHeadingKey in it.config && node.boundsInRoot.center in it.boundsInRoot }
+        node.boundsInRoot.center.y < composeView.height * BAR_FRACTION
 
     /** The cross of a page that covers the screen. A panel at the side is small enough to start anywhere. */
     private fun isHeadingOf(modal: SemanticsNode, bounds: Rect): Boolean =
@@ -759,7 +762,7 @@ private class RemoteWindow(private val composeView: View) {
 
     private fun targetsIn(nodes: List<SemanticsNode>, includeSelected: Boolean, offScreen: Boolean): List<SemanticsNode> = nodes.filter { node ->
         val bounds = node.boundsInRoot
-        node.config.getOrNull(SemanticsActions.RequestFocus) != null &&
+        node.config.getOrNull(SemanticsActions.RequestFocus) != null && RemoteBlockedKey !in node.config &&
             (!bounds.isEmpty || offScreen && node.layoutInfo.isPlaced && node.size.height > 0) &&
             (includeSelected || node.config.getOrNull(SemanticsProperties.Focused) != true) &&
             !(bounds.width >= composeView.width && bounds.height >= composeView.height)

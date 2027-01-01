@@ -32,6 +32,9 @@ internal object RemoteInput {
     /** Moves the remote from the menu into the page beside it. Set by Android. */
     var enterPage: () -> Unit = {}
 
+    /** From where to where, down the screen, the selected element of the page is. Set by Android. */
+    var selectedRow: () -> IntRange? = { null }
+
     /** How many [nuvioRemoteModal] surfaces are up, and a number that changes when one comes or goes. */
     var modals by mutableIntStateOf(0)
     var modalGeneration = 0
@@ -64,9 +67,6 @@ internal val RemoteModalKey = SemanticsPropertyKey<Boolean>("NuvioRemoteModal")
  */
 internal fun Modifier.nuvioRemoteModal(selectFirst: Boolean = true): Modifier =
     this then RemoteModalElement(selectFirst)
-
-/** Marks a list with no title or Back arrow over it, so that what is at its top is content. */
-internal val RemoteNoHeadingKey = SemanticsPropertyKey<Boolean>("NuvioRemoteNoHeading")
 
 /** Marks what the remote starts on. */
 internal val RemoteStartKey = SemanticsPropertyKey<Boolean>("NuvioRemoteStart")
