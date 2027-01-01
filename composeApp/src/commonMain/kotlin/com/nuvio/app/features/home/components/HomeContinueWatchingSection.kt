@@ -167,7 +167,7 @@ private fun ContinueWatchingItem.continueWatchingPosterArtworkUrl(
     ).artwork(ContinueWatchingSectionStyle.Poster, useEpisodeThumbnails)
 }
 
-private fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
+internal fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
     useEpisodeThumbnails: Boolean,
     preferBackdropForNextUp: Boolean,
 ): String? = titlePresentation().copy(
@@ -829,7 +829,7 @@ private fun ContinueWatchingCard(
 }
 
 @Composable
-private fun continueWatchingCardBadgeText(
+internal fun continueWatchingCardBadgeText(
     item: ContinueWatchingItem,
     airDateText: String?,
 ): String {

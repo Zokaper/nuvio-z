@@ -51,6 +51,7 @@ import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.NuvioNavBarHeightState
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.nuvioBlockPointerEvents
 import com.nuvio.app.core.ui.nuvioBottomNavigationBarInsets
 import com.nuvio.app.core.ui.rememberNuvioNavBarScrollState
@@ -61,6 +62,10 @@ import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.social.rememberSocialEnabled
+import com.nuvio.app.features.tv.LocalTvFocus
+import com.nuvio.app.features.tv.TvAppMenu
+import com.nuvio.app.features.tv.TvFocus
+import com.nuvio.app.features.tv.TvMenuWidth
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.Res
@@ -113,8 +118,9 @@ internal fun MainTabsDestination(
             !useNativeBottomTabs &&
             desktopNavigationLayout == DesktopNavigationLayout.Sidebar
         val useDesktopTopBar = isDesktop && !useNativeBottomTabs && !useDesktopSidebar
-        val useFloatingTopBar = !isDesktop && isTabletLayout && !useNativeBottomTabs
-        val usePhoneFloatingBar = !isDesktop && !isTabletLayout && !useNativeBottomTabs
+        val isTelevision = RemoteInput.isTelevision // Z
+        val useFloatingTopBar = !isDesktop && isTabletLayout && !useNativeBottomTabs && !isTelevision
+        val usePhoneFloatingBar = !isDesktop && !isTabletLayout && !useNativeBottomTabs && !isTelevision
         val topChromePadding = if (useFloatingTopBar || useDesktopTopBar) {
             val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             max(statusBarPadding + 24.dp, 48.dp) + 64.dp
@@ -122,6 +128,8 @@ internal fun MainTabsDestination(
             null
         }
         val tabsRouteActiveState = rememberUpdatedState(rootRouteActive)
+        val tvFocus = remember { TvFocus() } // Z
+        tvFocus.homeActive = rootRouteActive && initialHomeReady && selectedTab == AppScreenTab.Home
         val navBarScrollState = rememberNuvioNavBarScrollState()
         LaunchedEffect(selectedTab) {
             navBarScrollState.switchToTab(selectedTab)
@@ -156,6 +164,8 @@ internal fun MainTabsDestination(
         val isSidebarAlwaysExpanded = useDesktopSidebar && navBarStyleSetting == NavBarStyle.EXPANDED
         val contentStartPadding = if (useDesktopSidebar) {
             if (isSidebarAlwaysExpanded) DesktopSidebarExpandedWidth else DesktopSidebarCollapsedWidth
+        } else if (isTelevision && selectedTab != AppScreenTab.Home) {
+            TvMenuWidth // Z: Home draws its picture under the menu
         } else {
             0.dp
         }
@@ -317,6 +327,7 @@ internal fun MainTabsDestination(
                         else -> 0.dp
                     },
                     LocalNuvioNavBarScrollState provides navBarScrollState,
+                    LocalTvFocus provides tvFocus,
                 ) {
                     AppTabHost(
                         selectedTab = selectedTab,
@@ -332,6 +343,17 @@ internal fun MainTabsDestination(
                             .then(if (shouldAttachNestedScroll) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
                             .padding(innerPadding)
                             .padding(start = contentStartPadding),
+                    )
+                }
+
+                if (isTelevision) {
+                    TvAppMenu(
+                        selectedTab = selectedTab,
+                        focus = tvFocus,
+                        socialEnabled = socialEnabled,
+                        socialUnread = socialUnread > 0,
+                        onTabSelected = onTabSelected,
+                        onSwitchProfile = onAddProfileRequested,
                     )
                 }
 

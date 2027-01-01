@@ -25,15 +25,16 @@ import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.window.DialogWindowProvider
-import com.nuvio.app.core.debug.isDebugBuild
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -79,7 +80,13 @@ internal object RemoteNavigation {
 }
 
 private class RemoteWindow(private val composeView: View) {
-    private val ring = RemoteFocusRing(composeView, hidden = ::isBehindModal)
+    private val ring = RemoteFocusRing(
+        composeView = composeView,
+        hidden = ::isBehindModal,
+        drawnByItself = { selfDriven != null || pictureSelected },
+        selectedNode = ::focusedNode,
+        onNothingSelected = ::selectSomethingSoon,
+    )
     private val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
         if (!focused) composeView.post(RemoteNavigation::attachNewWindows)
     }
@@ -87,16 +94,25 @@ private class RemoteWindow(private val composeView: View) {
         override fun onViewAttachedToWindow(view: View) = Unit
         override fun onViewDetachedFromWindow(view: View) = RemoteNavigation.detach(view)
     }
+    /** Home, the menu and the player's picture are in the page's window; a dialog over them has its own selection. */
+    private val isPage = (composeView.context as? Activity)?.window?.decorView === composeView.rootView
+    private val selfDriven get() = RemoteInput.selfDriven.takeIf { isPage }
+    private val pictureSelected get() = isPage && RemoteInput.pictureSelected
     private var removeKeyListener: () -> Unit = {}
     private var pressed: Rect? = null
     private var pressedPage: List<androidx.compose.ui.geometry.Rect> = emptyList()
     private val opened = ArrayDeque<Rect>()
     private var settling: Runnable? = null
+    private var waiting = false
+    private var leftPage: Rect? = null
+    private val lastInRow = HashMap<Int, Int>()
     private var checkedGeneration = -1
     private var behindModal = false
 
     fun attach() {
         ring.attach()
+        if (isPage) RemoteInput.enterPage = ::enterPage
+        selectSomethingSoon()
         composeView.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
         composeView.addOnAttachStateChangeListener(attachListener)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) listenForKeys()
@@ -119,6 +135,8 @@ private class RemoteWindow(private val composeView: View) {
         val down = event.action == KeyEvent.ACTION_DOWN
         val code = event.keyCode
         if (down) stopSettling()
+        RemoteInput.menuReachable = code == KeyEvent.KEYCODE_DPAD_LEFT
+        if (selfDriven != null && modal() == null) return onSelfDrivenKey(event, dispatch)
         if (down && event.repeatCount == 0 && isSelect(code)) {
             pressed = ring.selectedBounds()
             pressedPage = targets().map { it.boundsInRoot }
@@ -129,7 +147,7 @@ private class RemoteWindow(private val composeView: View) {
             if (owner != null) {
                 if (!down && !event.isCanceled) {
                     owner.onBackPressedDispatcher.onBackPressed()
-                    settle(::returnToOpened)
+                    settle(place = ::returnToOpened)
                 }
                 return true
             }
@@ -138,20 +156,56 @@ private class RemoteWindow(private val composeView: View) {
             modal()?.let { return onModalKey(it, event, dispatch) }
         }
         val before = ring.selectedBounds()
+        if (down && before != null && code in ARROWS) remember(focusedNode())
         // A text field keeps up and down for itself, which would leave no way out of it.
         if (down && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) && isEditing()) {
             if (before != null && step(code, before)) return true
         }
+        val origin = if (RemoteInput.isTelevision && down && isVertical(code)) focusedNode() else null
         val handled = dispatch()
+        if (origin != null && before != null && selfDriven == null) correct(code, origin, before)
         if (RemoteInput.isTelevision) {
+            if (down && code in ARROWS) {
+                if (selfDriven == RemoteSurface.Menu) leftPage = before
+                showTopSoon()
+            }
             if (down && code in ARROWS && ring.selectedBounds() != before && isEditing()) keepKeyboardClosed()
             if (!down && isSelect(code) && isEditing()) keyboard()?.showSoftInput(composeView, 0)
         }
         // An element without a focus effect changes nothing on screen, so ask for a frame.
         composeView.postInvalidateOnAnimation()
         if (!down && isSelect(code)) onOpened()
-        if (!down && code == KeyEvent.KEYCODE_BACK) settle(::returnToOpened)
+        if (!down && code == KeyEvent.KEYCODE_BACK) settle(place = ::returnToOpened)
         return handled
+    }
+
+    /** A press while Home's shelves or the menu have the remote: they decide what it means. */
+    private fun onSelfDrivenKey(event: KeyEvent, dispatch: () -> Boolean): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            // Compose would spend the press itself on dropping the focus, so only the release is passed on.
+            if (!down && !event.isCanceled && !dispatch()) {
+                composeView.findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher?.onBackPressed()
+                settle(place = ::returnToOpened)
+            }
+            return true
+        }
+        val handled = dispatch()
+        if (!down && isSelect(event.keyCode)) {
+            pressed = null
+            leftPage = null
+            settle { start(contentOnly = true) }
+        }
+        return handled
+    }
+
+    /** From the menu into the page beside it: back to where the page was left, or to its start. */
+    private fun enterPage() {
+        val left = leftPage
+        leftPage = null
+        pressed = null
+        if (left != null && targets().firstOrNull { it.boundsInRoot.isAt(left) }.focus()) return
+        settle(first = 0) { start(contentOnly = true) }
     }
 
     /** A press while something covers the page: the selection starts, moves and stays inside it. */
@@ -186,8 +240,15 @@ private class RemoteWindow(private val composeView: View) {
     private fun modal(): SemanticsNode? =
         if (RemoteInput.modals == 0) null else nodes().lastOrNull { it.config.getOrNull(RemoteModalKey) != null }
 
-    private fun SemanticsNode.withDescendants(): List<SemanticsNode> =
-        listOf(this) + children.flatMap { it.withDescendants() }
+    /** Without what is inside a hidden page, or inside a surface that keeps its own selection. */
+    private fun SemanticsNode.withDescendants(): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) {
+            add(node)
+            if (RemoteBlockedKey in node.config || RemoteSelfDrivenKey in node.config) return
+            node.children.forEach(::visit)
+        }
+        visit(this@withDescendants)
+    }
 
     private fun SemanticsNode.holdsFocus(): Boolean =
         withDescendants().any { it.config.getOrNull(SemanticsProperties.Focused) == true }
@@ -219,7 +280,7 @@ private class RemoteWindow(private val composeView: View) {
     }
 
     /** Tries [place] while the new page is loading, for as long as the selection is on the bar. */
-    private fun settle(place: () -> Boolean) {
+    private fun settle(first: Long = SETTLE_FIRST_MS, place: () -> Boolean) {
         stopSettling()
         var left = SETTLE_TRIES
         val attempt = object : Runnable {
@@ -228,19 +289,39 @@ private class RemoteWindow(private val composeView: View) {
                 val modal = modal()
                 val lost = if (modal != null) {
                     modal.config.getOrNull(RemoteModalKey) == true && !modal.holdsFocus()
-                } else {
-                    !RemoteInput.pictureSelected && (selected == null || isInBar(selected))
+                } else when (selfDriven) {
+                    RemoteSurface.Page -> nodes().none { it.owns(RemoteSurface.Page) }
+                    // The menu keeps the remote only until the page it opened has something to select.
+                    RemoteSurface.Menu -> true
+                    null -> !pictureSelected &&
+                        (selected == null || isInBar(selected) || focusedNode() == null)
                 }
                 if (lost && place()) {
                     checkedGeneration = -1
+                    settling = null
                     composeView.postInvalidateOnAnimation()
+                    if (RemoteInput.isTelevision) showTopSoon()
                     return
                 }
-                if (--left > 0) composeView.postDelayed(this, SETTLE_EVERY_MS)
+                if (--left > 0) composeView.postDelayed(this, SETTLE_EVERY_MS) else settling = null
             }
         }
         settling = attempt
-        composeView.postDelayed(attempt, SETTLE_FIRST_MS)
+        composeView.postDelayed(attempt, first)
+    }
+
+    /** On a TV there is no finger to start with, so a page that has been still for a moment gets a selection. */
+    private fun selectSomethingSoon() {
+        if (!RemoteInput.isTelevision || waiting || settling != null) return
+        waiting = true
+        composeView.postDelayed(
+            {
+                waiting = false
+                val idle = ring.selectedBounds() == null && !pictureSelected && selfDriven == null
+                if (idle && settling == null && composeView.hasWindowFocus() && !isBehindModal()) start()
+            },
+            NOTHING_SELECTED_MS,
+        )
     }
 
     private fun stopSettling() {
@@ -262,7 +343,7 @@ private class RemoteWindow(private val composeView: View) {
         abs(left - other.left) < SAME_PX && abs(top - other.top) < SAME_PX &&
             abs(right - other.right) < SAME_PX && abs(bottom - other.bottom) < SAME_PX
 
-    private fun isInBar(bounds: Rect): Boolean = bounds.exactCenterY() < composeView.height * BAR_FRACTION
+    private fun isInBar(bounds: Rect): Boolean = !onTvTab() && bounds.exactCenterY() < composeView.height * BAR_FRACTION
 
     private fun isSelect(keyCode: Int): Boolean =
         keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
@@ -290,6 +371,11 @@ private class RemoteWindow(private val composeView: View) {
         removeKeyListener = { composeView.removeOnUnhandledKeyEventListener(listener) }
     }
 
+    /** Any build: `adb shell setprop log.tag.RemoteNavigation DEBUG`. */
+    private inline fun log(message: () -> String) {
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, message())
+    }
+
     private fun onUnusedKey(keyCode: Int): Boolean {
         val isArrow = keyCode in ARROWS
         if (!isArrow && !isSelect(keyCode)) return false
@@ -299,13 +385,14 @@ private class RemoteWindow(private val composeView: View) {
             isArrow -> step(keyCode, selected)
             else -> false
         }
-        if (isDebugBuild) Log.d(TAG, "${KeyEvent.keyCodeToString(keyCode)} from $selected moved=$moved")
+        log { "${KeyEvent.keyCodeToString(keyCode)} from $selected moved=$moved" }
         return moved
     }
 
     /** Nothing is selected: take the first element of the page, not the bar floating over it. */
     private fun start(contentOnly: Boolean = false): Boolean {
         val targets = targets()
+        if (modal() == null) targets.firstOrNull { it.owns(RemoteSurface.Page) }?.let { return it.focus() }
         val from = pressed
         if (contentOnly && from != null && isPageOf(targets)) {
             val middle = androidx.compose.ui.geometry.Offset(from.exactCenterX(), from.exactCenterY())
@@ -315,15 +402,24 @@ private class RemoteWindow(private val composeView: View) {
             return targets.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left })).focus()
         }
         // From the picture in the player, the way in is the button in the middle.
-        if (RemoteInput.pictureSelected) {
+        if (pictureSelected) {
             val middle = androidx.compose.ui.geometry.Offset(composeView.width / 2f, composeView.height / 2f)
             return targets.minByOrNull { (it.boundsInRoot.center - middle).getDistanceSquared() }.focus()
+        }
+        // Beside the menu, the way in is the element nearest to it and to the top.
+        if (onTvTab()) {
+            return targets.filter { !it.owns(RemoteSurface.Menu) }
+                .minByOrNull { it.boundsInRoot.left * 2 + it.boundsInRoot.top }
+                .focus()
         }
         val underBar = targets.filter { it.boundsInRoot.center.y > composeView.height * BAR_FRACTION }
         return underBar.ifEmpty { if (contentOnly) emptyList() else targets }
             .minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
             .focus()
     }
+
+    /** A page beside the menu has no bar over it, so its very top is content. */
+    private fun onTvTab(): Boolean = nodes().any { it.owns(RemoteSurface.Menu) }
 
     /** The pressed element went away but its page did not, such as a button that turns into a code. */
     private fun isPageOf(targets: List<SemanticsNode>): Boolean {
@@ -336,6 +432,9 @@ private class RemoteWindow(private val composeView: View) {
         val inBar = isInBar(from) && modal() == null
         // Up at the first element of a page that is scrolled down shows its top before leaving it.
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !inBar && scroll(-1)) return true
+        if (vertical && RemoteInput.isTelevision) {
+            focusedNode()?.let { if (choose(keyCode, it, from).focus()) return true }
+        }
         val moved = targets()
             .mapNotNull { node -> distance(keyCode, from, node.boundsInRoot)?.let { node to it } }
             .sortedBy { it.second }
@@ -360,19 +459,107 @@ private class RemoteWindow(private val composeView: View) {
         }
     }
 
-    private fun nodes(): List<SemanticsNode> =
-        (composeView as RootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
-
-    private fun targets(): List<SemanticsNode> {
-        // A panel's own background takes clicks too, and is as tall as the screen.
-        val modal = modal() ?: return targetsIn(nodes())
-        return targetsIn(modal.withDescendants()).filter { it.boundsInRoot.height < composeView.height * PANEL_FRACTION }
+    /**
+     * On a TV, up and down mean the next row, and which element of it must not depend on where the
+     * selection happened to be: the open tab of a row of tabs, the one it was on before, or else the
+     * nearest. Compose picks the nearest by one score for both directions, which skips rows.
+     */
+    private fun choose(keyCode: Int, origin: SemanticsNode, from: Rect): SemanticsNode? {
+        val down = keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+        val ahead = targets(includeSelected = true).filter {
+            if (it.id == origin.id) return@filter false
+            val to = it.boundsInRoot
+            if (down) to.center.y > from.bottom && to.bottom > from.bottom else to.center.y < from.top && to.top < from.top
+        }
+        // Panes beside each other scroll on their own, and the next row of this one comes first.
+        val pane = origin.ancestor(SemanticsProperties.VerticalScrollAxisRange)?.id
+        val inPane = if (pane == null) emptyList() else {
+            ahead.filter { it.ancestor(SemanticsProperties.VerticalScrollAxisRange)?.id == pane }
+        }
+        val candidates = inPane.ifEmpty {
+            ahead.filter { it.boundsInRoot.right > from.left && it.boundsInRoot.left < from.right }.ifEmpty { ahead }
+        }
+        val nearest = candidates.minByOrNull {
+            if (down) it.boundsInRoot.top - from.bottom else from.top - it.boundsInRoot.bottom
+        }?.boundsInRoot ?: return null
+        val row = candidates.filter {
+            val to = it.boundsInRoot
+            minOf(to.bottom, nearest.bottom) - max(to.top, nearest.top) > minOf(to.height, nearest.height) / 2f
+        }
+        if (row.size > 1 && row.all { it.config.getOrNull(SemanticsProperties.Selected) != null }) {
+            row.firstOrNull { it.config.getOrNull(SemanticsProperties.Selected) == true }?.let { return it }
+        }
+        row.firstOrNull { it.ancestor(SemanticsProperties.HorizontalScrollAxisRange)?.let { r -> lastInRow[r.id] } == it.id }
+            ?.let { return it }
+        return row.minWithOrNull(
+            compareBy(
+                { max(0f, max(it.boundsInRoot.left - from.right, from.left - it.boundsInRoot.right)) },
+                { abs(it.boundsInRoot.left - from.left) },
+            ),
+        )
     }
 
-    private fun targetsIn(nodes: List<SemanticsNode>): List<SemanticsNode> = nodes.filter { node ->
+    /** Compose has moved already; a press it used for something else, such as a slider, is left alone. */
+    private fun correct(keyCode: Int, origin: SemanticsNode, from: Rect) {
+        val now = focusedNode() ?: return
+        if (now.id == origin.id) return
+        val better = choose(keyCode, origin, from) ?: return
+        if (better.id != now.id) better.focus()
+    }
+
+    private fun remember(node: SemanticsNode?) {
+        val row = node?.ancestor(SemanticsProperties.HorizontalScrollAxisRange) ?: return
+        if (lastInRow.size > REMEMBERED_ROWS) lastInRow.clear()
+        lastInRow[row.id] = node.id
+    }
+
+    private fun focusedNode(): SemanticsNode? =
+        nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }
+
+    private fun SemanticsNode.ancestor(key: SemanticsPropertyKey<*>): SemanticsNode? =
+        generateSequence(parent) { it.parent }.firstOrNull { key in it.config }
+
+    private fun SemanticsNode.owns(surface: RemoteSurface): Boolean =
+        config.getOrNull(RemoteSelfDrivenKey) == surface
+
+    private fun isVertical(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+
+    /**
+     * With the first row of a page selected, shows the page's top as well. Selecting only brings the
+     * element itself on screen, which left a film's page open with its title scrolled away.
+     */
+    private fun showTopSoon() {
+        composeView.removeCallbacks(showTop)
+        composeView.postDelayed(showTop, SHOW_TOP_MS)
+    }
+
+    private val showTop = Runnable {
+        val selected = focusedNode() ?: return@Runnable
+        val page = selected.ancestor(SemanticsProperties.VerticalScrollAxisRange) ?: return@Runnable
+        val offset = page.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: return@Runnable
+        val bounds = selected.boundsInRoot
+        val isFirst = targets().none {
+            it.boundsInRoot.center.y < bounds.top &&
+                it.ancestor(SemanticsProperties.VerticalScrollAxisRange)?.id == page.id
+        }
+        if (offset <= 0f || !isFirst || bounds.bottom + offset > page.boundsInRoot.bottom) return@Runnable
+        page.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, -offset)
+    }
+
+    private fun nodes(): List<SemanticsNode> =
+        (composeView as RootForTest).semanticsOwner.unmergedRootSemanticsNode.withDescendants()
+
+    private fun targets(includeSelected: Boolean = false): List<SemanticsNode> {
+        // A panel's own background takes clicks too, and is as tall as the screen.
+        val modal = modal() ?: return targetsIn(nodes(), includeSelected)
+        return targetsIn(modal.withDescendants(), includeSelected).filter { it.boundsInRoot.height < composeView.height * PANEL_FRACTION }
+    }
+
+    private fun targetsIn(nodes: List<SemanticsNode>, includeSelected: Boolean): List<SemanticsNode> = nodes.filter { node ->
         val bounds = node.boundsInRoot
         node.config.getOrNull(SemanticsActions.RequestFocus) != null && !bounds.isEmpty &&
-            node.config.getOrNull(SemanticsProperties.Focused) != true &&
+            (includeSelected || node.config.getOrNull(SemanticsProperties.Focused) != true) &&
             !(bounds.width >= composeView.width && bounds.height >= composeView.height)
     }
 
@@ -381,6 +568,7 @@ private class RemoteWindow(private val composeView: View) {
         val request = this?.config?.getOrNull(SemanticsActions.RequestFocus)?.action ?: return false
         val before = ring.selectedBounds()
         val moved = request() || ring.selectedBounds() != before
+        log { "focus $boundsInRoot ${config.getOrNull(SemanticsProperties.Text)} moved=$moved now=${ring.selectedBounds()}" }
         if (moved && RemoteInput.isTelevision && config.getOrNull(SemanticsActions.SetText) != null) keepKeyboardClosed()
         return moved
     }
@@ -408,6 +596,9 @@ private class RemoteWindow(private val composeView: View) {
         val KEYBOARD_CLOSE_MS = longArrayOf(0, 100, 300)
         const val REMEMBERED = 20
         const val SAME_PX = 8f
+        const val REMEMBERED_ROWS = 60
+        const val SHOW_TOP_MS = 260L
+        const val NOTHING_SELECTED_MS = 500L
         const val SETTLE_TRIES = 20
         const val SETTLE_FIRST_MS = 400L
         const val SETTLE_EVERY_MS = 150L
@@ -437,27 +628,41 @@ private class RemoteWindowCallback(
 }
 
 /**
- * The ring around the selected element, drawn over [composeView] while the app is used without
+ * The highlight on the selected element, drawn over [composeView] while the app is used without
  * touch. It asks the view where its focus is each time a frame is drawn, and costs nothing when
- * nothing is drawn.
+ * nothing is drawn. It has the element's own shape, and glides to the next one.
  */
 private class RemoteFocusRing(
     private val composeView: View,
     private val hidden: () -> Boolean,
+    private val drawnByItself: () -> Boolean,
+    private val selectedNode: () -> SemanticsNode?,
+    private val onNothingSelected: () -> Unit,
 ) : Drawable(), ViewTreeObserver.OnPreDrawListener {
     private val density = composeView.resources.displayMetrics.density
     private val reported = Rect()
+    private val target = RectF()
     private val next = RectF()
     private val shown = RectF()
+    private val from = RectF()
+    private val anchor = RectF()
+    private var movedAt = 0L
+    private var radius = 0f
+    private var fromRadius = 0f
+    private var shownRadius = 0f
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 6 * density
-        color = Color.argb(140, 0, 0, 0)
+        strokeWidth = 5 * density
+        color = Color.argb(110, 0, 0, 0)
     }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 3 * density
+        strokeWidth = 2.5f * density
         color = Color.WHITE
+    }
+    private val light = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(22, 255, 255, 255)
     }
 
     fun attach() {
@@ -470,9 +675,9 @@ private class RemoteFocusRing(
         composeView.overlay.remove(this)
     }
 
-    /** Where the focused element is, or null when there is none or it is the whole screen. */
+    /** Where the focused element is, or null when there is none or it draws its own selection. */
     fun selectedBounds(): Rect? {
-        if (!composeView.isFocused || RemoteInput.pictureSelected) return null
+        if (!composeView.isFocused || drawnByItself()) return null
         composeView.getFocusedRect(reported)
         val nothing = reported.isEmpty || reported.left == Int.MIN_VALUE ||
             (reported.width() >= composeView.width && reported.height() >= composeView.height)
@@ -482,10 +687,29 @@ private class RemoteFocusRing(
     override fun onPreDraw(): Boolean {
         val selected = if (composeView.isInTouchMode || hidden()) null else selectedBounds()
         next.setEmpty()
-        if (selected != null) {
-            val gap = 3 * density
+        if (selected == null) {
+            target.setEmpty()
+            onNothingSelected()
+        } else {
+            val gap = GAP_DP * density
             next.set(selected)
             next.inset(-gap, -gap)
+            if (next != target) onTargetMoved(gap)
+            val progress = (System.nanoTime() - movedAt) / 1e6f / GLIDE_MS
+            if (progress < 1f && !from.isEmpty) {
+                val left = (1f - progress) * (1f - progress) * (1f - progress)
+                next.set(
+                    target.left + (from.left - anchor.left) * left,
+                    target.top + (from.top - anchor.top) * left,
+                    target.right + (from.right - anchor.right) * left,
+                    target.bottom + (from.bottom - anchor.bottom) * left,
+                )
+                shownRadius = radius + (fromRadius - radius) * left
+                composeView.postInvalidateOnAnimation()
+            } else {
+                next.set(target)
+                shownRadius = radius
+            }
         }
         if (next != shown) {
             shown.set(next)
@@ -495,12 +719,47 @@ private class RemoteFocusRing(
         return true
     }
 
+    /** Another element, or the same one carried along by a scrolling page, which needs no glide. */
+    private fun onTargetMoved(gap: Float) {
+        val jump = max(abs(next.centerX() - target.centerX()), abs(next.centerY() - target.centerY()))
+        val sameSize = abs(next.width() - target.width()) < 2f && abs(next.height() - target.height()) < 2f
+        val scrolled = sameSize && jump < minOf(next.width(), next.height()) * 0.5f
+        if (target.isEmpty || !scrolled) {
+            fromRadius = shownRadius
+            radius = cornerRadius() + gap
+            if (target.isEmpty) from.setEmpty() else from.set(shown)
+            anchor.set(next)
+            movedAt = System.nanoTime()
+        }
+        target.set(next)
+    }
+
+    /** From the element's background or border, or a guess when it has neither. */
+    private fun cornerRadius(): Float {
+        val node = selectedNode()
+        val guess = minOf(minOf(next.width(), next.height()) / 2f, 16 * density)
+        node ?: return guess
+        val size = node.size
+        val candidates = sequenceOf(node) + node.children.asSequence().filter { it.size == size }
+        val shape = candidates.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.Shape) } ?: return guess
+        val outline = shape.createOutline(
+            Size(size.width.toFloat(), size.height.toFloat()),
+            node.layoutInfo.layoutDirection,
+            node.layoutInfo.density,
+        )
+        return when (outline) {
+            is Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x
+            is Outline.Rectangle -> 4 * density
+            is Outline.Generic -> guess
+        }
+    }
+
     override fun draw(canvas: Canvas) {
         if (shown.isEmpty) return
-        // Pills and round buttons get a round ring, cards a rounded rectangle.
-        val radius = minOf(minOf(shown.width(), shown.height()) / 2f, 16 * density)
-        canvas.drawRoundRect(shown, radius, radius, shade)
-        canvas.drawRoundRect(shown, radius, radius, line)
+        val round = minOf(shownRadius, shown.width() / 2f, shown.height() / 2f)
+        canvas.drawRoundRect(shown, round, round, light)
+        canvas.drawRoundRect(shown, round, round, shade)
+        canvas.drawRoundRect(shown, round, round, line)
     }
 
     override fun setAlpha(alpha: Int) = Unit
@@ -508,6 +767,11 @@ private class RemoteFocusRing(
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    private companion object {
+        const val GAP_DP = 3
+        const val GLIDE_MS = 130f
+    }
 }
 
 @Composable

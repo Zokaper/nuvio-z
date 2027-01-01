@@ -140,6 +140,8 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.social.rememberSocialEnabled
 import com.nuvio.app.features.social.SocialUiState
+import com.nuvio.app.core.ui.RemoteInput
+import com.nuvio.app.features.tv.TvHomePage
 
 @Composable
 fun HomeScreen(
@@ -1090,6 +1092,35 @@ fun HomeScreen(
         if (initialContentReported || !initialContentReady) return@LaunchedEffect
         initialContentReported = true
         onInitialContentRendered?.invoke()
+    }
+
+    // Nuvio Z: a TV has its own Home, made from the same rows.
+    if (RemoteInput.isTelevision) {
+        TvHomePage(
+            modifier = modifier,
+            continueWatching = continueWatchingItems.takeIf { continueWatchingPreferences.isVisible }.orEmpty(),
+            upcoming = upcomingItems.takeIf { continueWatchingPreferences.isVisible }.orEmpty(),
+            useEpisodeThumbnails = continueWatchingPreferences.useEpisodeThumbnails,
+            watchingNow = socialUiState.watchingNow,
+            friendActivity = socialUiState.activity,
+            recommended = recommendedOnHome,
+            rows = keyedEnabledHomeItems,
+            collections = collectionsMap,
+            catalogs = sectionsMap,
+            watchedKeys = watchedUiState.watchedKeys,
+            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+            loading = isInitialHomeContentLoading && !offline,
+            noSources = showNoSources,
+            errorMessage = addonManifestErrorMessage ?: homeUiState.errorMessage,
+            onPosterClick = onPosterClick,
+            onPosterHold = onPosterLongClick,
+            onContinueWatchingClick = onContinueWatchingClick,
+            onContinueWatchingHold = onContinueWatchingLongPress,
+            onCatalogClick = onCatalogClick,
+            onFolderClick = onFolderClick,
+            onSeeAllFriends = onSeeAllFriendsActivity,
+        )
+        return
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {

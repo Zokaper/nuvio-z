@@ -3922,6 +3922,11 @@ private class SubtitleOffsetRenderersFactory(
     private val presentCues: (List<Cue>) -> List<Cue>,
     private val videoBoundsFractionProvider: () -> RectF?,
 ) : DefaultRenderersFactory(context) {
+    // Z: see Vc1DecoderNames.
+    init {
+        setMediaCodecSelector(Vc1NameMediaCodecSelector(MediaCodecSelector.DEFAULT))
+    }
+
     // Z: see SamsungVc1CodecAdapter.
     override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
         SamsungVc1AdapterFactory(super.getCodecAdapterFactory())

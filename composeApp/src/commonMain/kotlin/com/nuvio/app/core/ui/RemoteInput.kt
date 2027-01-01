@@ -22,6 +22,15 @@ internal object RemoteInput {
     /** True while the player's picture is what the remote acts on, rather than one of its buttons. */
     var pictureSelected by mutableStateOf(false)
 
+    /** Which surface that keeps its own selection has the remote, if one has. See `tvSelfDriven`. */
+    var selfDriven by mutableStateOf<RemoteSurface?>(null)
+
+    /** Only Left leads into the menu. Otherwise it would catch every selection that gets lost. */
+    var menuReachable = false
+
+    /** Moves the remote from the menu into the page beside it. Set by Android. */
+    var enterPage: () -> Unit = {}
+
     /** How many [nuvioRemoteModal] surfaces are up, and a number that changes when one comes or goes. */
     var modals by mutableIntStateOf(0)
     var modalGeneration = 0
@@ -32,9 +41,17 @@ internal object RemoteInput {
  * screen reader does not read it. The counterpart of [nuvioBlockPointerEvents] for touch.
  */
 internal fun Modifier.nuvioBlockFocus(): Modifier =
-    clearAndSetSemantics {}
+    clearAndSetSemantics { this[RemoteBlockedKey] = true }
         .focusProperties { onEnter = { cancelFocusChange() } }
         .focusGroup()
+
+/** Marks what [nuvioBlockFocus] hides. */
+internal val RemoteBlockedKey = SemanticsPropertyKey<Boolean>("NuvioRemoteBlocked")
+
+internal enum class RemoteSurface { Page, Menu }
+
+/** Marks a surface that keeps its own selection. */
+internal val RemoteSelfDrivenKey = SemanticsPropertyKey<RemoteSurface>("NuvioRemoteSelfDriven")
 
 /** Marks what [nuvioRemoteModal] covers. True when its first element should be selected at once. */
 internal val RemoteModalKey = SemanticsPropertyKey<Boolean>("NuvioRemoteModal")

@@ -87,6 +87,10 @@ import com.nuvio.app.features.whatsnew.WhatsNewStorage
 open class MainActivity : AppCompatActivity() {
     private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.nuvio.app.features.tv.TvScale.apply(newBase)) // Z
+    }
+
     private fun applyEdgeToEdge() {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(scrim = android.graphics.Color.TRANSPARENT),

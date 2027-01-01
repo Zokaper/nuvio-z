@@ -1015,7 +1015,8 @@ internal fun MainAppContent(
         if (!initialHomeReady || profileSwitchLoading) return@LaunchedEffect
         if (resumePromptItem != null) return@LaunchedEffect
         if (currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute) return@LaunchedEffect
-        if (showResumePromptOnLaunch) {
+        // Z: on a TV, Home opens on Continue Watching, and the card would lie over it.
+        if (showResumePromptOnLaunch && !com.nuvio.app.core.ui.RemoteInput.isTelevision) {
             resumePromptItem = ResumePromptRepository.consumeResumePrompt()
         }
     }

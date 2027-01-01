@@ -322,7 +322,8 @@ fun SearchScreen(
         }
 
         if (query.isBlank()) {
-            if (isSearchFocused && recentSearches.isNotEmpty()) {
+            // Z: a remote has to leave the field to reach them, and they would go as it does.
+            if ((isSearchFocused || com.nuvio.app.core.ui.RemoteInput.isTelevision) && recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,
