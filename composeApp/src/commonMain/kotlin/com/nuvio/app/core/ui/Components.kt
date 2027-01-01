@@ -62,6 +62,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -436,7 +437,15 @@ fun NuvioInputField(
         singleLine = true,
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
+        // Nuvio Z: with a remote, the keyboard's tick leads on from the field.
+        keyboardActions = if (RemoteInput.isTelevision && keyboardActions == KeyboardActions.Default) {
+            KeyboardActions {
+                defaultKeyboardAction(ImeAction.Done)
+                RemoteInput.finishTyping()
+            }
+        } else {
+            keyboardActions
+        },
         shape = shape,
         placeholder = {
             Text(

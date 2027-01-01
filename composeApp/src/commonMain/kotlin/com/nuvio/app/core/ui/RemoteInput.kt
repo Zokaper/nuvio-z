@@ -41,6 +41,9 @@ internal object RemoteInput {
         topBar?.let { bar -> runCatching { bar.requestFocus() } }
     }
 
+    /** The keyboard's tick on a TV: on to what is below the field, where OK would only open it again. Set by Android. */
+    var finishTyping: () -> Unit = {}
+
     /** From where to where, down the screen, the selected element of the page is. Set by Android. */
     var selectedRow: () -> IntRange? = { null }
 

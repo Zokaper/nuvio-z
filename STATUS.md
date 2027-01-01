@@ -14,6 +14,7 @@ Asked for by the maintainer: a new person has to manage alone. Walked from a wip
 - **Updates by remote:** Up from the top of Home or of the menu reaches the update bar; tried up to Android's own "Install unknown apps" page, not through a real install.
 - **Updates were not found any more, on every device:** the app read only the 20 newest GitHub releases, and since 0.6.2-z5 there are 22 debug builds. It now goes back page by page (`AppUpdater.kt`).
   **Installed versions keep the fault**: they see a release only until 20 debug builds follow it. The desktop repository has the same code and is not fixed yet.
+- **The TV keyboard's tick** leads on from the field (Search, TorBox key, source address): `RemoteInput.finishTyping`, in `NuvioInputField`. The key field is a password field for the keyboard.
 - **Recent Searches** moved from "About and updates" to "This TV / phone / computer".
 - **Tests:** the full suite passes.
 - **Phone emulator:** first start, setup, Settings and Back looked at, fine.

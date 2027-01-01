@@ -146,6 +146,7 @@ private class RemoteWindow(private val composeView: View) {
         ring.attach()
         if (isPage) {
             RemoteInput.enterPage = ::enterPage
+            RemoteInput.finishTyping = ::finishTyping
             RemoteInput.selectedRow = { ring.selectedBounds()?.let { it.top..it.bottom } }
         }
         selectSomethingSoon()
@@ -242,6 +243,14 @@ private class RemoteWindow(private val composeView: View) {
             settle { start(contentOnly = true) }
         }
         return handled
+    }
+
+    private fun finishTyping() {
+        composeView.post {
+            val field = ring.selectedBounds()
+            if (field != null && isEditing()) step(KeyEvent.KEYCODE_DPAD_DOWN, field)
+            composeView.postInvalidateOnAnimation()
+        }
     }
 
     /** From the menu into the page beside it: back to where the page was left, or to its start. */
