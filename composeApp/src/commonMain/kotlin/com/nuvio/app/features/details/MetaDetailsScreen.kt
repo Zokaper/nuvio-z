@@ -216,6 +216,10 @@ import com.nuvio.app.features.watching.domain.watchAgainLabel
 import com.kmpalette.rememberDominantColorState
 import com.kmpalette.extensions.painter.rememberPainterDominantColorState
 import com.nuvio.app.core.ui.platformPhysicalTopInset
+import com.nuvio.app.core.ui.RemoteInput
+import com.nuvio.app.features.tv.TvTitleActions
+import com.nuvio.app.features.tv.TvTitleLinks
+import com.nuvio.app.features.tv.TvTitleRoute
 import com.nuvio.app.navigation.DetailEpisodeFocus
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.delay
@@ -1028,7 +1032,7 @@ fun MetaDetailsScreen(
                 val manualPlayHandler = onPlayManually
                 val showManualPlayOption = manualPlayHandler != null && StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettingsUiState)
                 val onPrimaryPlayLongClick: (() -> Unit)? = manualPlayHandler
-                    ?.takeIf { !shufflePoolEmpty && showManualPlayOption && playbackAvailability.canStream(meta.type, primaryVideoId) }
+                    ?.takeIf { !shufflePoolEmpty && (showManualPlayOption || (RemoteInput.isTelevision && playerSettingsUiState.playbackMode != PlaybackMode.CLASSIC)) && playbackAvailability.canStream(meta.type, primaryVideoId) }
                     ?.let { manualPlay ->
                         {
                             when {
@@ -1356,6 +1360,121 @@ fun MetaDetailsScreen(
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {
+                        // Z: a TV has a page of its own. The dialogs and sheets below are the same ones.
+                        if (RemoteInput.isTelevision) {
+                            val openComments: (Int, Boolean) -> Unit = { page, fresh ->
+                                detailsScope.launch {
+                                    if (isCommentsLoading || isCommentsLoadingMore) return@launch
+                                    isCommentsLoadingMore = true
+                                    commentsError = null
+                                    try {
+                                        val result = TraktCommentsRepository.getCommentsPage(meta, page = page, forceRefresh = fresh)
+                                        comments = (if (fresh) emptyList() else comments) + result.items
+                                        comments = comments.distinctBy { it.id }
+                                        commentsCurrentPage = result.currentPage
+                                        commentsPageCount = result.pageCount
+                                    } catch (e: Exception) {
+                                        if (fresh) commentsError = e.message ?: getString(Res.string.details_comments_load_failed)
+                                    }
+                                    isCommentsLoadingMore = false
+                                }
+                            }
+                            val manageDownload: (DownloadItem) -> Unit = { item ->
+                                manageDownloadTarget = ManageDownloadTarget(
+                                    title = item.episodeTitle?.takeIf { it.isNotBlank() } ?: item.title,
+                                    subtitle = localizedSeasonEpisodeCode(item.seasonNumber, item.episodeNumber),
+                                    state = titleDownloadState.byLogicalKey[item.logicalContentKey] ?: ContentDownloadState.None,
+                                )
+                            }
+                            val resumed = if (seriesAction != null) {
+                                progressByVideoId[seriesAction.videoId]?.takeIf { (seriesAction.resumePositionMs ?: 0L) > 0L }
+                            } else {
+                                movieProgress
+                            }
+                            TvTitleRoute(
+                                meta = meta,
+                                settings = metaScreenSettingsUiState,
+                                hasContent = { key ->
+                                    metaSectionHasContent(
+                                        key, meta, hasProductionSection, hasTrailersSection, hasEpisodes, hasAdditionalInfoSection,
+                                        hasCollectionSection, hasMoreLikeThisSection, shouldShowComments, comments,
+                                        // Not a row until there is something in it.
+                                        isCommentsLoading = false, commentsError, hasDownloads = titleDownloadState.completedCount > 0,
+                                    )
+                                },
+                                showImdb = metaScreenSettingsUiState.showOverallRatings && !mdbListSettings.isActive,
+                                ratingOrder = mdbListSettings.ratingOrder,
+                                todayIsoDate = todayIsoDate,
+                                nextEpisode = seriesActionVideo,
+                                openedFor = focusedEpisode,
+                                progressByVideoId = progressByVideoId,
+                                watchedKeys = watchedUiState.watchedKeys,
+                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                episodeRatings = episodeImdbRatings,
+                                rewatched = rewatchEpisodes,
+                                downloads = titleDownloadState.completedItems,
+                                comments = comments,
+                                commentsError = commentsError,
+                                actions = TvTitleActions(
+                                    playLabel = playButtonLabel,
+                                    playEnabled = isPrimaryPlayEnabled,
+                                    minutesLeft = resumed?.takeIf { it.durationMs > 0L }
+                                        ?.let { ((it.durationMs - it.lastPositionMs) / 60_000L).toInt() }?.takeIf { it > 0 },
+                                    onPlay = onPrimaryPlayClick,
+                                    onChooseSource = onPrimaryPlayLongClick,
+                                    onStartOver = resumed?.let {
+                                        {
+                                            val episode = seriesActionVideo
+                                            onPlay?.invoke(
+                                                meta.type, episode?.id ?: meta.id, meta.id, meta.type, meta.name, meta.logo, meta.poster,
+                                                meta.background, episode?.season, episode?.episode, episode?.title, episode?.thumbnail,
+                                                if (episode != null) episode.overview else meta.description,
+                                                if (episode != null) episode.runtime else meta.runtime?.let(::parseRuntimeMinutes),
+                                                0L,
+                                            )
+                                        }
+                                    },
+                                    onTrailer = (heroTrailerCandidate ?: meta.trailers.firstOrNull())
+                                        ?.takeIf { isSectionEnabled(MetaScreenSectionKey.TRAILERS) }?.let { { resolveTrailer(it) } },
+                                    isSaved = isSaved,
+                                    onSave = toggleSaved,
+                                    onSaveLists = openLibraryListPicker,
+                                    isWatched = isWatched,
+                                    onWatched = toggleWatched,
+                                    download = titleDownloadSecondaryAction(
+                                        isSeriesLike = isSeriesLikeTitle(meta.type, hasEpisodes),
+                                        titleDownloadState = titleDownloadState,
+                                        onDownloadClick = {
+                                            presetDownloadScope = if (isSeriesLikeTitle(meta.type, hasEpisodes)) DownloadScope.SelectedSeasons(emptySet()) else DownloadScope.Movie
+                                        },
+                                        onDownloadedItemManage = manageDownload,
+                                    ),
+                                    shuffling = shuffleSettings.enabled,
+                                    onShuffle = onShuffleClick,
+                                    onWatchTogether = onWatchTogether?.let { open -> { open(watchPartyContent) } },
+                                ),
+                                canChooseSource = { video ->
+                                    onPlayManually != null && playbackAvailability.canStream(meta.type, video.id) &&
+                                        (showManualPlayOption || playerSettingsUiState.playbackMode != PlaybackMode.CLASSIC)
+                                },
+                                onEpisodeSource = onEpisodeManualPlayClick,
+                                onEpisodePlay = onEpisodePlayClick,
+                                onEpisodeDownload = { video -> presetDownloadScope = DownloadScope.Episode(video.season ?: 0, video.episode ?: 0) },
+                                onSeasonOptions = { season -> selectedSeasonForActions = season },
+                                links = TvTitleLinks(
+                                    onTrailer = resolveTrailer,
+                                    onPerson = onCastClick?.let { open -> { person -> open(person, null) } },
+                                    onCompany = onCompanyClick,
+                                    onTitle = { preview -> onOpenMeta?.invoke(preview) },
+                                    onDownloaded = { item -> onPlayDownloadedItem?.invoke(item) },
+                                    onManageDownload = manageDownload,
+                                    onComment = { comment -> selectedComment = comment },
+                                    onRetryComments = { openComments(1, true) },
+                                    onMoreComments = { if (commentsCurrentPage < commentsPageCount) openComments(commentsCurrentPage + 1, false) },
+                                ),
+                                modifier = Modifier.detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled),
+                            )
+                        } else {
                         Box(Modifier.fillMaxSize().detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled)) {
                             if (useTabletLayout) {
                                 TabletDetailBackdrop(
@@ -1668,6 +1787,7 @@ fun MetaDetailsScreen(
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
                         )
+                        }
 
                         selectedEpisodeForActions
                             ?.takeIf { selectedEpisodeZoomAnchor == null }

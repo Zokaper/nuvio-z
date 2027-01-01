@@ -2,11 +2,13 @@ package com.nuvio.app.features.tv
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.DuplicateSafeLazyEntry
@@ -151,7 +153,13 @@ internal fun TvHomePage(
     }.collectAsStateWithLifecycle()
     Box(modifier.fillMaxSize()) {
         TvHome(shelves = shelves, showImdbRating = details.showOverallRatings) {
-            if (!loading) TvHomeEmpty(noSources, errorMessage)
+            if (!loading) {
+                TvHomeEmpty(noSources, errorMessage)
+            } else {
+                // Where the first shelves are going to be.
+                TvSlowSources(Modifier.padding(start = 20.dp, top = 264.dp))
+                TvWaitingPosters(Modifier.padding(start = 20.dp, top = 312.dp), rows = 2, columns = 7, width = 138.dp, gap = 16.dp)
+            }
         }
     }
 }

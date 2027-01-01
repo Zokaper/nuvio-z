@@ -439,7 +439,7 @@ private fun TvStageTitle(title: MetaPreview) {
     }
 }
 
-private suspend fun fetchDetails(preview: MetaPreview): MetaDetails? =
+internal suspend fun fetchDetails(preview: MetaPreview): MetaDetails? =
     try {
         MetaDetailsRepository.fetch(type = preview.type, id = preview.id)
     } catch (error: Throwable) {

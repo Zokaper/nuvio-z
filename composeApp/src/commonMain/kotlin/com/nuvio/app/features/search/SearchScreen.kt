@@ -67,6 +67,8 @@ import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.core.ui.posterGridColumnCountForCatalogWidth
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.isDesktop
+import com.nuvio.app.core.ui.RemoteInput
+import com.nuvio.app.features.tv.TvSearchPage
 import com.nuvio.app.features.watched.WatchedRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -193,7 +195,8 @@ fun SearchScreen(
     }
 
     ScreenActivityEffect(query, lastRequestedQuery, uiState.isLoading, uiState.sections) { screenActive ->
-        if (!screenActive) return@ScreenActivityEffect
+        // Z: a TV searches after every letter, so there only a search that led somewhere is remembered.
+        if (!screenActive || RemoteInput.isTelevision) return@ScreenActivityEffect
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) return@ScreenActivityEffect
         if (lastRequestedQuery != normalizedQuery) return@ScreenActivityEffect
@@ -243,6 +246,34 @@ fun SearchScreen(
         if (!screenActive || !searchInDoubt) return@ScreenActivityEffect
         if (!searchFailed) delay(SEARCH_DOUBT_AFTER_MS)
         NetworkStatusRepository.requestRefresh(force = true, confirmFailures = true)
+    }
+
+    // Z: a TV has a page of its own over the same search.
+    if (RemoteInput.isTelevision) {
+        val normalizedQuery = query.trim()
+        fun retry(search: () -> Unit) {
+            NetworkStatusRepository.requestRefresh(force = true)
+            if (addonsUiState.addons.firstEnabledManifestError() != null) AddonRepository.refreshAll() else search()
+        }
+        TvSearchPage(
+            query = query,
+            onQuery = { query = it },
+            recent = recentSearches,
+            results = uiState,
+            waiting = normalizedQuery.isNotBlank() && (lastRequestedQuery != normalizedQuery || (addonManifestsLoading && uiState.sections.isEmpty())),
+            discover = discoverUiState,
+            sourcesLoading = addonManifestsLoading,
+            network = networkStatusUiState.condition,
+            onRetrySearch = { retry { SearchRepository.search(query = normalizedQuery, addons = addonsUiState.addons, forceRefresh = true) } },
+            onRetryDiscover = { retry { SearchRepository.refreshDiscover(addons = addonsUiState.addons, forceRefresh = true) } },
+            watchedKeys = watchedUiState.watchedKeys,
+            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+            onOpen = { onPosterClick?.invoke(it) },
+            onHold = { onPosterLongClick?.invoke(it) },
+            requester = focusRequester,
+            modifier = modifier,
+        )
+        return
     }
 
     BoxWithConstraints(
@@ -323,7 +354,7 @@ fun SearchScreen(
 
         if (query.isBlank()) {
             // Z: a remote has to leave the field to reach them, and they would go as it does.
-            if ((isSearchFocused || com.nuvio.app.core.ui.RemoteInput.isTelevision) && recentSearches.isNotEmpty()) {
+            if ((isSearchFocused || RemoteInput.isTelevision) && recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,

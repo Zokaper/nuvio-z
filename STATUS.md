@@ -6,6 +6,18 @@ Last updated: 2027-01-01
 The higher serial is on purpose: 1.1.0-z1 has no TV code, and a TV that took that update could no longer be used with its remote.
 **The next published release has to contain the TV code and carry build 136, serial 137 or higher.** The iPhone jobs are off on this branch only; do not merge that.
 
+## Film, series and Search pages for a TV (2027-01-01, branch `claude/simpler-setup`, not pushed)
+
+Asked for by the maintainer after scored design rounds. Mock-ups and every score: `Nuvio Z/mockups-tv-title-page-d1` (12.5 of 15) and `mockups-tv-search-d1` (11.5 three rounds in a row; stopped there).
+
+- **Title page** (`TvTitlePage.kt`, `TvTitleContent.kt`) and **Search** (`TvSearchPage.kt`, `TvSearchRows.kt`), only on a TV. Cast stands low, as asked. A user's own order of sections is kept, with episodes first.
+- **Back never reached pages that keep their own selection**: Compose drops a release whose press it has not seen. Fixed in `RemoteNavigation.android.kt` and `TvFocus.kt`, so Back on Home climbs to the start again too.
+- **Never pass a local function as `::name` into something remembered**: two such references are equal, so the old one with its old values stays. Typing "inc" left "c".
+- **Waiting looks like waiting**: Home was black and Search empty while `catalog.nuvio.tv` did not answer (it was down that evening). Both show placeholders, and after 5 s a line that says so.
+- **Left out on a TV:** the filter for kinds of trailers, the seasons-as-posters view, the trailer that plays behind the title, the page's background styles, the download menu of a season (hold OK on its tab instead), a search row per add-on list.
+- **Tried on the Xiaomi box with remote keys:** both pages, panels, episode options, seasons, Back from everywhere, playing and coming back, the TV's own keyboard, nothing found. **Tests:** TV, search and details.
+- **Not checked:** similar titles, collections, studios and comments (no TMDB or Trakt key in local builds), ratings and rewatch marks, downloads started from here, speaking into the remote, phones after the two seams, the full suites.
+
 ## The first start on a TV (2027-01-01, branch `claude/simpler-setup`)
 
 Asked for by the maintainer: a new person has to manage alone. Walked from a wiped install in the TV emulator, remote keys only.

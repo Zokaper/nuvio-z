@@ -175,7 +175,7 @@ internal fun tvRecommendedShelf(
 )
 
 @Composable
-private fun TvPoster(image: String?, title: String, watched: Boolean, wide: Boolean = false) {
+internal fun TvPoster(image: String?, title: String, watched: Boolean, wide: Boolean = false) {
     Box(Modifier.fillMaxSize()) {
         // Under the picture, so a title without one still has a name.
         Text(

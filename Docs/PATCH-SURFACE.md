@@ -268,6 +268,15 @@ them as moved and `FloatingNavigationBar.android.kt` as rewritten - keep `common
 the shared dialog / sheet / menu components were taken from mobile upstream ahead of desktop
 upstream, so desktop's next sync should find them already identical.
 
+### 2027-01-01 TV title page and Search note (Android)
+
+Z files: `features/tv/TvPageParts.kt`, `TvPageRows.kt`, `TvTitlePage.kt`, `TvTitleContent.kt`, `TvSearchPage.kt`, `TvSearchRows.kt`. **This widens the surface.** Seams in upstream files:
+
+- `details/MetaDetailsScreen.kt`: one `if (RemoteInput.isTelevision) TvTitleRoute(...) else { ... }` around the page and its header. Dialogs and sheets below it stay shared.
+  The block is long because it hands over what the page has worked out. Choosing a source is also offered outside Classic on a TV, one condition.
+- `search/SearchScreen.kt`: `TvSearchPage(...)` and a return before the phone's layout, and no search history from every letter on a TV.
+- `strings.xml`: a block of `ztv_` texts at the end.
+
 ### 2027-01-01 TV Home and menu note (Android)
 
 New Z files: `features/tv/**` and `player/Vc1DecoderNames.kt`, `player/AmlogicVc1CodecAdapter.kt`. **This widens the surface.** Seams in upstream files:
