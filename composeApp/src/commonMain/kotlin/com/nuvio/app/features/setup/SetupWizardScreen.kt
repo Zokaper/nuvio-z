@@ -377,8 +377,8 @@ fun SetupWizardScreen(
                     PlayerSettingsRepository.setPlaybackMode(RecommendedPlaybackMode)
                 }
             SetupStep.DownloadMode -> if (downloadPolicy.mode == null) DownloadPolicyRepository.setMode(DownloadMode.ASSISTED)
-            SetupStep.Language -> if (languages == LanguagePreferences()) {
-                LanguagePreferencesRepository.update { it.withSubtitleHabit(SubtitleHabit.WhenNeeded) }
+            SetupStep.Language -> if (LanguagePreferencesRepository.isUntouched()) {
+                LanguagePreferencesRepository.save(LanguagePreferences().withSubtitleHabit(SubtitleHabit.WhenNeeded))
             }
             else -> Unit
         }

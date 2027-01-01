@@ -199,7 +199,7 @@ enum class SetupSpecimen(
     Device(preferredHeight = 250.dp),
 
     /** First setup's own pages: drawn by the caller (`SetupPagePreview`), like [Device]. */
-    Page(preferredHeight = 200.dp, minimumHeight = 150.dp),
+    Page(preferredHeight = 200.dp, minimumHeight = 128.dp),
 }
 
 /**

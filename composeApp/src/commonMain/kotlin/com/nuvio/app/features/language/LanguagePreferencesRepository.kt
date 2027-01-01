@@ -73,6 +73,17 @@ object LanguagePreferencesRepository {
         return stored.value
     }
 
+    /**
+     * Nobody has chosen anything here: not in this app, and not in the old fields an older build or
+     * vanilla Nuvio may have synced. Comparing with `LanguagePreferences()` does not say that, because
+     * an unsaved profile reads as what the old fields meant (dubbed voices), not as the new defaults.
+     */
+    internal fun isUntouched(): Boolean {
+        ensureLoaded()
+        return stored.value == null &&
+            migrated(PlayerSettingsRepository.uiState.value) == migrated(PlayerSettingsUiState())
+    }
+
     fun update(transform: (LanguagePreferences) -> LanguagePreferences) {
         save(transform(current()))
     }

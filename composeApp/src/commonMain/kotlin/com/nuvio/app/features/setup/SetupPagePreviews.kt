@@ -71,7 +71,7 @@ internal fun SetupPagePreview(step: SetupStep, values: SetupPageValues, large: B
             SetupStep.Sources -> SourcesPreview(values, maxHeight, large)
             SetupStep.PlaybackMode, SetupStep.PlaybackSetup -> PlaybackPreview(values.playbackMode, maxHeight, large)
             SetupStep.DownloadMode -> DownloadPreview(values, maxHeight, large)
-            SetupStep.Language -> LanguagePreview(values.languages, large)
+            SetupStep.Language -> LanguagePreview(values.languages, maxHeight, large)
             SetupStep.Social -> SocialPreview(values.social.answer, large)
             SetupStep.Done -> PostersPreview(
                 ready = !values.sourceMissing,
@@ -316,7 +316,7 @@ private fun FrameArt(imdbId: String) {
 
 /** A film in the viewer's language and one that is not, each with the subtitles it would get. */
 @Composable
-private fun LanguagePreview(languages: LanguagePreferences, large: Boolean) {
+private fun LanguagePreview(languages: LanguagePreferences, height: Dp, large: Boolean) {
     val mine = myLanguageName(languages)
     val korean = languageLabelForCode("ko")
     val english = languageLabelForCode("en")
@@ -324,7 +324,13 @@ private fun LanguagePreview(languages: LanguagePreferences, large: Boolean) {
     val watchesKorean = mine == korean
     val other = if (watchesKorean) english else korean
     val lines = ownScene(mine).lines
-    Row(Modifier.widthIn(max = 760.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (large) 18.dp else 10.dp)) {
+    // The stills give way before the captions do: the captions say what the subtitles will be.
+    val gap = if (large) 18.dp else 10.dp
+    val stillHeight = (height - if (large) 60.dp else 44.dp).coerceAtLeast(56.dp)
+    Row(
+        Modifier.widthIn(max = (stillHeight * (2 * 16f / 9f) + gap).coerceIn(240.dp, 760.dp)).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+    ) {
         LanguageStill(
             still = if (watchesKorean) KoreanStill else EnglishStill,
             line = lines.getValue(languages.ownSubtitles).first,
