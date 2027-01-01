@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.core.ui.NuvioToastController
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.layout_random_episode_sub
@@ -295,6 +296,8 @@ private fun MetaSectionReorderableList(
                             onEnabledChange = { MetaScreenSettingsRepository.setEnabled(item.key, it) },
                             onTabGroupChange = { MetaScreenSettingsRepository.setTabGroup(item.key, it) },
                             dragHandleScope = this@ReorderableItem,
+                            // Not on "Reset to default", which is above it.
+                            remoteStart = index == 0,
                             onMove = { direction ->
                                 items.getOrNull(index + direction)?.let { MetaScreenSettingsRepository.moveByKey(item.key, it.key) }
                             },
@@ -316,6 +319,7 @@ private fun MetaSectionRow(
     onEnabledChange: (Boolean) -> Unit,
     onTabGroupChange: (Int?) -> Unit,
     dragHandleScope: ReorderableCollectionItemScope,
+    remoteStart: Boolean,
     onMove: (Int) -> Unit,
 ) {
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
@@ -383,6 +387,7 @@ private fun MetaSectionRow(
             Switch(
                 checked = item.enabled,
                 onCheckedChange = onEnabledChange,
+                modifier = if (remoteStart) Modifier.nuvioRemoteStart() else Modifier,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = MaterialTheme.colorScheme.primary,

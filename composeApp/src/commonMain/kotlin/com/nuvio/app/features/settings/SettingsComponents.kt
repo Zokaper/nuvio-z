@@ -546,7 +546,12 @@ internal fun HomescreenCatalogRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (split) Modifier else Modifier.clickable { onExpandedChange(!expanded) })
-            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+            .padding(
+                start = if (split) 4.dp else horizontalPadding,
+                end = horizontalPadding,
+                top = if (split) 8.dp else verticalPadding,
+                bottom = if (split) 8.dp else verticalPadding,
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -558,7 +563,13 @@ internal fun HomescreenCatalogRow(
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 12.dp)
-                    .then(if (split) Modifier.clickable { onExpandedChange(!expanded) } else Modifier)
+                    .then(
+                        if (split) {
+                            Modifier.clip(RoundedCornerShape(12.dp))
+                                .clickable { onExpandedChange(!expanded) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        } else Modifier,
+                    )
                     .then(if (isTablet) Modifier.widthIn(max = 560.dp) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -593,7 +604,7 @@ internal fun HomescreenCatalogRow(
                                 append(" • ")
                                 append(stringResource(Res.string.settings_homescreen_pinned_to_top))
                             }
-                        } else {
+                        } else if (!split) { // A TV has no banner.
                             append(" • ")
                             append(
                                 if (item.heroSourceEnabled) {
@@ -645,6 +656,7 @@ internal fun HomescreenCatalogRow(
 
         AnimatedVisibility(visible = expanded && !item.isCollection) {
             Column(
+                modifier = Modifier.padding(start = if (split) 12.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(

@@ -482,9 +482,10 @@ private class RemoteWindow(private val composeView: View) {
         abs(left - other.left) < SAME_PX && abs(top - other.top) < SAME_PX &&
             abs(right - other.right) < SAME_PX && abs(bottom - other.bottom) < SAME_PX
 
-    /** The Back arrow beside a page's title. */
+    /** The Back arrow beside a page's title. A list marked as having none starts with its first row. */
     private fun isHeading(node: SemanticsNode): Boolean =
-        node.boundsInRoot.center.y < composeView.height * BAR_FRACTION
+        node.boundsInRoot.center.y < composeView.height * BAR_FRACTION &&
+            nodes().none { RemoteNoHeadingKey in it.config && node.boundsInRoot.center in it.boundsInRoot }
 
     /** The cross of a page that covers the screen. A panel at the side is small enough to start anywhere. */
     private fun isHeadingOf(modal: SemanticsNode, bounds: Rect): Boolean =
@@ -692,10 +693,17 @@ private class RemoteWindow(private val composeView: View) {
     /** The open one of the list of sections [node] is in, or null when it is in none. */
     private fun openTabOf(node: SemanticsNode): SemanticsNode? {
         if (node.config.getOrNull(SemanticsProperties.Selected) == null) return null
-        return targets(includeSelected = true, offScreen = true)
+        val targets = targets(includeSelected = true, offScreen = true)
+        // A row of choices, such as Show / Hide. Two of them with as many choices line up like a list would.
+        if (targets.any { it.config.getOrNull(SemanticsProperties.Selected) != null && isBeside(it, node) }) return null
+        return targets
             .filter { isInColumn(it, node) }
             .firstOrNull { it.config.getOrNull(SemanticsProperties.Selected) == true }
     }
+
+    private fun isBeside(a: SemanticsNode, b: SemanticsNode): Boolean =
+        abs(a.place.left - b.place.left) >= SAME_PX &&
+            abs(a.place.top - b.place.top) < SAME_PX && abs(a.place.height - b.place.height) < SAME_PX
 
     private fun isInColumn(a: SemanticsNode, b: SemanticsNode): Boolean =
         abs(a.place.left - b.place.left) < SAME_PX && abs(a.place.width - b.place.width) < SAME_PX

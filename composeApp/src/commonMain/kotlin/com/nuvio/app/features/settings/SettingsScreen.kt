@@ -16,8 +16,11 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.debug.SelfSigningSpike
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -49,6 +52,7 @@ import com.nuvio.app.features.addons.rememberAddonListRows
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
+import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
@@ -423,7 +427,17 @@ fun SettingsScreen(
         }
         if (wide) {
             val shown = if (page == SettingsPage.Root) settingsPageNamed(pointedName) else page
-            ZSettingsSplit(shown = shown, action = pointedAction.takeIf { page == SettingsPage.Root }, values = values, live = live, content = list)
+            ZSettingsSplit(
+                page = page,
+                onBack = ::goBack.takeIf { backPage != null },
+                topChromePadding = topChromePadding,
+                opensInPlace = onExternalBack == null,
+                shown = shown,
+                action = pointedAction.takeIf { page == SettingsPage.Root },
+                values = values,
+                live = live,
+                content = list,
+            )
         } else {
             list()
         }
@@ -560,11 +574,16 @@ private fun MobileSettingsScreen(
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
         NuvioScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
-            topPadding = if (topChromePadding != null) 0.dp else null,
+            topPadding = when {
+                wide -> (topChromePadding ?: (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + nuvioPlatformExtraTopPadding)) + zWideTopGap()
+                topChromePadding != null -> 0.dp
+                else -> null
+            },
             listState = listState,
             onReorder = ::moveSettingsListRow,
         ) {
-            stickyHeader {
+            // Beside its picture the page's name is over the picture instead (`ZWideHeader`).
+            if (!wide) stickyHeader {
                 CompositionLocalProvider(
                     LocalNativeNavigationBarHidden provides (opensInPlace || LocalNativeNavigationBarHidden.current),
                 ) {
@@ -574,7 +593,7 @@ private fun MobileSettingsScreen(
                         onBack = onBack.takeIf { backPage != null },
                     )
                 }
-                if (!wide) ZNarrowPicture(page, pages.values, pages.live, windowHeight)
+                ZNarrowPicture(page, pages.values, pages.live, windowHeight)
             }
 
             // Nuvio Z's own pages (`ZSettingsPages.kt`, `ZSettingsAdvanced.kt`), then the ones that are upstream's.

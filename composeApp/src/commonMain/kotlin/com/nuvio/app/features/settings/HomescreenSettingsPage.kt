@@ -142,7 +142,8 @@ internal fun LazyListScope.catalogsSettingsContent(
     isCatalogLoading: Boolean,
     catalogErrorMessage: String?,
 ) {
-    item {
+    // Nuvio Z: about the banner and a phone's drag handles, neither of which a TV has.
+    if (!com.nuvio.app.core.ui.RemoteInput.isTelevision) item {
         HomescreenSummaryCard(
             isTablet = isTablet,
             enabledCatalogCount = items.count { it.enabled },

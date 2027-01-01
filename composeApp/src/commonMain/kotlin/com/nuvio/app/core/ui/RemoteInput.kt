@@ -65,6 +65,9 @@ internal val RemoteModalKey = SemanticsPropertyKey<Boolean>("NuvioRemoteModal")
 internal fun Modifier.nuvioRemoteModal(selectFirst: Boolean = true): Modifier =
     this then RemoteModalElement(selectFirst)
 
+/** Marks a list with no title or Back arrow over it, so that what is at its top is content. */
+internal val RemoteNoHeadingKey = SemanticsPropertyKey<Boolean>("NuvioRemoteNoHeading")
+
 /** Marks what the remote starts on. */
 internal val RemoteStartKey = SemanticsPropertyKey<Boolean>("NuvioRemoteStart")
 

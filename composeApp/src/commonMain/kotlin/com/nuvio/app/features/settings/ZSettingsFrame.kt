@@ -11,25 +11,34 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.navigation.LocalNativeNavigationBarHidden
+import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.RemoteInput
+import com.nuvio.app.core.ui.RemoteNoHeadingKey
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioBlockFocus
+import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
 import com.nuvio.app.features.setup.AdvancedPanelPreview
 import com.nuvio.app.features.setup.AdvancedPreviewFrame
 import com.nuvio.app.features.setup.AdvancedSetupLive
@@ -83,9 +92,18 @@ private fun ZPictureView(picture: ZPicture, values: SetupPageValues, live: Advan
 /**
  * A wide window or a TV: the picture on the left, the same list a phone has on the right. Settings had
  * a second layout for tablets, which every page had to be added to twice.
+ *
+ * The page's name and Back are at the top left, over the picture: over the list they crowded it and
+ * read as part of it. A TV has no Back arrow, since the remote has the button.
  */
 @Composable
 internal fun ZSettingsSplit(
+    page: SettingsPage,
+    /** Null on the first page. */
+    onBack: (() -> Unit)?,
+    topChromePadding: Dp?,
+    /** See `MobileSettingsScreen`. */
+    opensInPlace: Boolean,
     /** What the picture is of: the open page, or on the first page the row that is pointed at. */
     shown: SettingsPage,
     /** A row that is no page, by its name and a line about it: shown instead of [shown]. */
@@ -98,23 +116,27 @@ internal fun ZSettingsSplit(
     BoxWithConstraints(Modifier.fillMaxSize().background(tokens.colors.background)) {
         val listWidth = desktopControlPaneWidth(maxWidth)
         Row(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clipToBounds()
-                    .then(if (RemoteInput.isTelevision) Modifier.nuvioBlockFocus() else Modifier),
-            ) {
-                AnimatedContent(
-                    targetState = shown to action,
-                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
-                    label = "settings_picture",
-                ) { (page, pointed) ->
-                    val picture = zPictureFor(page)
-                    when {
-                        pointed != null -> ZPageCaption(pointed.first, pointed.second)
-                        picture != null -> ZPictureView(picture, values, live, large = true)
-                        else -> ZPageCaption(zPageTitle(page), zPageLine(page)?.let { stringResource(it) })
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                ZWideHeader(page, onBack, topChromePadding, opensInPlace)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clipToBounds()
+                        .then(if (RemoteInput.isTelevision) Modifier.nuvioBlockFocus() else Modifier),
+                ) {
+                    AnimatedContent(
+                        targetState = shown to action,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+                        label = "settings_picture",
+                    ) { (pictured, pointed) ->
+                        val picture = zPictureFor(pictured)
+                        when {
+                            pointed != null -> ZPageCaption(pointed.first, pointed.second)
+                            picture != null -> ZPictureView(picture, values, live, large = true)
+                            // The open page already has its name at the top; only a row pointed at needs one here.
+                            pictured != page -> ZPageCaption(zPageTitle(pictured), zPageLine(pictured)?.let { stringResource(it) })
+                        }
                     }
                 }
             }
@@ -124,12 +146,44 @@ internal fun ZSettingsSplit(
                     .fillMaxHeight()
                     .background(tokens.colors.borderSubtle.copy(alpha = 0.6f)),
             )
-            Box(Modifier.width(listWidth).fillMaxHeight()) { content() }
+            Box(Modifier.width(listWidth).fillMaxHeight().semantics { this[RemoteNoHeadingKey] = true }) { content() }
         }
     }
 }
 
-/** For a page with nothing to draw: its name, and what it is for. */
+/** The open page's name over the picture, and for a page with no picture what it is for. */
+@Composable
+private fun ZWideHeader(page: SettingsPage, onBack: (() -> Unit)?, topChromePadding: Dp?, opensInPlace: Boolean) {
+    val tokens = MaterialTheme.nuvio
+    val top = topChromePadding
+        ?: (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + nuvioPlatformExtraTopPadding)
+    Column(Modifier.fillMaxWidth().padding(horizontal = tokens.spacing.screenHorizontal)) {
+        CompositionLocalProvider(
+            LocalNativeNavigationBarHidden provides (opensInPlace || LocalNativeNavigationBarHidden.current),
+        ) {
+            NuvioScreenHeader(
+                title = zPageTitle(page),
+                topPadding = top + zWideTopGap(),
+                onBack = onBack.takeUnless { RemoteInput.isTelevision },
+            )
+        }
+        if (zPictureFor(page) == null) {
+            zPageLine(page)?.let {
+                Text(
+                    stringResource(it),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = tokens.colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+/** Above the page's name and above the list beside it, so that both start level. */
+@Composable
+internal fun zWideTopGap(): Dp = if (RemoteInput.isTelevision) 28.dp else MaterialTheme.nuvio.spacing.screenTop
+
+/** For a row with nothing to draw: its name, and what it is for. */
 @Composable
 private fun ZPageCaption(title: String, line: String?) {
     val tokens = MaterialTheme.nuvio
