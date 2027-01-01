@@ -3,9 +3,13 @@ package com.nuvio.app.features.setup
 import com.nuvio.app.core.language.LanguagePreferences
 import com.nuvio.app.core.language.OtherLanguageAudio
 import com.nuvio.app.core.language.SubtitleKind
+import com.nuvio.app.features.language.playerLanguagesUntouched
+import com.nuvio.app.features.player.PlayerSettingsUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The Language page's one subtitle question, and the languages it gives the source. */
 class SetupLanguageChoicesTest {
@@ -36,6 +40,17 @@ class SetupLanguageChoicesTest {
         assertNull(mix.subtitleHabit)
         val dubbed = mix.withOtherAudio(OtherLanguageAudio.MY_LANGUAGE)
         assertEquals(SubtitleKind.SDH to SubtitleKind.FULL, dubbed.ownSubtitles to dubbed.otherSubtitles)
+    }
+
+    @Test
+    fun aNewProfileCountsAsUntouched() {
+        val new = PlayerSettingsUiState()
+        assertTrue(playerLanguagesUntouched(new, listOf("en-US")))
+        // The first load turns "the device's language" into a real code.
+        assertTrue(playerLanguagesUntouched(new.copy(preferredAudioLanguage = "en"), listOf("en-US")))
+        // Somebody chose these, here or in an older app.
+        assertFalse(playerLanguagesUntouched(new.copy(preferredAudioLanguage = "ja"), listOf("en-US")))
+        assertFalse(playerLanguagesUntouched(new.copy(preferredSubtitleLanguage = "en"), listOf("en-US")))
     }
 
     @Test

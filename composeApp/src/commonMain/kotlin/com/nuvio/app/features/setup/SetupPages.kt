@@ -471,6 +471,7 @@ internal fun SetupSocialPage(
                 busy = values.busy,
                 onSave = onSaveHandle,
                 showHeading = false,
+                showHelp = false,
             )
             // Explains, never blocks: Social stays on and the handle is picked later.
             else -> SetupParagraph(stringResource(Res.string.setup_social_identity_signed_out))

@@ -46,6 +46,7 @@ fun SocialIdentityBody(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     showHeading: Boolean = true,
+    showHelp: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showHeading) {
@@ -55,11 +56,13 @@ fun SocialIdentityBody(
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        Text(
-            stringResource(Res.string.social_handle_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (showHelp) {
+            Text(
+                stringResource(Res.string.social_handle_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         OutlinedTextField(
             value = handle,
             onValueChange = { onHandleChange(normalizeSocialHandle(it).take(SocialHandleMaxLength)) },

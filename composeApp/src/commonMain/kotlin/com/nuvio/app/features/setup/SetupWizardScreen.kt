@@ -124,7 +124,7 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import androidx.compose.runtime.key
-import com.nuvio.app.core.language.LanguagePreferences
+import com.nuvio.app.core.language.OtherLanguageAudio
 import com.nuvio.app.features.language.LanguagePreferencesRepository
 import com.nuvio.app.features.playback.RecommendedPlaybackMode
 import com.nuvio.app.features.player.DeviceLanguagePreferences
@@ -378,7 +378,7 @@ fun SetupWizardScreen(
                 }
             SetupStep.DownloadMode -> if (downloadPolicy.mode == null) DownloadPolicyRepository.setMode(DownloadMode.ASSISTED)
             SetupStep.Language -> if (LanguagePreferencesRepository.isUntouched()) {
-                LanguagePreferencesRepository.save(LanguagePreferences().withSubtitleHabit(SubtitleHabit.WhenNeeded))
+                LanguagePreferencesRepository.update { it.copy(otherAudio = OtherLanguageAudio.ORIGINAL).withSubtitleHabit(SubtitleHabit.WhenNeeded) }
             }
             else -> Unit
         }

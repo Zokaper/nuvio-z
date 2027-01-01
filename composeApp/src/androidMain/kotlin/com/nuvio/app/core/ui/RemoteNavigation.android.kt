@@ -82,7 +82,7 @@ internal object RemoteNavigation {
 private class RemoteWindow(private val composeView: View) {
     private val ring = RemoteFocusRing(
         composeView = composeView,
-        hidden = ::isBehindModal,
+        hidden = { isBehindModal() || isLost() },
         drawnByItself = { selfDriven != null || pictureSelected },
         selectedNode = ::focusedNode,
         onNothingSelected = ::selectSomethingSoon,
@@ -103,6 +103,10 @@ private class RemoteWindow(private val composeView: View) {
     private var pressedPage: List<androidx.compose.ui.geometry.Rect> = emptyList()
     private val opened = ArrayDeque<Rect>()
     private var settling: Runnable? = null
+    /** What was selected when the page started to change, and whether the selection has a place again. */
+    private var settledOn: Int? = null
+    private var settled = true
+    private var returned: Rect? = null
     private var waiting = false
     private var startTries = 0
     private var keyUsed = false
@@ -140,6 +144,8 @@ private class RemoteWindow(private val composeView: View) {
         if (down) stopSettling()
         keyUsed = keyUsed || down
         RemoteInput.menuReachable = code == KeyEvent.KEYCODE_DPAD_LEFT
+        // Only for this press: a selection that gets lost a moment later must not end in the menu.
+        if (RemoteInput.menuReachable) composeView.post { RemoteInput.menuReachable = false }
         if (selfDriven != null && modal() == null) return onSelfDrivenKey(event, dispatch)
         if (down && event.repeatCount == 0 && isSelect(code)) {
             pressed = ring.selectedBounds()
@@ -151,7 +157,7 @@ private class RemoteWindow(private val composeView: View) {
             if (owner != null) {
                 if (!down && !event.isCanceled) {
                     owner.onBackPressedDispatcher.onBackPressed()
-                    settle(place = ::returnToOpened)
+                    settleBack()
                 }
                 return true
             }
@@ -168,7 +174,7 @@ private class RemoteWindow(private val composeView: View) {
         val origin = if (RemoteInput.isTelevision && down && code in ARROWS) focusedNode() else null
         val handled = dispatch()
         if (origin != null && before != null && selfDriven == null) {
-            if (isVertical(code)) correct(code, origin, before) else stayOutOfBar(origin, before)
+            if (isVertical(code)) correct(code, origin, before) else { stayOutOfBar(origin, before); landOnOpenTab(origin) }
         }
         if (RemoteInput.isTelevision) {
             if (down && code in ARROWS) {
@@ -181,7 +187,7 @@ private class RemoteWindow(private val composeView: View) {
         // An element without a focus effect changes nothing on screen, so ask for a frame.
         composeView.postInvalidateOnAnimation()
         if (!down && isSelect(code)) onOpened()
-        if (!down && code == KeyEvent.KEYCODE_BACK) settle(place = ::returnToOpened)
+        if (!down && code == KeyEvent.KEYCODE_BACK) settleBack()
         return handled
     }
 
@@ -192,7 +198,7 @@ private class RemoteWindow(private val composeView: View) {
             // Compose would spend the press itself on dropping the focus, so only the release is passed on.
             if (!down && !event.isCanceled && !dispatch()) {
                 composeView.findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher?.onBackPressed()
-                settle(place = ::returnToOpened)
+                settleBack()
             }
             return true
         }
@@ -226,6 +232,7 @@ private class RemoteWindow(private val composeView: View) {
                 dispatch()
                 if (!down) {
                     if (RemoteInput.isTelevision && isEditing()) keyboard()?.showSoftInput(composeView, 0)
+                    remember(pressed)
                     settle { start(contentOnly = true) }
                 }
             }
@@ -280,41 +287,86 @@ private class RemoteWindow(private val composeView: View) {
 
     private fun onOpened() {
         val from = pressed?.takeUnless(::isInBar) ?: return
-        opened.addLast(from)
-        if (opened.size > REMEMBERED) opened.removeFirst()
+        remember(from)
         settle { start(contentOnly = true) }
     }
 
-    /** Tries [place] while the new page is loading, for as long as the selection is on the bar. */
-    private fun settle(first: Long = SETTLE_FIRST_MS, place: () -> Boolean) {
+    private fun remember(from: Rect?) {
+        opened.addLast(from ?: return)
+        if (opened.size > REMEMBERED) opened.removeFirst()
+    }
+
+    /** After Back: to what was opened, and when that is not there any more, to the start of the page. */
+    private fun settleBack() {
+        returned = null
+        settle(goesBack = true, place = ::returnToOpened)
+    }
+
+    /**
+     * What was pressed goes away with its page, and Android then selects whatever it finds: the cross,
+     * the list on the left, the page behind. [place] puts that right once the new page lies still, and
+     * nothing is drawn until then. It keeps looking for a while, because a page that fades out takes
+     * the selection with it if that was put on it.
+     */
+    private fun settle(first: Long = SETTLE_FIRST_MS, goesBack: Boolean = false, place: () -> Boolean) {
         stopSettling()
+        settledOn = focusedNode()?.id
+        settled = false
         var left = SETTLE_TRIES
+        var failed = 0
+        var calm = 0
+        var lastSeen = 0
         val attempt = object : Runnable {
             override fun run() {
                 val selected = ring.selectedBounds()
-                val modal = modal()
-                val lost = if (modal != null) {
-                    modal.config.getOrNull(RemoteModalKey) == true && (!modal.holdsFocus() || strayedFromStart(selected))
-                } else when (selfDriven) {
-                    RemoteSurface.Page -> nodes().none { it.owns(RemoteSurface.Page) }
-                    // The menu keeps the remote only until the page it opened has something to select.
-                    RemoteSurface.Menu -> true
-                    null -> !pictureSelected &&
-                        (selected == null || isInBar(selected) || focusedNode() == null || isInOtherPane(selected))
+                val movedAlone = focusedNode()?.id != settledOn
+                val misplaced = isMisplaced(selected, movedAlone)
+                if (misplaced || goesBack && movedAlone) {
+                    calm = 0
+                    settled = false
+                    val seen = targets(includeSelected = true).map { it.boundsInRoot }.hashCode()
+                    if (seen == lastSeen || first == 0L) {
+                        if (place() || misplaced && goesBack && ++failed >= GIVE_UP_TRIES && start(contentOnly = true)) {
+                            checkedGeneration = -1
+                            settledOn = focusedNode()?.id
+                            settled = true
+                            if (RemoteInput.isTelevision) showTopSoon()
+                        } else if (!misplaced && failed++ >= GIVE_UP_TRIES) {
+                            settledOn = focusedNode()?.id // nothing better is known
+                            settled = true
+                        }
+                    }
+                    lastSeen = seen
+                } else {
+                    calm++
+                    settled = true
                 }
-                if (lost && place()) {
-                    checkedGeneration = -1
-                    settling = null
-                    composeView.postInvalidateOnAnimation()
-                    if (RemoteInput.isTelevision) showTopSoon()
-                    return
-                }
-                if (--left > 0) composeView.postDelayed(this, SETTLE_EVERY_MS) else settling = null
+                composeView.postInvalidateOnAnimation()
+                if (--left > 0 && calm < CALM_TRIES) composeView.postDelayed(this, SETTLE_EVERY_MS) else stopSettling()
             }
         }
         settling = attempt
         composeView.postDelayed(attempt, first)
     }
+
+    private fun isMisplaced(selected: Rect?, movedAlone: Boolean): Boolean {
+        val modal = modal()
+        if (modal != null) {
+            return modal.config.getOrNull(RemoteModalKey) == true &&
+                (!modal.holdsFocus() || movedAlone && (strayedFromStart(selected) || selected != null && isHeadingOf(modal, selected)))
+        }
+        return when (selfDriven) {
+            RemoteSurface.Page -> nodes().none { it.owns(RemoteSurface.Page) }
+            // The menu keeps the remote only until the page it opened has something to select.
+            RemoteSurface.Menu -> true
+            null -> !pictureSelected &&
+                (selected == null || isInBar(selected) || focusedNode() == null || isInOtherPane(selected))
+        }
+    }
+
+    /** Asked for every frame while a page changes: has Android moved the selection by itself? */
+    private fun isLost(): Boolean =
+        RemoteInput.isTelevision && settling != null && !settled && focusedNode()?.id != settledOn
 
     /** The pressed button went away with its page, and Android selected the first thing of the next one. */
     private fun strayedFromStart(selected: Rect?): Boolean {
@@ -377,12 +429,15 @@ private class RemoteWindow(private val composeView: View) {
     private fun stopSettling() {
         settling?.let(composeView::removeCallbacks)
         settling = null
+        settled = true
     }
 
     private fun returnToOpened(): Boolean {
-        val targets = targets()
+        val targets = targets(includeSelected = true)
+        returned?.let { place -> return targets.firstOrNull { it.boundsInRoot.isAt(place) }.focus() }
         for (index in opened.indices.reversed()) {
             val target = targets.firstOrNull { it.boundsInRoot.isAt(opened[index]) } ?: continue
+            returned = opened[index]
             while (opened.size > index) opened.removeLast()
             return target.focus()
         }
@@ -396,6 +451,10 @@ private class RemoteWindow(private val composeView: View) {
     /** The Back arrow beside a page's title. */
     private fun isHeading(node: SemanticsNode): Boolean =
         node.boundsInRoot.center.y < composeView.height * BAR_FRACTION
+
+    /** The cross of a page that covers the screen. A panel at the side is small enough to start anywhere. */
+    private fun isHeadingOf(modal: SemanticsNode, bounds: Rect): Boolean =
+        modal.boundsInRoot.width >= composeView.width && bounds.exactCenterY() < composeView.height * BAR_FRACTION
 
     private fun isInBar(bounds: Rect): Boolean = !onTvTab() && bounds.exactCenterY() < composeView.height * BAR_FRACTION
 
@@ -453,9 +512,10 @@ private class RemoteWindow(private val composeView: View) {
             val middle = androidx.compose.ui.geometry.Offset(from.exactCenterX(), from.exactCenterY())
             return targets.minByOrNull { (it.boundsInRoot.center - middle).getDistanceSquared() }.focus()
         }
-        if (modal() != null) {
-            // A whole page over a tab: its Back arrow is the last thing to offer, the remote has its own.
-            val content = if (onTvTab()) targets.filterNot(::isHeading) else emptyList()
+        modal()?.let { modal ->
+            // A whole page: its cross or Back arrow is the last thing to offer, the remote has its own.
+            val whole = modal.boundsInRoot.width >= composeView.width
+            val content = if (whole) targets.filterNot(::isHeading) else emptyList()
             val first = content.ifEmpty { targets }.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
             return first.focus()
         }
@@ -470,9 +530,8 @@ private class RemoteWindow(private val composeView: View) {
             val pane = if (contentOnly && from != null) {
                 page.filter { it.boundsInRoot.right > from.left && !isHeading(it) }
             } else emptyList()
-            return pane.ifEmpty { page }
-                .minByOrNull { it.boundsInRoot.left * 2 + it.boundsInRoot.top }
-                .focus()
+            val first = pane.ifEmpty { page }.minByOrNull { it.boundsInRoot.left * 2 + it.boundsInRoot.top }
+            return (first?.let(::openTabOf) ?: first).focus()
         }
         val underBar = targets.filter { it.boundsInRoot.center.y > composeView.height * BAR_FRACTION }
         return underBar.ifEmpty { if (contentOnly) emptyList() else targets }
@@ -589,6 +648,24 @@ private class RemoteWindow(private val composeView: View) {
         if (to != from && !isInBar(from) && isInBar(to)) origin.focus()
     }
 
+    /** Sideways into a list of sections means the open one, not the one that happens to be level. */
+    private fun landOnOpenTab(origin: SemanticsNode) {
+        val now = focusedNode() ?: return
+        if (now.id == origin.id || isInColumn(origin, now)) return
+        openTabOf(now)?.takeIf { it.id != now.id }?.focus()
+    }
+
+    /** The open one of the list of sections [node] is in, or null when it is in none. */
+    private fun openTabOf(node: SemanticsNode): SemanticsNode? {
+        if (node.config.getOrNull(SemanticsProperties.Selected) == null) return null
+        return targets(includeSelected = true, offScreen = true)
+            .filter { isInColumn(it, node) }
+            .firstOrNull { it.config.getOrNull(SemanticsProperties.Selected) == true }
+    }
+
+    private fun isInColumn(a: SemanticsNode, b: SemanticsNode): Boolean =
+        abs(a.place.left - b.place.left) < SAME_PX && abs(a.place.width - b.place.width) < SAME_PX
+
     private fun remember(node: SemanticsNode?) {
         val row = node?.ancestor(SemanticsProperties.HorizontalScrollAxisRange) ?: return
         if (lastInRow.size > REMEMBERED_ROWS) lastInRow.clear()
@@ -685,9 +762,11 @@ private class RemoteWindow(private val composeView: View) {
         const val NOTHING_SELECTED_MS = 500L
         const val START_TRIES = 20
         const val START_EVERY_MS = 100L
-        const val SETTLE_TRIES = 20
-        const val SETTLE_FIRST_MS = 400L
-        const val SETTLE_EVERY_MS = 150L
+        const val SETTLE_TRIES = 30
+        const val SETTLE_FIRST_MS = 120L
+        const val SETTLE_EVERY_MS = 100L
+        const val GIVE_UP_TRIES = 5
+        const val CALM_TRIES = 10
         val ARROWS = KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
     }
 }
