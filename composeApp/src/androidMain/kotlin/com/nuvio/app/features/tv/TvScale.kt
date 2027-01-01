@@ -18,6 +18,7 @@ internal object TvScale {
         val uiMode = base.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
         if (uiMode.currentModeType != Configuration.UI_MODE_TYPE_TELEVISION) return base
         RemoteInput.isTelevision = true // before anything asks
+        TvFrameRateSwitch.start(base)
         val metrics = base.resources.displayMetrics
         val height = minOf(metrics.widthPixels, metrics.heightPixels)
         val dpi = (height / HEIGHT_DP * 160).roundToInt()

@@ -90,9 +90,12 @@ import com.nuvio.app.features.streams.StreamBadge
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
+import com.nuvio.app.features.tv.TvPlayerActions
+import com.nuvio.app.features.tv.TvPlayerControls
 
 @Composable
 internal fun PlayerControlsShell(
+    tv: PlayerScreenRuntime? = null,
     title: String,
     streamTitle: String,
     providerName: String,
@@ -147,6 +150,22 @@ internal fun PlayerControlsShell(
     gestureController: PlayerGestureController? = null,
     onWake: () -> Unit = {},
 ) {
+    if (tv != null) { // Z
+        val actions = TvPlayerActions(
+            onNextEpisode = onNextEpisodeClick,
+            onEpisodes = onEpisodesClick,
+            onSources = onSourcesClick,
+            onSound = onAudioClick,
+            onSubtitleLook = onSubtitleClick,
+            onWatchTogether = onWatchTogetherClick?.takeIf { watchTogether != null },
+            onStreamInfo = onStreamInfoClick,
+            onExternalPlayer = onOpenInExternalPlayer,
+            onSwitchEngine = onSwitchEngineClick,
+            onSubmitIntro = onSubmitIntroClick,
+        )
+        tv.TvPlayerControls(actions, playbackSnapshot, displayedPositionMs, showPlaybackControls)
+        return
+    }
     if (foldLayout) {
         FoldControls(
             title = title,

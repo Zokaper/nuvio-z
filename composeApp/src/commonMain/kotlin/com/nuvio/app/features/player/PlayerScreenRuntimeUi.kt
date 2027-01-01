@@ -15,7 +15,9 @@ import com.nuvio.app.features.watchparty.partyPossessive
 import com.nuvio.app.features.watchparty.PartyJoinHandoff
 import com.nuvio.app.features.watchparty.PartyStatusPerson
 import com.nuvio.app.features.player.skip.creditsStartSeconds
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
+import com.nuvio.app.features.tv.TvPlayerCovers
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -1110,8 +1112,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .clipToBounds()
             .onSizeChanged { layoutSize = it }
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
                 handleRemoteKey(event)?.let { return@onKeyEvent it } // Z
+                if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
                 when {
                     event.key == Key.Spacebar -> togglePlayback()
                     event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
@@ -1260,7 +1262,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
 
         AnimatedVisibility(
-            visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
+            visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null && !tvCovers,
             enter = fadeIn(animationSpec = tween(durationMillis = 220)),
             exit = fadeOut(animationSpec = tween(durationMillis = 180)),
         ) {
@@ -1402,6 +1404,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         exit = fadeOut(),
     ) {
         PlayerControlsShell(
+            tv = this@RenderPlayerControls.takeIf { RemoteInput.isTelevision }, // Z
             title = title,
             streamTitle = activeStreamTitle,
             providerName = activeProviderName,
@@ -1549,10 +1552,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             },
         )
     }
+    if (RemoteInput.isTelevision) TvPlayerCovers(playerControlsState, displayedPositionMs) // Z
     // The spinner lives in the play button, so with the controls hidden a stalled video looked like a frozen app.
     // Held back a moment: a skip inside the buffer is not a wait.
     val waitingUnseen = playbackSnapshot.isLoading && shouldPlay && firstFrameReached && errorMessage == null &&
-        !controlsVisible && !folded && !isInPip && !isPanelOpen && activeTorrentInfoHash == null
+        (!controlsVisible || RemoteInput.isTelevision) && !folded && !isInPip && !isPanelOpen && activeTorrentInfoHash == null
     var showWaiting by remember { mutableStateOf(false) }
     LaunchedEffect(waitingUnseen) {
         if (waitingUnseen) delay(500)
@@ -2962,6 +2966,8 @@ private fun BoxScope.RenderPlaybackOverlays(
         )
         val playerClipboardManager = LocalClipboardManager.current
         PlayerPlaybackOverlays(
+            tv = tv.takeIf { RemoteInput.isTelevision }, // Z
+            tvCovers = tvCovers,
             playerControlsLocked = playerControlsLocked,
             useLegacyLayout = playerSettingsUiState.useLegacyPlayerLayout,
             lockedOverlayVisible = lockedOverlayVisible && !folded,
@@ -3205,7 +3211,8 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             controlsVisible = true
         },
         isSeries = isSeries,
-        showEpisodesPanel = showEpisodesPanel,
+        // Z: a TV has its own row of episodes, and only an episode's sources open here.
+        showEpisodesPanel = showEpisodesPanel && (!RemoteInput.isTelevision || episodeStreamsPanelState.showStreams),
         allEpisodes = playerMetaVideos,
         parentMetaType = parentMetaType,
         parentMetaId = parentMetaId,

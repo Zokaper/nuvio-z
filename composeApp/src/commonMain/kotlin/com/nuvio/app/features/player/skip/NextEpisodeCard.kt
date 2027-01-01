@@ -217,25 +217,7 @@ fun NextEpisodeCard(
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold,
                 )
-                val autoPlayStatus = when {
-                    stillWatchingCountdownSec != null ->
-                        stringResource(Res.string.player_still_watching_countdown, stillWatchingCountdownSec)
-                    !isPlayable && !nextEpisode.unairedMessage.isNullOrBlank() -> nextEpisode.unairedMessage
-                    isResolving -> stringResource(Res.string.player_next_episode_finding_source)
-                    isStarting -> stringResource(Res.string.player_next_episode_starting)
-                    !sourceName.isNullOrBlank() && countdownSeconds != null ->
-                        stringResource(
-                            Res.string.player_next_episode_playing_via_countdown,
-                            sourceName,
-                            countdownSeconds,
-                        )
-                    countdownSeconds != null ->
-                        stringResource(
-                            Res.string.player_next_episode_playing_countdown,
-                            countdownSeconds,
-                        )
-                    else -> null
-                }
+                val autoPlayStatus = nextEpisodeCardStatus(nextEpisode, isResolving, sourceName, countdownSeconds, isStarting, stillWatchingCountdownSec)
                 if (autoPlayStatus != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -315,5 +297,35 @@ fun NextEpisodeCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun nextEpisodeCardStatus(
+    nextEpisode: NextEpisodeInfo,
+    isResolving: Boolean,
+    sourceName: String?,
+    countdownSeconds: Int?,
+    isStarting: Boolean,
+    stillWatchingCountdownSec: Int?,
+): String? {
+    return when {
+        stillWatchingCountdownSec != null ->
+            stringResource(Res.string.player_still_watching_countdown, stillWatchingCountdownSec)
+        !nextEpisode.hasAired && !nextEpisode.unairedMessage.isNullOrBlank() -> nextEpisode.unairedMessage
+        isResolving -> stringResource(Res.string.player_next_episode_finding_source)
+        isStarting -> stringResource(Res.string.player_next_episode_starting)
+        !sourceName.isNullOrBlank() && countdownSeconds != null ->
+            stringResource(
+                Res.string.player_next_episode_playing_via_countdown,
+                sourceName,
+                countdownSeconds,
+            )
+        countdownSeconds != null ->
+            stringResource(
+                Res.string.player_next_episode_playing_countdown,
+                countdownSeconds,
+            )
+        else -> null
     }
 }

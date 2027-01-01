@@ -4610,5 +4610,14 @@
     <string name="ztv_delete">Delete</string>
     <string name="ztv_clear">Clear</string>
     <string name="ztv_other_keyboard">Voice and other languages</string>
+    <string name="ztv_frame_rate">Match the film’s frame rate</string>
+    <string name="ztv_frame_rate_line">Movement looks smoother. The screen goes black for a moment when a film starts and when you leave it.</string>
+    <string name="ztv_ends_at">Ends at %1$s</string>
+    <string name="ztv_from_video">From the video</string>
+    <string name="ztv_all_languages">All languages</string>
+    <string name="ztv_subtitle_look">Size, colour and timing</string>
+    <string name="ztv_subtitles_coming">Looking for more…</string>
+    <string name="ztv_sound_settings">Sound settings</string>
+    <string name="ztv_picture_size">Picture size</string>
     <string name="ztv_slow_sources">Still waiting for your sources to answer.</string>
 </resources>

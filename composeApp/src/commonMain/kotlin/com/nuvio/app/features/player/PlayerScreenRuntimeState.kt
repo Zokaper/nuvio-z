@@ -479,6 +479,7 @@ internal class PlayerScreenRuntime(
     /** The length of the file being reopened on a renewed link, so the time bar does not read "ended" until it is reported again. */
     var reopenedDurationMs by mutableStateOf(0L)
 
+    val tv = com.nuvio.app.features.tv.TvPlayerState() // Z
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
     var showVideoSettingsModal by mutableStateOf(false)

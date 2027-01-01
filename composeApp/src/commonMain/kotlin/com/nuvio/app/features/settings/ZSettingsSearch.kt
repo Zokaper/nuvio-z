@@ -12,6 +12,7 @@ import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.rememberOfferedTrackers
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
+import com.nuvio.app.features.tv.TvFrameRate
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -120,6 +121,7 @@ internal fun zAmendSettingsSearchEntries(
     row("stall-switch", Res.string.settings_playback_stall_switch, SettingsPage.ChoosingFiles)
     row("preload-next", Res.string.settings_playback_preload_next_episode, SettingsPage.ChoosingFiles)
     if (AppFeaturePolicy.downloadsEnabled) row("download-sources", Res.string.downloads_allowed_sources, SettingsPage.ChoosingFiles)
+    if (television && TvFrameRate.available) row("tv-frame-rate", Res.string.ztv_frame_rate, SettingsPage.ThisDevice)
     if (!television && !isDesktop) {
         row("legacy-layout", Res.string.settings_playback_legacy_layout, SettingsPage.SkippingAndControls)
         row("shake-to-report", Res.string.report_shake_setting, SettingsPage.ThisDevice)
