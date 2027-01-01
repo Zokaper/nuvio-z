@@ -331,6 +331,8 @@ private class RemoteWindow(private val composeView: View) {
 
     /** After Back: to what was opened, and when that is not there any more, to the start of the page. */
     private fun settleBack() {
+        // Back on a phone's screen: nobody needs a selection, and the first thing on a page may be a field.
+        if (!RemoteInput.isTelevision && composeView.isInTouchMode) return
         returned = null
         settle(goesBack = true, place = ::returnToOpened)
     }
