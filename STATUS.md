@@ -1,10 +1,16 @@
 Last updated: 2027-01-01
 
-## New Settings, Advanced Setup removed (2027-01-01, in progress)
+## New Settings, Advanced Setup removed (2027-01-01, branch `claude/simpler-setup`, not pushed)
 
-On `claude/simpler-setup`, local only. The state, what is untested and what is left are in
-`Nuvio Z/HANDOFF-new-settings.md` (the folder above this repository). The last commit is WIP: its change to
-`SettingsComponents.kt` has not been compiled.
+Details, tools and what is left: `Nuvio Z/HANDOFF-new-settings.md` (the folder above this repository).
+
+- **Wide screens and TV (layout A, chosen by the maintainer):** the menu on the left, the page's real settings beside it, changing as you move down the menu (`ZSettingsWide.kt`).
+  The setup wizard's pictures are gone except for subtitles and posters, on phones too.
+- **With a remote, the menu or the page has the selection and says so** (`ZPaneState`), instead of `RemoteNavigation.android.kt` guessing from positions. `Modifier.zPageStart()` marks a start that is not the first control.
+- **Walked on the Xiaomi box with remote keys:** every menu page, Advanced settings and a page in it, search, Sources and its steps, Back and Left, the side menu, What's New, moving Home rows, film page parts and add-ons.
+- **Tests:** settings, setup, What's New and TV, 219 passed, before the last change (add-ons page starts on the first add-on).
+- **Open, small:** an add-on moved up leaves the selection just above the visible list.
+- **Not checked:** any phone, desktop, iOS, MDBList reordering, Trakt and Simkl rows (no keys in local builds), the full suites.
 
 ## First setup is seven pages (2027-01-01, branch `claude/simpler-setup`, not pushed)
 

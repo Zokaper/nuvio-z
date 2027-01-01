@@ -53,6 +53,7 @@ internal fun zPageTitle(page: SettingsPage): String = stringResource(
     when {
         page == SettingsPage.ThisDevice && RemoteInput.isTelevision -> Res.string.zset_this_tv
         page == SettingsPage.ThisDevice && isDesktop -> Res.string.zset_this_computer
+        page == SettingsPage.Addons -> Res.string.zset_all_addons
         page == SettingsPage.MoreConnections && DiscordRichPresenceRepository.isSupported -> Res.string.zset_connections_discord
         else -> page.titleRes
     },

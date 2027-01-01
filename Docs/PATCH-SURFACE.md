@@ -282,6 +282,13 @@ New Z files: `features/tv/**` and `player/Vc1DecoderNames.kt`, `player/AmlogicVc
 - TV setup: `core/sync/ProfileSettingsSync.kt`, three marked lines so a TV's subtitle size is not uploaded (the rule is in `DeviceOwnedSettings.kt`).
   `PlayerEngine.android.kt`, `applySubtitleStyle`: the size comes from `exoSubtitleSizeSp`. `strings.xml`: in the Z block.
 
+### 2027-01-01 new Settings note
+
+Work is in Z files: `settings/ZSettingsRoot.kt`, `ZSettingsPages.kt`, `ZSettingsFrame.kt`, `ZSettingsWide.kt`. Where older notes here name Advanced Setup's hub, `ZNestedSettingsPage` or the tablet rail, those are gone. Seams in upstream files:
+
+- `SettingsScreen.kt`: the tablet layout (`TabletSettingsScreen`) is deleted; one list serves phones and, beside the menu, wide screens.
+- `MetaScreenSettingsPage.kt`, `addons/AddonsScreen.kt`: `zPageStart()` on the first part and the first add-on.
+
 ### 2026-12-31 TV remote note (Android)
 
 The work is in Z files: `core/ui/RemoteNavigation.android.kt`, `core/ui/RemoteInput.kt`, `player/PlayerRemoteKeys.kt`, `tv_banner_z.xml`. Seams in upstream files:
