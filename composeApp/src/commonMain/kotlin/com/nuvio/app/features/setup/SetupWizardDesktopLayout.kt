@@ -1,7 +1,6 @@
 package com.nuvio.app.features.setup
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -67,12 +67,12 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
  * byte-identical with the mobile repository - `diff -q` is still a real check on it.
  */
 @Composable
-fun SetupWizardDesktopLayout(
+internal fun SetupWizardDesktopLayout(
     step: SetupStep,
-    plan: SetupWizardPlan,
+    chrome: SetupChrome,
+    downloadModeName: String,
     specimen: SetupSpecimen,
-    dismissible: Boolean,
-    onDismiss: () -> Unit,
+    onClose: (() -> Unit)?,
     playbackMode: PlaybackMode,
     posterWidthDp: Int,
     posterCornerRadiusDp: Int,
@@ -91,7 +91,6 @@ fun SetupWizardDesktopLayout(
     bottomInset: Dp,
     onBack: () -> Unit,
     onAdvance: () -> Unit,
-    advance: SetupAdvance = SetupAdvance.Shown,
     modifier: Modifier = Modifier,
     /** Drawn in the specimen pane instead of the band (Device Setup's navigation and player steps). */
     customSpecimen: (@Composable () -> Unit)? = null,
@@ -177,7 +176,7 @@ fun SetupWizardDesktopLayout(
                     modifier = Modifier.fillMaxWidth(),
                     scale = specimen.desktopScale,
                     wide = true,
-                    downloadModeName = plan.downloadModeName,
+                    downloadModeName = downloadModeName,
                 )
                 Box(
                     modifier = Modifier
@@ -196,24 +195,9 @@ fun SetupWizardDesktopLayout(
             )
 
             SetupDesktopControlPane(
-                header = {
-                    SetupPanelHeader(
-                        step = step,
-                        plan = plan,
-                        playbackMode = playbackMode,
-                        dismissible = dismissible,
-                        onDismiss = onDismiss,
-                    )
-                },
-                footer = {
-                    SetupDesktopFooter(
-                        step = step,
-                        plan = plan,
-                        onBack = onBack,
-                        onAdvance = onAdvance,
-                        advance = advance,
-                    )
-                },
+                header = { SetupPanelHeader(chrome, onClose) },
+                footer = { SetupPanelFooter(chrome, onBack, onAdvance) },
+                scrollKey = step to chrome.title,
                 topInset = topInset,
                 bottomInset = bottomInset,
                 modifier = Modifier
@@ -308,7 +292,7 @@ internal val SetupSpecimen.desktopHeight: Dp
         SetupSpecimen.Theme -> 300.dp
         SetupSpecimen.Diagram -> 420.dp
         SetupSpecimen.Device -> 560.dp
-        SetupSpecimen.Language -> 720.dp
+        SetupSpecimen.Page -> 720.dp
     }
 
 /**
@@ -372,10 +356,12 @@ private fun SetupDesktopControlPane(
     topInset: Dp,
     bottomInset: Dp,
     modifier: Modifier = Modifier,
+    /** A new value starts the pane from its top again. */
+    scrollKey: Any? = null,
     body: @Composable () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val scrollState = rememberScrollState()
+    val scrollState = key(scrollKey) { rememberScrollState() }
 
     Box(modifier = modifier.background(tokens.colors.surface)) {
         Column(
@@ -412,31 +398,5 @@ private fun SetupDesktopControlPane(
             Spacer(modifier = Modifier.height(20.dp))
             footer()
         }
-    }
-}
-
-/**
- * Back and Next.
- *
- * ⚠ Deliberately **not** `fillMaxWidth()` buttons. The stacked mobile layout stretches its
- * primary actions because a thumb needs the target; a 500 dp wide "Next" under a mouse pointer
- * just looks like a mistake. Same two actions, same order, same strings.
- */
-@Composable
-private fun SetupDesktopFooter(
-    step: SetupStep,
-    plan: SetupWizardPlan,
-    onBack: () -> Unit,
-    onAdvance: () -> Unit,
-    advance: SetupAdvance = SetupAdvance.Shown,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SetupBackButton(step = step, plan = plan, onBack = onBack)
-        Spacer(modifier = Modifier.weight(1f))
-        SetupAdvanceButton(step = step, plan = plan, onAdvance = onAdvance, advance = advance)
     }
 }

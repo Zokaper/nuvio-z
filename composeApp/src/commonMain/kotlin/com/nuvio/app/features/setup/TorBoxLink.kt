@@ -1,21 +1,5 @@
 package com.nuvio.app.features.setup
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.ui.NuvioLoadingIndicator
-import com.nuvio.app.core.ui.NuvioQrCode
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.debrid.DebridDeviceAuthorization
 import com.nuvio.app.features.debrid.DebridDeviceAuthorizationTokenResult
@@ -23,16 +7,6 @@ import com.nuvio.app.features.debrid.DebridProviderApis
 import com.nuvio.app.features.debrid.DebridProviders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.setup_sources_link_again
-import nuvio.composeapp.generated.resources.setup_sources_link_body
-import nuvio.composeapp.generated.resources.setup_sources_link_expired
-import nuvio.composeapp.generated.resources.setup_sources_link_failed
-import nuvio.composeapp.generated.resources.setup_sources_link_starting
-import nuvio.composeapp.generated.resources.setup_sources_link_title
-import nuvio.composeapp.generated.resources.setup_sources_link_type_key
-import nuvio.composeapp.generated.resources.setup_sources_link_waiting
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * Linking TorBox with a code approved on a phone, instead of typing its key with a remote. The same
@@ -107,52 +81,3 @@ private suspend fun <T> orNull(call: suspend () -> T?): T? = try {
 }
 
 private const val CODE_LIFE_SECONDS = 600
-
-@Composable
-internal fun TorBoxLinkBody(state: TorBoxLinkState, onAgain: () -> Unit, onTypeKey: () -> Unit) {
-    val tokens = MaterialTheme.nuvio
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = stringResource(Res.string.setup_sources_link_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = tokens.colors.textPrimary,
-            fontWeight = FontWeight.SemiBold,
-        )
-        when (state) {
-            TorBoxLinkState.Starting -> TorBoxLinkProgress(stringResource(Res.string.setup_sources_link_starting))
-            is TorBoxLinkState.Waiting -> {
-                SetupParagraph(stringResource(Res.string.setup_sources_link_body, state.address))
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NuvioQrCode(state.link, Modifier.size(148.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(state.address, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textSecondary)
-                        Text(
-                            text = state.code,
-                            style = MaterialTheme.typography.displaySmall,
-                            letterSpacing = 4.sp,
-                            color = tokens.colors.textPrimary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-                TorBoxLinkProgress(stringResource(Res.string.setup_sources_link_waiting))
-            }
-            is TorBoxLinkState.Ended -> {
-                SetupParagraph(
-                    stringResource(if (state.expired) Res.string.setup_sources_link_expired else Res.string.setup_sources_link_failed),
-                )
-                Button(onClick = onAgain) { Text(stringResource(Res.string.setup_sources_link_again)) }
-            }
-            TorBoxLinkState.Used -> Button(onClick = onAgain) { Text(stringResource(Res.string.setup_sources_link_again)) }
-        }
-        TextButton(onClick = onTypeKey) { Text(stringResource(Res.string.setup_sources_link_type_key)) }
-    }
-}
-
-@Composable
-private fun TorBoxLinkProgress(text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        NuvioLoadingIndicator(color = MaterialTheme.nuvio.colors.textSecondary, modifier = Modifier.size(18.dp))
-        SetupParagraph(text)
-    }
-}

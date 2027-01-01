@@ -893,7 +893,6 @@ internal fun AppGate(
                                 arrivalPending = false
                                 reviewSetupRequested = true
                             },
-                            onOpenAdvancedSetup = AdvancedSetupLauncher::open,
                             importRetry = if (
                                 importOutcome == CrossFamilyImportOutcome.TransportFailure &&
                                 gatingRun == SetupWizardRun.Full
@@ -1120,7 +1119,6 @@ internal fun AppGate(
                     dismissible = true,
                     onDismiss = { showSetupWizardOnDemand = false },
                     modifier = Modifier.fillMaxSize(),
-                    onOpenAdvancedSetup = AdvancedSetupLauncher::open,
                 )
             }
         }
@@ -1140,7 +1138,6 @@ internal fun AppGate(
                 },
                 modifier = Modifier.fillMaxSize(),
                 run = SetupWizardRun.Device,
-                onOpenAdvancedSetup = AdvancedSetupLauncher::open,
             )
         }
 

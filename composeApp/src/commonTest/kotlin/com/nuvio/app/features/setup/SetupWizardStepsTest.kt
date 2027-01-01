@@ -14,28 +14,29 @@ import kotlin.test.assertTrue
  * that a user can get from the first step to the last one and back without falling into a
  * sequence the run never showed them.
  *
- * Revision 7 made that harder rather than easier: three steps are conditional, and two of the
- * conditions can change while the user is standing on the step they govern.
+ * First setup is always the same seven pages (simpler setup, 2027-01-01); only an upgrade or a
+ * Device run still depends on answers.
  */
 class SetupWizardStepsTest {
 
     /** Every plan the wizard can actually produce. The property tests below run over all of them. */
     private val everyPlan: List<SetupWizardPlan> = buildList {
         listOf("CLASSIC", "STREAMLINED", "INSTANT").forEach { mode ->
-            listOf(true, false).forEach { socialEnabled ->
-                listOf(true, false).forEach { offerIdentity ->
-                    listOf("AUTOMATIC", "ASSISTED", "MANUAL").forEach { downloadMode ->
-                        listOf(true, false).forEach { phone ->
-                            add(
-                                SetupWizardPlan(
-                                    playbackModeName = mode,
-                                    socialEnabled = socialEnabled,
-                                    offerSocialIdentity = offerIdentity,
-                                    downloadModeName = downloadMode,
-                                    isPhone = phone,
-                                ),
-                            )
-                        }
+            listOf("AUTOMATIC", "ASSISTED", "MANUAL").forEach { downloadMode ->
+                listOf(true, false).forEach { phone ->
+                    listOf(true, false).forEach { offered ->
+                        add(
+                            SetupWizardPlan(
+                                playbackModeName = mode,
+                                downloadModeName = downloadMode,
+                                isPhone = phone,
+                                offerDeviceNavigation = offered,
+                                offerDevicePlayer = offered,
+                                offerDeviceNotifications = offered,
+                                offerThisComputer = offered,
+                                offerDeviceSubtitles = offered,
+                            ),
+                        )
                     }
                 }
             }
@@ -102,7 +103,7 @@ class SetupWizardStepsTest {
     @Test
     fun anUpgradeFromTenAsksOnlyLanguage() {
         val plan = SetupWizardPlan(run = SetupWizardRun.Upgrade, fromRevision = 10)
-        assertEquals(listOf(SetupStep.Language, SetupStep.LanguageOwnTitles, SetupStep.LanguageOtherTitles), setupWizardSteps(plan))
+        assertEquals(listOf(SetupStep.Language), setupWizardSteps(plan))
         assertEquals(SetupWizardRun.Upgrade, setupWizardRun(10))
     }
 
@@ -124,7 +125,7 @@ class SetupWizardStepsTest {
     }
 
     @Test
-    fun revisionsEightAndNineGetTheDownloadStepsAndLanguage() {
+    fun revisionsEightAndNineGetDownloadsAndLanguage() {
         listOf(8, 9).forEach { revision ->
             listOf(true, false).forEach { phone ->
                 assertEquals(SetupWizardRun.Upgrade, setupWizardRun(revision))
@@ -134,7 +135,7 @@ class SetupWizardStepsTest {
                     run = SetupWizardRun.Upgrade,
                     fromRevision = revision,
                 )
-                assertEquals(listOf(SetupStep.DownloadMode, SetupStep.DownloadSetup, SetupStep.Language, SetupStep.LanguageOwnTitles, SetupStep.LanguageOtherTitles), setupWizardSteps(plan), "rev $revision phone $phone")
+                assertEquals(listOf(SetupStep.DownloadMode, SetupStep.Language), setupWizardSteps(plan), "rev $revision phone $phone")
             }
         }
     }
@@ -144,15 +145,7 @@ class SetupWizardStepsTest {
         // Revision 9's own decision: Sources is not re-asked of anyone who finished revision 8.
         val plan = SetupWizardPlan(run = SetupWizardRun.Upgrade, fromRevision = 8)
         assertFalse(setupWizardSteps(plan).contains(SetupStep.Sources))
-        assertFalse(setupWizardSteps(plan).contains(SetupStep.Welcome))
         assertFalse(setupWizardSteps(plan).contains(SetupStep.Done))
-    }
-
-    @Test
-    fun anUpgradeToManualOnDesktopIsOneStep() {
-        val plan = SetupWizardPlan(downloadModeName = "MANUAL", isPhone = false, run = SetupWizardRun.Upgrade, fromRevision = 9)
-        assertEquals(listOf(SetupStep.DownloadMode, SetupStep.Language, SetupStep.LanguageOwnTitles, SetupStep.LanguageOtherTitles), setupWizardSteps(plan))
-        assertTrue(isFinalSetupStep(SetupStep.LanguageOtherTitles, plan))
     }
 
     // --- Device Setup (redesign, 2026-10-24) --------------------------------------------------
@@ -276,18 +269,10 @@ class SetupWizardStepsTest {
             run = SetupWizardRun.Device,
             deviceStale = true,
             offerDeviceSubtitles = true,
-            offerLook = false,
         )
         assertEquals(listOf(SetupStep.PlaybackSetup, SetupStep.DeviceSubtitles, SetupStep.Done), setupWizardSteps(tv))
         // Classic picks its own file, so the picture is not asked - but there is still something to ask.
         assertEquals(listOf(SetupStep.DeviceSubtitles, SetupStep.Done), setupWizardSteps(tv.copy(playbackModeName = "CLASSIC")))
-    }
-
-    @Test
-    fun initialSetupOnATvSkipsTheCardsAndEndsWithSubtitles() {
-        val steps = setupWizardSteps(SetupWizardPlan(isPhone = false, offerDeviceSubtitles = true, offerLook = false))
-        assertFalse(SetupStep.Look in steps)
-        assertEquals(listOf(SetupStep.Theme, SetupStep.DeviceSubtitles, SetupStep.Done), steps.takeLast(3))
     }
 
     @Test
@@ -328,7 +313,7 @@ class SetupWizardStepsTest {
     @Test
     fun anArrivingUpgradeGreetsFirst() {
         val plan = SetupWizardPlan(downloadModeName = "AUTOMATIC", run = SetupWizardRun.Upgrade, fromRevision = 9, arrival = true)
-        assertEquals(listOf(SetupStep.WelcomeBack, SetupStep.DownloadMode, SetupStep.DownloadSetup, SetupStep.Language, SetupStep.LanguageOwnTitles, SetupStep.LanguageOtherTitles), setupWizardSteps(plan))
+        assertEquals(listOf(SetupStep.WelcomeBack, SetupStep.DownloadMode, SetupStep.Language), setupWizardSteps(plan))
     }
 
     @Test
@@ -338,10 +323,7 @@ class SetupWizardStepsTest {
             listOf(
                 SetupStep.WelcomeBack,
                 SetupStep.DownloadMode,
-                SetupStep.DownloadSetup,
                 SetupStep.Language,
-                SetupStep.LanguageOwnTitles,
-                SetupStep.LanguageOtherTitles,
                 SetupStep.DeviceNavigation,
                 SetupStep.DevicePlayer,
             ),
@@ -353,22 +335,8 @@ class SetupWizardStepsTest {
     fun reviewSetupIsAFullRunWithoutTheGreeting() {
         // "Review setup" switches to a Full run and clears the arrival from the plan.
         val plan = SetupWizardPlan(run = SetupWizardRun.Full, arrival = false)
-        assertEquals(SetupStep.Welcome, setupWizardSteps(plan).first())
+        assertEquals(SetupStep.Sources, setupWizardSteps(plan).first())
         assertFalse(SetupStep.WelcomeBack in setupWizardSteps(plan))
-    }
-
-    @Test
-    fun initialSetupEndsWithTheDeviceSteps() {
-        val phone = SetupWizardPlan(isPhone = true, offerDeviceNavigation = true, offerDevicePlayer = true, offerDeviceNotifications = true)
-        assertEquals(
-            listOf(SetupStep.Theme, SetupStep.DeviceNavigation, SetupStep.DevicePlayer, SetupStep.DeviceNotifications, SetupStep.Done),
-            setupWizardSteps(phone).takeLast(5),
-        )
-        val computer = SetupWizardPlan(isPhone = false, offerDeviceNavigation = true, offerDeviceNotifications = true, offerThisComputer = true)
-        assertEquals(
-            listOf(SetupStep.Theme, SetupStep.DeviceNavigation, SetupStep.DeviceNotifications, SetupStep.ThisComputer, SetupStep.Done),
-            setupWizardSteps(computer).takeLast(5),
-        )
     }
 
     @Test
@@ -465,21 +433,6 @@ class SetupWizardStepsTest {
     }
 
     @Test
-    fun manualOnDesktopDropsTheDownloadSetupStep() {
-        val plan = SetupWizardPlan(downloadModeName = "MANUAL", isPhone = false)
-        assertFalse(setupWizardSteps(plan).contains(SetupStep.DownloadSetup))
-        assertEquals(SetupStep.Language, nextSetupStep(SetupStep.DownloadMode, plan))
-    }
-
-    @Test
-    fun downloadsAreAskedAfterPlaybackAndBeforeLanguage() {
-        val steps = SetupStep.entries
-        assertEquals(steps.indexOf(SetupStep.PlaybackSetup) + 1, steps.indexOf(SetupStep.DownloadMode))
-        assertEquals(steps.indexOf(SetupStep.DownloadMode) + 1, steps.indexOf(SetupStep.DownloadSetup))
-        assertEquals(steps.indexOf(SetupStep.DownloadSetup) + 1, steps.indexOf(SetupStep.Language))
-    }
-
-    @Test
     fun aDowngradeMustNotReAsk() {
         // Storage is synced, so a profile can carry a revision from a newer build than the one
         // reading it. That user has answered a superset of what this build would ask.
@@ -519,235 +472,51 @@ class SetupWizardStepsTest {
     }
 
     @Test
-    fun classicHasNoPlaybackSetupStepAtAll() {
-        // Not shown-and-empty. Classic's own card says the user reads the releases and picks
-        // one; a configuration screen with nothing on it directly after that reads as a bug.
-        val classic = SetupWizardPlan(playbackModeName = "CLASSIC")
-        assertFalse(setupWizardSteps(classic).contains(SetupStep.PlaybackSetup))
-        // Downloads have their own mode, asked whatever the playback mode is.
-        assertEquals(SetupStep.DownloadMode, nextSetupStep(SetupStep.PlaybackMode, classic))
-    }
-
-    /**
-     * ⚠ **Unconditional, where `PlaybackSetup` is not.** Everything that step asks feeds the
-     * automatic source picker, which Classic has none of. Language feeds that *and* the
-     * player's own track selection, which runs in every mode - so it is the one playback
-     * question a Classic user is still asked, and the answer still does something.
-     */
-    @Test
-    fun everyModeIsAskedForALanguage() {
-        everyPlan.forEach { plan ->
-            assertTrue(
-                setupWizardSteps(plan).contains(SetupStep.Language),
-                "plan ${plan.playbackModeName} must ask for a language",
-            )
-        }
-    }
-
-    @Test
-    fun languageIsAskedWithPlaybackRatherThanWithAppearance() {
-        val steps = SetupStep.entries
-        assertTrue(steps.indexOf(SetupStep.Language) > steps.indexOf(SetupStep.PlaybackMode))
-        assertTrue(steps.indexOf(SetupStep.Language) < steps.indexOf(SetupStep.Sources))
-    }
-
-    /**
-     * The revision the Language step arrived in. Without the bump the step exists and no
-     * existing profile is ever shown it, which is the failure mode this constant exists for.
-     */
-    @Test
-    fun revisionEightUsersAreNotReplayedForSources() {
+    fun anUpgradeDoesNotAskSourcesOfRevisionEight() {
         val upgrade = SetupWizardPlan(run = setupWizardRun(8), fromRevision = 8)
         assertEquals(SetupWizardRun.Upgrade, upgrade.run)
         assertFalse(setupWizardSteps(upgrade).contains(SetupStep.Sources))
     }
 
+    // --- first setup --------------------------------------------------------------------
+
     @Test
-    fun theAutomaticModesBothGetTheStep() {
-        listOf("STREAMLINED", "INSTANT").forEach { mode ->
-            val plan = SetupWizardPlan(playbackModeName = mode)
-            assertTrue(setupWizardSteps(plan).contains(SetupStep.PlaybackSetup), mode)
-            assertEquals(SetupStep.PlaybackSetup, nextSetupStep(SetupStep.PlaybackMode, plan), mode)
+    fun firstSetupIsTheSameSevenPagesWhateverIsAnswered() {
+        // The pages and their order are the maintainer's (2027-01-01): where it plays from first,
+        // because nothing else matters without it; the checklist last.
+        val pages = listOf(
+            SetupStep.Sources,
+            SetupStep.PlaybackMode,
+            SetupStep.DownloadMode,
+            SetupStep.Language,
+            SetupStep.Social,
+            SetupStep.Theme,
+            SetupStep.Done,
+        )
+        everyPlan.forEach { plan ->
+            assertEquals(pages, setupWizardSteps(plan), "$plan")
+            assertEquals(pages, generateSequence(pages.first()) { nextSetupStep(it, plan) }.toList(), "$plan")
+            assertEquals(pages.reversed(), generateSequence(pages.last()) { previousSetupStep(it, plan) }.toList(), "$plan")
+            assertEquals((1..7).toList(), pages.map { setupStepPosition(it, plan) }, "$plan")
         }
     }
 
-    // --- the sequence -------------------------------------------------------------------
-
     @Test
-    fun theFullPlanIsEveryStepInDeclarationOrder() {
-        val full = SetupWizardPlan(
-            playbackModeName = "STREAMLINED",
-            socialEnabled = true,
-            offerSocialIdentity = true,
-            downloadModeName = "AUTOMATIC",
-        )
-        // WelcomeBack belongs to an arrival alone; the device steps end a full run where the
-        // platform offers them (Device Setup redesign, 2026-10-24).
-        val deviceSteps = setOf(
-            SetupStep.DeviceNavigation, SetupStep.DevicePlayer, SetupStep.DeviceNotifications, SetupStep.ThisComputer, SetupStep.DeviceSubtitles,
-        )
-        assertEquals(SetupStep.entries - SetupStep.WelcomeBack - deviceSteps, setupWizardSteps(full))
+    fun theChecklistIsWhatWasAskedExceptTheColour() {
         assertEquals(
-            SetupStep.entries - SetupStep.WelcomeBack,
-            setupWizardSteps(
-                full.copy(offerDeviceNavigation = true, offerDevicePlayer = true, offerDeviceNotifications = true, offerThisComputer = true, offerDeviceSubtitles = true),
-            ),
+            listOf(SetupStep.Sources, SetupStep.PlaybackMode, SetupStep.DownloadMode, SetupStep.Language, SetupStep.Social),
+            setupChecklistSteps(SetupWizardPlan()),
         )
-        assertEquals(20, SetupStep.entries.size)
+        // Device Setup asked none of it, so its last page has no list.
+        assertEquals(emptyList(), setupChecklistSteps(newPhone))
     }
 
     @Test
-    fun playbackIsAskedBeforeAppearance() {
-        // The Phase 5 product decision, pinned: what Nuvio Z does before what it looks like.
-        val steps = SetupStep.entries
-        assertTrue(steps.indexOf(SetupStep.PlaybackMode) < steps.indexOf(SetupStep.Look))
-        assertTrue(steps.indexOf(SetupStep.PlaybackSetup) < steps.indexOf(SetupStep.Look))
-        assertTrue(steps.indexOf(SetupStep.Sources) < steps.indexOf(SetupStep.Look))
-        assertTrue(steps.indexOf(SetupStep.SocialOptIn) < steps.indexOf(SetupStep.Look))
-    }
-
-    @Test
-    fun sourcesSitsWithPlaybackRatherThanWithAppearance() {
-        // Source readiness is playback readiness. Revision 6 had it at position seven, after
-        // four appearance steps.
-        val steps = SetupStep.entries
-        assertTrue(steps.indexOf(SetupStep.Sources) > steps.indexOf(SetupStep.PlaybackSetup))
-        assertTrue(steps.indexOf(SetupStep.Sources) < steps.indexOf(SetupStep.SocialOptIn))
-    }
-
-    @Test
-    fun appearanceIsTwoStepsNotFour() {
-        // Revision 6 spent Cards, Home, Details and Theme - fourteen controls - on appearance.
-        // Revision 7 keeps the four that change something before the app has been used.
-        val appearance = SetupStep.entries.filter { it == SetupStep.Look || it == SetupStep.Theme }
-        assertEquals(listOf(SetupStep.Look, SetupStep.Theme), appearance)
-        assertFalse(SetupStep.entries.any { it.name == "Cards" })
-        assertFalse(SetupStep.entries.any { it.name == "Home" })
-        assertFalse(SetupStep.entries.any { it.name == "Details" })
-    }
-
-    @Test
-    fun sourcesExistsInAllFreshWizardFlows() {
-        listOf("CLASSIC", "STREAMLINED", "INSTANT").forEach { mode ->
-            listOf(true, false).forEach { social ->
-                val plan = SetupWizardPlan(playbackModeName = mode, socialEnabled = social)
-                assertTrue(setupWizardSteps(plan).contains(SetupStep.Sources), "Mode $mode social $social must include Sources")
-            }
-        }
-    }
-
-    @Test
-    fun classicReachesSources() {
-        val plan = SetupWizardPlan(playbackModeName = "CLASSIC")
-        val steps = setupWizardSteps(plan)
-        assertTrue(steps.contains(SetupStep.Sources))
-        assertEquals(SetupStep.LanguageOwnTitles, nextSetupStep(SetupStep.Language, plan))
-        assertEquals(SetupStep.Sources, nextSetupStep(SetupStep.LanguageOtherTitles, plan))
-        assertEquals(SetupStep.SocialOptIn, nextSetupStep(SetupStep.Sources, plan))
-    }
-
-    @Test
-    fun streamlinedReachesSources() {
-        val plan = SetupWizardPlan(playbackModeName = "STREAMLINED")
-        val steps = setupWizardSteps(plan)
-        assertTrue(steps.contains(SetupStep.Sources))
-        assertEquals(SetupStep.LanguageOwnTitles, nextSetupStep(SetupStep.Language, plan))
-        assertEquals(SetupStep.Sources, nextSetupStep(SetupStep.LanguageOtherTitles, plan))
-        assertEquals(SetupStep.SocialOptIn, nextSetupStep(SetupStep.Sources, plan))
-    }
-
-    @Test
-    fun instantReachesSources() {
-        val plan = SetupWizardPlan(playbackModeName = "INSTANT")
-        val steps = setupWizardSteps(plan)
-        assertTrue(steps.contains(SetupStep.Sources))
-        assertEquals(SetupStep.LanguageOwnTitles, nextSetupStep(SetupStep.Language, plan))
-        assertEquals(SetupStep.Sources, nextSetupStep(SetupStep.LanguageOtherTitles, plan))
-        assertEquals(SetupStep.SocialOptIn, nextSetupStep(SetupStep.Sources, plan))
-    }
-
-    @Test
-    fun anOptionalStepWithNothingToOfferIsDroppedNotShown() {
-        val classicPlan = SetupWizardPlan(playbackModeName = "CLASSIC")
-        val classicSteps = setupWizardSteps(classicPlan)
-        assertFalse(classicSteps.contains(SetupStep.PlaybackSetup))
-        assertTrue(classicSteps.contains(SetupStep.Sources))
-
-        val noSocialPlan = SetupWizardPlan(socialEnabled = false)
-        val noSocialSteps = setupWizardSteps(noSocialPlan)
-        assertFalse(noSocialSteps.contains(SetupStep.SocialIdentity))
-        assertTrue(noSocialSteps.contains(SetupStep.Sources))
-
-        assertEquals(SetupStep.Done, classicSteps.last())
-        assertEquals(SetupStep.Theme, classicSteps[classicSteps.size - 2])
-    }
-
-    @Test
-    fun socialIdentityIsAskedOnlyWhenSocialIsOnAndThereIsNoHandle() {
-        fun plan(enabled: Boolean, offer: Boolean) =
-            SetupWizardPlan(socialEnabled = enabled, offerSocialIdentity = offer)
-
-        assertTrue(setupWizardSteps(plan(enabled = true, offer = true)).contains(SetupStep.SocialIdentity))
-        assertFalse(setupWizardSteps(plan(enabled = true, offer = false)).contains(SetupStep.SocialIdentity))
-        assertFalse(setupWizardSteps(plan(enabled = false, offer = true)).contains(SetupStep.SocialIdentity))
-        assertFalse(setupWizardSteps(plan(enabled = false, offer = false)).contains(SetupStep.SocialIdentity))
-    }
-
-    @Test
-    fun anExistingSocialUserIsNotAskedToChooseAHandleAgain() {
-        // The counterpart of the Sources rule: a profile that already has an identity gets the
-        // social layer switched on and nothing else asked of it.
-        val plan = SetupWizardPlan(socialEnabled = true, offerSocialIdentity = false)
-        assertEquals(SetupStep.Look, nextSetupStep(SetupStep.SocialOptIn, plan))
-    }
-
-    @Test
-    fun traktIsGoneEntirelyRatherThanDefaultedOff() {
-        // Revision 4. It offered a connection that does not work yet, and a first-run flow that
-        // asks for an account it cannot use is worse than one that does not ask.
-        assertFalse(SetupStep.entries.any { it.name == "Trakt" })
-    }
-
-    // --- next / previous ----------------------------------------------------------------
-
-    @Test
-    fun theStepsRunInOrder() {
-        val plan = SetupWizardPlan(
-            playbackModeName = "STREAMLINED",
-            socialEnabled = true,
-            offerSocialIdentity = true,
-        )
-        assertEquals(SetupStep.PlaybackMode, nextSetupStep(SetupStep.Welcome, plan))
-        assertEquals(SetupStep.PlaybackSetup, nextSetupStep(SetupStep.PlaybackMode, plan))
-        assertEquals(SetupStep.DownloadMode, nextSetupStep(SetupStep.PlaybackSetup, plan))
-        assertEquals(SetupStep.DownloadSetup, nextSetupStep(SetupStep.DownloadMode, plan))
-        assertEquals(SetupStep.Language, nextSetupStep(SetupStep.DownloadSetup, plan))
-        assertEquals(SetupStep.LanguageOwnTitles, nextSetupStep(SetupStep.Language, plan))
-        assertEquals(SetupStep.Sources, nextSetupStep(SetupStep.LanguageOtherTitles, plan))
-        assertEquals(SetupStep.SocialOptIn, nextSetupStep(SetupStep.Sources, plan))
-        assertEquals(SetupStep.SocialIdentity, nextSetupStep(SetupStep.SocialOptIn, plan))
-        assertEquals(SetupStep.Look, nextSetupStep(SetupStep.SocialIdentity, plan))
-        assertEquals(SetupStep.Theme, nextSetupStep(SetupStep.Look, plan))
-        assertEquals(SetupStep.Done, nextSetupStep(SetupStep.Theme, plan))
-    }
-
-    @Test
-    fun backWalksTheSameOrderInReverse() {
-        val plan = SetupWizardPlan(
-            playbackModeName = "STREAMLINED",
-            socialEnabled = true,
-            offerSocialIdentity = true,
-        )
-        assertEquals(SetupStep.Theme, previousSetupStep(SetupStep.Done, plan))
-        assertEquals(SetupStep.Look, previousSetupStep(SetupStep.Theme, plan))
-        assertEquals(SetupStep.SocialIdentity, previousSetupStep(SetupStep.Look, plan))
-        assertEquals(SetupStep.SocialOptIn, previousSetupStep(SetupStep.SocialIdentity, plan))
-        assertEquals(SetupStep.LanguageOtherTitles, previousSetupStep(SetupStep.Sources, plan))
-        assertEquals(SetupStep.Language, previousSetupStep(SetupStep.LanguageOwnTitles, plan))
-        assertEquals(SetupStep.DownloadSetup, previousSetupStep(SetupStep.Language, plan))
-        assertEquals(SetupStep.DownloadMode, previousSetupStep(SetupStep.DownloadSetup, plan))
-        assertEquals(SetupStep.PlaybackSetup, previousSetupStep(SetupStep.DownloadMode, plan))
-        assertEquals(SetupStep.PlaybackMode, previousSetupStep(SetupStep.PlaybackSetup, plan))
+    fun questionsThatMovedToSettingsAreNotSteps() {
+        // Saved positions may still hold these names; see aSavedStepThatNoLongerExists below.
+        val names = SetupStep.entries.map { it.name }
+        listOf("Welcome", "Look", "SocialOptIn", "SocialIdentity", "LanguageOwnTitles", "LanguageOtherTitles", "Trakt", "Cards", "Home", "Details")
+            .forEach { assertFalse(it in names, it) }
     }
 
     // --- resuming a saved position ------------------------------------------------------
@@ -755,105 +524,38 @@ class SetupWizardStepsTest {
     @Test
     fun aSavedStepResumesWhereItWasLeft() {
         assertEquals(SetupStep.Theme, setupStepForSavedName("Theme"))
-        assertEquals(SetupStep.SocialOptIn, setupStepForSavedName("SocialOptIn"))
+        assertEquals(SetupStep.Social, setupStepForSavedName("Social"))
     }
 
     @Test
     fun aSavedStepThatNoLongerExistsFallsBackToTheStart() {
-        // Reachable for real: revision 3 deleted `ContinueWatching` and `Episodes`, revision 4
-        // deleted `Trakt`, and revision 7 deleted `Cards`, `Home` and `Details`. A wizard
-        // restored after an app update can be holding any of them. The wizard gates the app, so
-        // the only acceptable answer is a step that exists.
+        // Reachable for real: pages have been deleted in several revisions, and a wizard restored
+        // after an app update can be holding any of them. The wizard gates the app, so the only
+        // acceptable answer is a step that exists.
         listOf(
             "Cards", "Home", "Details", "Trakt", "ContinueWatching", "Episodes",
-            "HomeScreen", "DetailsScreen", null, "",
+            "HomeScreen", "DetailsScreen", "Welcome", "Look", "SocialOptIn", "LanguageOwnTitles", null, "",
         ).forEach { name ->
-            assertEquals(SetupStep.Welcome, setupStepForSavedName(name), "saved name <$name>")
+            assertEquals(SetupStep.Sources, setupStepForSavedName(name), "saved name <$name>")
         }
     }
 
     @Test
-    fun theFirstStepHasNothingBeforeIt() {
-        assertNull(previousSetupStep(SetupStep.Welcome, SetupWizardPlan()))
-    }
-
-    @Test
-    fun theLastStepHasNothingAfterIt() {
+    fun theFirstStepHasNothingBeforeItAndTheLastNothingAfter() {
+        assertNull(previousSetupStep(SetupStep.Sources, SetupWizardPlan()))
         assertNull(nextSetupStep(SetupStep.Done, SetupWizardPlan()))
     }
 
-    // --- a step that leaves the plan under the user's feet -------------------------------
-
     @Test
-    fun aDroppedOptionalStepIsSteppedOver() {
-        val classic = SetupWizardPlan(playbackModeName = "CLASSIC")
-        assertEquals(SetupStep.DownloadMode, nextSetupStep(SetupStep.PlaybackMode, classic))
-        assertEquals(SetupStep.PlaybackMode, previousSetupStep(SetupStep.DownloadMode, classic))
-
-        val socialOff = SetupWizardPlan(socialEnabled = false)
-        assertEquals(SetupStep.Look, nextSetupStep(SetupStep.SocialOptIn, socialOff))
-        assertEquals(SetupStep.SocialOptIn, previousSetupStep(SetupStep.Look, socialOff))
-    }
-
-    @Test
-    fun aStepTheRunDroppedStillFindsItsWayForward() {
-        // The ways a step can leave the plan while the user stands on it. Each would
-        // strand somebody if `nextSetupStep` answered null for a step outside the plan.
-        val switchedToClassic = SetupWizardPlan(playbackModeName = "CLASSIC")
-        assertEquals(SetupStep.DownloadMode, nextSetupStep(SetupStep.PlaybackSetup, switchedToClassic))
-        assertEquals(SetupStep.PlaybackMode, previousSetupStep(SetupStep.PlaybackSetup, switchedToClassic))
-
-        val socialTurnedOff = SetupWizardPlan(socialEnabled = false)
-        assertEquals(SetupStep.Look, nextSetupStep(SetupStep.SocialIdentity, socialTurnedOff))
-        assertEquals(SetupStep.SocialOptIn, previousSetupStep(SetupStep.SocialIdentity, socialTurnedOff))
+    fun aStepTheRunDoesNotHaveStillFindsItsWay() {
+        // A position restored from another run. It would strand somebody if this answered null.
+        val plan = SetupWizardPlan()
+        assertNull(setupStepPosition(SetupStep.PlaybackSetup, plan))
+        assertEquals(SetupStep.DownloadMode, nextSetupStep(SetupStep.PlaybackSetup, plan))
+        assertEquals(SetupStep.PlaybackMode, previousSetupStep(SetupStep.PlaybackSetup, plan))
     }
 
     // --- progress and completion --------------------------------------------------------
-
-    @Test
-    fun positionsAreOneBasedAndFollowThePlan() {
-        val full = SetupWizardPlan(
-            playbackModeName = "STREAMLINED",
-            socialEnabled = true,
-            offerSocialIdentity = true,
-        )
-        assertEquals(1, setupStepPosition(SetupStep.Welcome, full))
-        assertEquals(2, setupStepPosition(SetupStep.PlaybackMode, full))
-        assertEquals(3, setupStepPosition(SetupStep.PlaybackSetup, full))
-        assertEquals(4, setupStepPosition(SetupStep.DownloadMode, full))
-        assertEquals(5, setupStepPosition(SetupStep.DownloadSetup, full))
-        assertEquals(6, setupStepPosition(SetupStep.Language, full))
-        assertEquals(7, setupStepPosition(SetupStep.LanguageOwnTitles, full))
-        assertEquals(8, setupStepPosition(SetupStep.LanguageOtherTitles, full))
-        assertEquals(9, setupStepPosition(SetupStep.Sources, full))
-        assertEquals(10, setupStepPosition(SetupStep.SocialOptIn, full))
-        assertEquals(11, setupStepPosition(SetupStep.SocialIdentity, full))
-        assertEquals(12, setupStepPosition(SetupStep.Look, full))
-        assertEquals(13, setupStepPosition(SetupStep.Theme, full))
-        assertEquals(14, setupStepPosition(SetupStep.Done, full))
-
-        // Classic, social off, Manual on desktop: PlaybackSetup, SocialIdentity and DownloadSetup
-        // dropped. 14 - 3 = 11 steps.
-        val lean = SetupWizardPlan(playbackModeName = "CLASSIC", socialEnabled = false, downloadModeName = "MANUAL", isPhone = false)
-        assertEquals(11, setupWizardSteps(lean).size)
-        assertEquals(7, setupStepPosition(SetupStep.Sources, lean))
-        assertEquals(11, setupStepPosition(SetupStep.Done, lean))
-    }
-
-    @Test
-    fun theTotalIsShownOnlyOnceNoAnswerCanChangeIt() {
-        everyPlan.forEach { plan ->
-            assertNull(settledSetupStepCount(SetupStep.PlaybackMode, plan))
-            assertNull(settledSetupStepCount(SetupStep.Sources, plan))
-            assertEquals(setupWizardSteps(plan).size, settledSetupStepCount(SetupStep.Look, plan))
-        }
-    }
-
-    @Test
-    fun aStepOutsideThePlanHasNoPosition() {
-        assertNull(setupStepPosition(SetupStep.PlaybackSetup, SetupWizardPlan(playbackModeName = "CLASSIC")))
-        assertNull(setupStepPosition(SetupStep.SocialIdentity, SetupWizardPlan(socialEnabled = false)))
-    }
 
     @Test
     fun onlyTheLastStepOfTheActualSequenceCompletes() {
@@ -890,10 +592,11 @@ class SetupWizardStepsTest {
         // repeatedly, and the one where a dropped step used to walk into a sequence the run
         // never showed.
         everyPlan.forEach { plan ->
-            SetupStep.entries.forEach { start ->
+            // WelcomeBack is before the first page and in no first setup.
+            (SetupStep.entries - SetupStep.WelcomeBack).forEach { start ->
                 var current = start
                 var hops = 0
-                while (current != SetupStep.Welcome) {
+                while (current != SetupStep.Sources) {
                     val previous = previousSetupStep(current, plan)
                     assertTrue(previous != null, "$start stranded at $current in $plan")
                     current = previous

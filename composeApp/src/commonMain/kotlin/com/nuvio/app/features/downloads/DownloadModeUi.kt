@@ -64,14 +64,16 @@ fun DownloadModeCard(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** First setup's shorter card: the name and its one-line promise. */
+    brief: Boolean = false,
 ) {
     NuvioChoiceCard(
         title = downloadModeName(mode),
         selected = isSelected,
         onClick = onClick,
         modifier = modifier,
-        tagline = downloadModeTagline(mode),
-        description = downloadModeDetail(mode),
+        tagline = if (brief) null else downloadModeTagline(mode),
+        description = if (brief) downloadModeTagline(mode) else downloadModeDetail(mode),
         badge = if (mode == RecommendedDownloadMode) stringResource(Res.string.download_mode_recommended) else null,
     )
 }

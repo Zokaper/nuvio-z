@@ -15,6 +15,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.io.encoding.Base64
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -150,6 +151,38 @@ internal class AioStreamsRecommendedSetup(
             },
             detail = serverMessage?.let { redactSetupError(it, apiKey, password) },
         )
+    }
+
+    /**
+     * Changes the languages an existing config sorts by: reads it, swaps [from]'s names for [to]'s and
+     * saves it back. Everything else in it is sent back as it came. True when AIOStreams took it.
+     */
+    suspend fun changeLanguages(recovery: AioStreamsRecovery, from: SourceLanguages, to: SourceLanguages): Boolean {
+        val url = "$base/api/v1/user"
+        val headers = mapOf(
+            "Authorization" to "Basic " + Base64.encode("${recovery.uuid}:${recovery.password}".encodeToByteArray()),
+            "Content-Type" to "application/json",
+            "Accept" to "application/json",
+        )
+        val read = http.request("GET", "$url?raw=true", headers, "")
+        if (read.status !in 200..299) return false
+        val data = json.parseToJsonElement(read.body).jsonObject["data"] as? JsonObject
+        val config = data?.get("userData") as? JsonObject ?: return false
+        val changed = JsonObject(
+            config +
+                ("preferredLanguages" to config["preferredLanguages"].withLanguage(from.audio, to.audio)) +
+                ("preferredSubtitles" to config["preferredSubtitles"].withLanguage(from.subtitles, to.subtitles)),
+        )
+        val saved = http.request("PUT", url, headers, buildJsonObject { put("config", changed) }.toString())
+        return saved.status in 200..299
+    }
+
+    /** The list with one language's name swapped for another's, in the same place. */
+    private fun JsonElement?.withLanguage(from: String, to: String): JsonArray {
+        val old = aioStreamsLanguageForCode(from)
+        val new = aioStreamsLanguageForCode(to)
+        val names = (this as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        return JsonArray(names.map { if (it == old && new != null) new else it }.distinct().map(::JsonPrimitive))
     }
 
     private val base: String get() = instanceBaseUrl.trimEnd('/')
@@ -470,7 +503,7 @@ internal val AioStreamsLanguageByCode: Map<String, String> = linkedMapOf(
 /** Regional variants Nuvio stores that AIOStreams folds into one name. */
 private val AioStreamsLanguageAliases = mapOf("zh-CN" to "zh", "zh-TW" to "zh", "pt-BR" to "pt")
 
-/** The code the Sources pickers should show for a stored language preference, or null. */
+/** The source's code for a stored language preference, or null when it has none. */
 internal fun aioStreamsLanguageCodeFor(storedCode: String?): String? {
     if (storedCode.isNullOrBlank()) return null
     val code = AioStreamsLanguageAliases[storedCode] ?: storedCode

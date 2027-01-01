@@ -4,8 +4,7 @@ package com.nuvio.app.features.setup
 // run outside Gradle (`AGENTS.md`, "Verifying without Gradle", item 2). The wizard itself is
 // a Compose gate that no test in this repository can reach, so if the ordering, the branch
 // rules and the show-once rule are not decided here they are not decided anywhere a test can
-// see. Phase 5 made that more important rather than less: three of the nine steps are now
-// conditional, and two of those conditions can flip while the user is standing on the step.
+// see.
 
 /**
  * The revision of the setup wizard the user has completed.
@@ -122,8 +121,8 @@ fun isDeviceSetupStale(deviceRevision: Int?): Boolean =
 
 /**
  * Whether to show the "First time on this device" pop-up (Device Setup redesign, 2026-10-24): the
- * active profile has not set this device up, and nothing that gates the app is owed first. A Full
- * run ends with the device steps itself, and an arrival *is* a Device run, so neither asks.
+ * active profile has not set this device up, and nothing that gates the app is owed first. First
+ * setup counts as setting the device up, and an arrival *is* a Device run, so neither asks.
  *
  * [deviceSetupDone] is per profile and device-local (`SetupProfileFlags.deviceSetupDone`).
  */
@@ -169,111 +168,70 @@ fun shouldShowSetupWizard(
  * replayed for anyone who finished revision 8.
  */
 fun setupStepOfferedOnUpgradeFrom(step: SetupStep): Int? = when (step) {
-    SetupStep.DownloadMode, SetupStep.DownloadSetup -> 10
+    SetupStep.DownloadMode -> 10
     // Revision 11 (2026-10-20): the language settings were rebuilt (`LanguageSettingsSections`).
-    SetupStep.Language, SetupStep.LanguageOwnTitles, SetupStep.LanguageOtherTitles -> 11
+    SetupStep.Language -> 11
     else -> null
 }
 
 /**
  * Every screen the wizard can show, in the order they are declared.
  *
- * **One surface per step.** Revision 1 asked one question behind three named presets, which
- * meant most people never reached the individual options. Revision 2 over-corrected into six
- * separate appearance steps, two of which carried a single control each - a whole screen, a
- * whole preview and two taps to answer one toggle.
- *
- * Revision 7's ordering is the Phase 5 product decision: **what Nuvio Z does** before **what it
- * looks like**. Playback is the first substantive question, its configuration follows only when
- * the chosen mode has something to configure, source readiness sits with playback rather than
- * with appearance, and the social layer is opted into explicitly before anything cosmetic is
- * asked.
+ * **First setup is seven pages** (simpler setup, 2027-01-01, `FirstSetupSteps`): where to play from,
+ * what Play does, what Download does, the language, Social, the colour, and a checklist. A page asks
+ * its mode and that mode's own preferences together, so the number of pages never changes while
+ * somebody is answering. Everything else starts with a good value and lives in Settings.
  */
 enum class SetupStep {
-    /** Name the thing and offer a way out. Sets nothing. */
-    Welcome,
-
     /**
      * Device Setup's greeting after a cross-family import: "Welcome back - we brought over your Nuvio
      * Z preferences from your other device", with what came over. Offers **Review setup**, which
-     * switches to a normal Initial Setup with every imported answer preselected. Sets nothing.
+     * switches to a normal first setup with every imported answer preselected. Sets nothing.
      * Only in a plan with [SetupWizardPlan.arrival].
      */
     WelcomeBack,
 
-    /**
-     * How Nuvio picks sources - the first substantive decision, and the one that decides which
-     * of the steps below are worth asking. Reuses `PlaybackModeCard`, so the copy can never
-     * drift from the settings dialog.
-     */
+    /** Where Nuvio Z plays from. First, because nothing plays without it. Can be left for later. */
+    Sources,
+
+    /** What Play does: the mode and, for the modes that pick, the quality limit and HDR. */
     PlaybackMode,
 
     /**
-     * The configuration the chosen mode can actually use. Conditional: see
-     * [playbackSetupVariant], which decides both whether this step appears and what it asks.
+     * Device Setup's picture question: the quality limit and HDR alone, which depend on the screen and
+     * the connection. Conditional: see [playbackSetupVariant]. First setup asks them on [PlaybackMode].
      */
     PlaybackSetup,
 
-    /**
-     * How downloads pick their source (Phase 9): Automatic, Assisted or Manual - its own question,
-     * separate from Playback Mode. Always in a full run and in an upgrade from revision 8 or 9.
-     */
+    /** What Download does (Phase 9): the mode, its preferences, and mobile data on a phone. */
     DownloadMode,
 
     /**
-     * The few download preferences the chosen Download Mode uses, plus the device's mobile-data
-     * rule on phones. Conditional: see [downloadSetupVariant]. In a [SetupWizardRun.Device] run it
-     * is the machine's download questions alone (mobile data, downloads at once), and only while
-     * the machine has not answered them.
+     * Device Setup's download questions: mobile data and downloads at once, on a phone, while the
+     * machine has not answered them. Everyone else meets them on [DownloadMode].
      */
     DownloadSetup,
 
     /**
-     * The language the user watches in - audio, and subtitles.
+     * The language the user watches in, and when subtitles appear.
      *
-     * ⚠ **Unconditional, unlike [PlaybackSetup], and that asymmetry is the point.** Everything
-     * PlaybackSetup asks feeds the automatic source picker, which Classic does not have. Language
-     * feeds that *and* the player's own track selection, which runs in all three modes - so this
-     * is the one playback question worth asking a Classic user.
-     *
-     * It is also the question revision 7 never asked while asking how hard to try to honour the
-     * answer. The audio preference ships as the sentinel `device` and the picker discarded every
-     * sentinel, so "Audio language matching: Require" was asked, stored, synced, and inert.
+     * Asked in every playback mode: it feeds the automatic source picker *and* the player's own track
+     * selection, which runs in all three.
      */
     Language,
 
     /**
-     * Subtitles for titles made in the user's language (2026-10-22). The Language step was all three
-     * Advanced Setup Language panels on one page; it is now those panels, one step each, with their
-     * previews - the same bodies Advanced Setup draws.
+     * Whether the social layer exists at all - friends, activity, Watch Together - and, when it does,
+     * the handle, on the same page. The answer gates the feature across the whole application.
      */
-    LanguageOwnTitles,
-
-    /** Audio and subtitles for titles made in any other language. See [LanguageOwnTitles]. */
-    LanguageOtherTitles,
-
-    /** Addons. Optional, and the only step that can fail. */
-    Sources,
-
-    /**
-     * Whether the social product layer exists at all: friends, friend activity, profiles and
-     * Watch Together. Not a "skip the username" question - the answer gates the feature across
-     * the whole application.
-     */
-    SocialOptIn,
-
-    /** The handle, and only when social is on and this profile does not already have one. */
-    SocialIdentity,
-
-    /** Catalogue cards: poster or wide, and how big. */
-    Look,
+    Social,
 
     /** Accent palette and AMOLED. */
     Theme,
 
     // --- the device steps (Device Setup redesign, 2026-10-24) ---------------------------------
-    // Last, before Done: a Full run ends with them, and a Device run is them. Each is an Advanced
-    // Setup panel narrowed by `deviceSetupControls`, never a page of its own. Their settings are kept
+    // A Device run is these; first setup asks none of them. Each is an Advanced Setup panel narrowed
+    // by `deviceSetupControls`, never a page of its own. Their settings are kept
     // per profile *and* per device: once this device is set up for the profile, sync no longer
     // overwrites them here (`DeviceOwnedSettings`).
 
@@ -310,7 +268,7 @@ enum class SetupStep {
      */
     DeviceSubtitles,
 
-    /** Records the revision. */
+    /** The checklist of what was answered, each with a way back to it. Records the revision. */
     Done,
 }
 
@@ -325,7 +283,7 @@ enum class SetupStep {
  */
 enum class PlaybackSetupVariant {
     /**
-     * Nothing to ask, so the step is dropped from the plan rather than shown empty.
+     * Nothing to ask: Device Setup drops the step, and first setup's page shows the modes alone.
      *
      * This is Classic's answer. Every row of Settings - Playback - Source preferences is
      * `enabled = !isClassicMode` because they all feed the automatic picker, and Classic has no
@@ -401,28 +359,17 @@ fun downloadSetupVariant(downloadModeName: String?, isPhone: Boolean, run: Setup
  *
  * The wizard persists its position **by name** rather than by ordinal, so that reordering the
  * enum in a later release cannot resume a process-death-restored wizard on a different step
- * than the user left it on. The cost of that choice is this function: revision 3 deleted
- * `ContinueWatching` and `Episodes`, revision 4 deleted `Trakt`, and revision 7 deleted `Cards`,
- * `Home` and `Details`, so a wizard restored across an app update can be holding a name that no
+ * than the user left it on. The cost of that choice is this function: pages have been deleted in
+ * several revisions, so a wizard restored across an app update can be holding a name that no
  * longer resolves.
  *
- * Falling back to [SetupStep.Welcome] rather than throwing is the whole point - the wizard
+ * Falling back to first setup's first page rather than throwing is the whole point - the wizard
  * gates the app, and a crash here is a crash the user cannot get past.
  */
 fun setupStepForSavedName(name: String?): SetupStep =
-    SetupStep.entries.firstOrNull { it.name == name } ?: SetupStep.Welcome
+    SetupStep.entries.firstOrNull { it.name == name } ?: SetupStep.Sources
 
-/**
- * What the wizard is willing to ask about this time.
- *
- * An optional step is dropped rather than shown-and-skipped when it has nothing to offer.
- * Sources is deliberately not optional: it recognises an existing stream addon and still offers
- * the recommended AIOStreams setup, so it remains useful during a manual replay.
- *
- * Revision 3 had a second optional step, Trakt. It is gone rather than defaulted off, because
- * the connection it offered is not working yet - a first-run flow that asks for an account and
- * then cannot use it is worse than not asking.
- */
+/** What the wizard is willing to ask about this time. A step with nothing to offer is dropped. */
 data class SetupWizardPlan(
     /**
      * The chosen playback mode's name.
@@ -432,12 +379,6 @@ data class SetupWizardPlan(
      * disagree. A `String` because this file is import-free.
      */
     val playbackModeName: String = "CLASSIC",
-
-    /** The answer to the social question so far. */
-    val socialEnabled: Boolean = false,
-
-    /** False when this profile already has a social identity, from cache or from a probe. */
-    val offerSocialIdentity: Boolean = true,
 
     /**
      * The Download Mode the step is showing - the stored answer, or the one Playback Mode implies
@@ -489,9 +430,6 @@ data class SetupWizardPlan(
 
     /** [SetupStep.DeviceSubtitles] has something to ask here: a TV, without an external player. */
     val offerDeviceSubtitles: Boolean = false,
-
-    /** False on a TV: its Home draws its own cards, so [SetupStep.Look] would change nothing there. */
-    val offerLook: Boolean = true,
 )
 
 /** What the download-setup step asks in this plan. */
@@ -512,7 +450,7 @@ fun setupWizardSteps(plan: SetupWizardPlan): List<SetupStep> {
 
 private fun setupWizardStepsUnpruned(plan: SetupWizardPlan): List<SetupStep> = SetupStep.entries.filter { step ->
     val offeredHere = when (plan.run) {
-        SetupWizardRun.Full -> true
+        SetupWizardRun.Full -> step in FirstSetupSteps
         SetupWizardRun.Upgrade -> (setupStepOfferedOnUpgradeFrom(step) ?: 0) > plan.fromRevision
         // Device Setup (2026-10-24): a fixed set per platform family, whatever the profile answered
         // elsewhere. The picture questions are PlaybackSetup's own (quality limit and HDR depend on
@@ -528,16 +466,31 @@ private fun setupWizardStepsUnpruned(plan: SetupWizardPlan): List<SetupStep> = S
         SetupStep.DeviceNotifications -> plan.offerDeviceNotifications
         SetupStep.ThisComputer -> plan.offerThisComputer
         SetupStep.DeviceSubtitles -> plan.offerDeviceSubtitles
-        SetupStep.Look -> plan.offerLook
         SetupStep.PlaybackSetup ->
             playbackSetupVariant(plan.playbackModeName) != PlaybackSetupVariant.None
         SetupStep.DownloadSetup ->
-            downloadSetupVariant(plan) != DownloadSetupVariant.None &&
-                (plan.run != SetupWizardRun.Device || plan.deviceStale)
-        SetupStep.SocialIdentity -> plan.socialEnabled && plan.offerSocialIdentity
+            downloadSetupVariant(plan) != DownloadSetupVariant.None && plan.deviceStale
         else -> true
     }
 }
+
+/** First setup, always these seven. A re-run from Settings is the same pages with the answers filled in. */
+val FirstSetupSteps: List<SetupStep> = listOf(
+    SetupStep.Sources,
+    SetupStep.PlaybackMode,
+    SetupStep.DownloadMode,
+    SetupStep.Language,
+    SetupStep.Social,
+    SetupStep.Theme,
+    SetupStep.Done,
+)
+
+/** What the closing checklist lists, each with a way back to its page: every question but the colour. */
+fun setupChecklistSteps(plan: SetupWizardPlan): List<SetupStep> =
+    setupWizardSteps(plan).filter { it in ChecklistSteps }
+
+private val ChecklistSteps: Set<SetupStep> =
+    setOf(SetupStep.Sources, SetupStep.PlaybackMode, SetupStep.DownloadMode, SetupStep.Language, SetupStep.Social)
 
 /** Every step a Device run can show; the plan's flags decide which of them it does. */
 private val DeviceRunSteps: Set<SetupStep> = setOf(
@@ -576,9 +529,7 @@ private fun isArrivalStep(step: SetupStep, plan: SetupWizardPlan): Boolean {
  * A [current] the plan does not contain answers with the first step that follows it in
  * declaration order and is in the plan, rather than with null. A wizard that gates the app and
  * can be entered at a step it cannot leave is the failure this file exists to prevent, and a
- * dropped optional step is a real way to arrive at one. There are two such ways now:
- * going back and choosing Classic removes `PlaybackSetup`, and turning social off removes
- * `SocialIdentity`. Sources remains in the plan unconditionally.
+ * restored position from another run is a real way to arrive at one.
  */
 fun nextSetupStep(current: SetupStep, plan: SetupWizardPlan): SetupStep? {
     val steps = setupWizardSteps(plan)
@@ -593,19 +544,6 @@ fun previousSetupStep(current: SetupStep, plan: SetupWizardPlan): SetupStep? {
     val index = steps.indexOf(current)
     if (index < 0) return steps.lastOrNull { it.ordinal < current.ordinal }
     return steps.getOrNull(index - 1)
-}
-
-/** The questions whose answers add steps or take them away. */
-private val StepsThatShapeTheRest: Set<SetupStep> =
-    setOf(SetupStep.PlaybackMode, SetupStep.DownloadMode, SetupStep.SocialOptIn)
-
-/**
- * How many steps there are, or null while an answer can still change that. A total shown before then
- * grows under the reader: "2 of 14", then "3 of 16".
- */
-fun settledSetupStepCount(current: SetupStep, plan: SetupWizardPlan): Int? {
-    val steps = setupWizardSteps(plan)
-    return steps.size.takeIf { steps.none { it in StepsThatShapeTheRest && it.ordinal >= current.ordinal } }
 }
 
 /** One-based position of [current] for the progress indicator, or null when it is not shown. */

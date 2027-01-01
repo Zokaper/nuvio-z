@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.nuvio.app.core.ui.NuvioChoiceCard
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.download_mode_recommended
 import nuvio.composeapp.generated.resources.playback_mode_classic
 import nuvio.composeapp.generated.resources.playback_mode_classic_detail
 import nuvio.composeapp.generated.resources.playback_mode_classic_tagline
@@ -20,6 +21,12 @@ import nuvio.composeapp.generated.resources.playback_mode_streamlined_detail
 import nuvio.composeapp.generated.resources.playback_mode_streamlined_tagline
 import nuvio.composeapp.generated.resources.playback_mode_unavailable
 import org.jetbrains.compose.resources.stringResource
+
+/** The order first setup shows the modes in: the least to do first. */
+val PlaybackModeOrder: List<PlaybackMode> = listOf(PlaybackMode.INSTANT, PlaybackMode.STREAMLINED, PlaybackMode.CLASSIC)
+
+/** What first setup starts on for somebody new, and the one badge. */
+val RecommendedPlaybackMode: PlaybackMode = PlaybackMode.INSTANT
 
 /**
  * One mode as a selectable card: radio, name, a short tagline and one sentence of what pressing
@@ -46,14 +53,17 @@ fun PlaybackModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** First setup's shorter card: the name and its one-line promise. */
+    brief: Boolean = false,
 ) {
     NuvioChoiceCard(
         title = playbackModeName(mode),
         selected = isSelected && enabled,
         onClick = onClick,
         modifier = modifier,
-        tagline = playbackModeTagline(mode),
-        description = playbackModeDetail(mode),
+        tagline = if (brief) null else playbackModeTagline(mode),
+        description = if (brief) playbackModeTagline(mode) else playbackModeDetail(mode),
+        badge = if (mode == RecommendedPlaybackMode) stringResource(Res.string.download_mode_recommended) else null,
         enabled = enabled,
         // Say why, on the card itself. A greyed row with no explanation is the thing users
         // report as broken.

@@ -198,11 +198,8 @@ enum class SetupSpecimen(
      */
     Device(preferredHeight = 250.dp),
 
-    /**
-     * The three Language steps (2026-10-22): Advanced Setup's Language previews, drawn by the caller
-     * like [Device] - the stills of one scene with the subtitle each choice would show.
-     */
-    Language(preferredHeight = 250.dp),
+    /** First setup's own pages: drawn by the caller (`SetupPagePreview`), like [Device]. */
+    Page(preferredHeight = 200.dp, minimumHeight = 150.dp),
 }
 
 /**
@@ -327,7 +324,7 @@ fun SetupSpecimenBand(
                     wide = wide,
                 )
 
-                SetupSpecimen.Device, SetupSpecimen.Language -> Unit
+                SetupSpecimen.Device, SetupSpecimen.Page -> Unit
 
                 SetupSpecimen.Diagram -> SetupDiagram(
                     step = step,

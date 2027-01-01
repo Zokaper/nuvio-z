@@ -10,9 +10,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Which part of the Sources step is showing. Saved by name; carries nothing secret. */
-internal enum class SetupSourcesMode { Choice, Recommended, Manual }
+internal enum class SetupSourcesMode {
+    /** What is already set up, or the four ways in when nothing is. */
+    Choice,
+
+    /** The four ways in, for somebody whose source already works and who wants another. */
+    Change,
+
+    /** Their own TorBox account, approved with a code. */
+    TorBoxAccount,
+
+    /** A TorBox key somebody shares with them. */
+    SharedKey,
+
+    /** No TorBox yet: what to get, and where. */
+    NoTorBox,
+
+    /** An add-on address of their own. */
+    Manual,
+}
 
 /**
  * Everything the Sources step draws.
@@ -23,8 +42,7 @@ internal enum class SetupSourcesMode { Choice, Recommended, Manual }
 internal data class SetupSourcesState(
     val mode: SetupSourcesMode = SetupSourcesMode.Choice,
     val torBoxApiKey: String = "",
-    val sourceLanguageCode: String = "en",
-    val subtitleLanguageCode: String = "en",
+    val languages: SourceLanguages = SourceLanguages(),
     val busy: Boolean = false,
     val recommendedFailure: RecommendedSourceFailure? = null,
     val recommendedFailureDetail: String? = null,
@@ -38,7 +56,7 @@ internal data class SetupSourcesState(
 ) {
     override fun toString(): String =
         "SetupSourcesState(mode=$mode, torBoxApiKey=${if (torBoxApiKey.isEmpty()) "empty" else "redacted"}, " +
-            "source=$sourceLanguageCode, subtitle=$subtitleLanguageCode, busy=$busy, " +
+            "languages=$languages, busy=$busy, " +
             "failure=$recommendedFailure, configured=$configuredName, manualError=$manualError)"
 }
 
@@ -66,40 +84,60 @@ internal class SetupSourcesController(
     private val installedAddons: () -> List<ManagedAddon> = { AddonRepository.uiState.value.addons },
     /** Keeps the install's AIOStreams credentials, so template changes can reach it later. */
     private val rememberCredentials: (manifestUrl: String, AioStreamsRecovery) -> Unit = ::rememberAioStreamsCredentials,
+    /** Changes the languages a source made here sorts by; false when that did not work. */
+    private val changeLanguages: suspend (AioStreamsRecovery, from: SourceLanguages, to: SourceLanguages) -> Boolean =
+        AioStreamsRecommendedSetup()::changeLanguages,
     private val instanceBaseUrl: String = AIOSTREAMS_INSTANCE_BASE_URL,
     private val linkApi: TorBoxLinkApi = TorBoxLinkApi(),
     initial: SetupSourcesState = SetupSourcesState(),
 ) {
     private val log = Logger.withTag("SetupSources")
     private val inFlight = Mutex()
+    private val changing = Mutex()
     private val _state = MutableStateFlow(initial)
     val state: StateFlow<SetupSourcesState> = _state.asStateFlow()
 
-    private var languagesChosen = false
+    /** The source made during this visit and the languages it has. Never in [state]: it holds a password. */
+    private var made: Pair<AioStreamsRecovery, SourceLanguages>? = null
 
-    /** Seeds the pickers from the Language step's answers, until the user picks one here. */
-    fun seedLanguages(preferredAudioLanguage: String?, preferredSubtitleLanguage: String?) {
-        if (languagesChosen) return
-        val source = aioStreamsLanguageCodeFor(preferredAudioLanguage) ?: "en"
-        val subtitle = aioStreamsLanguageCodeFor(preferredSubtitleLanguage) ?: source
-        _state.update { it.copy(sourceLanguageCode = source, subtitleLanguageCode = subtitle) }
+    /** What a source set up from here on sorts by. The Language page comes later: see [applyLanguages]. */
+    fun setLanguages(languages: SourceLanguages) = _state.update { it.copy(languages = languages) }
+
+    /**
+     * The Language page's answer, for the source this visit already made with the device's language.
+     * The languages only sort its results, so a failure here is logged and costs nothing else. A source
+     * from before this visit is left alone: its owner may have changed it on the AIOStreams website.
+     */
+    suspend fun applyLanguages(languages: SourceLanguages) = changing.withLock {
+        setLanguages(languages)
+        val (recovery, current) = made ?: return@withLock
+        if (current == languages) return@withLock
+        val changed = try {
+            changeLanguages(recovery, current, languages)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            false
+        }
+        if (changed) made = recovery to languages
+        log.i { if (changed) "Source languages updated" else "Source languages could not be updated" }
     }
 
-    fun chooseRecommended() = _state.update { it.copy(mode = SetupSourcesMode.Recommended) }
-
-    fun chooseManual() = _state.update { it.copy(mode = SetupSourcesMode.Manual) }
+    fun choose(mode: SetupSourcesMode) = _state.update { it.cleared(mode) }
 
     /** Back to the question, dropping anything typed. */
-    fun backToChoice() = _state.update {
-        it.copy(
-            mode = SetupSourcesMode.Choice,
-            torBoxApiKey = "",
-            recommendedFailure = null,
-            recommendedFailureDetail = null,
-            manualError = null,
-            torBoxLink = null,
-        )
-    }
+    fun backToChoice() = choose(SetupSourcesMode.Choice)
+
+    private fun SetupSourcesState.cleared(mode: SetupSourcesMode) = copy(
+        mode = mode,
+        torBoxApiKey = "",
+        recommendedFailure = null,
+        recommendedFailureDetail = null,
+        manualError = null,
+        torBoxLink = null,
+        // Choosing another source starts over; the one just set up stays installed until it is replaced.
+        configuredName = configuredName.takeIf { mode == SetupSourcesMode.Choice },
+    )
 
     /**
      * Links TorBox with a code and sets the sources up with the key that comes back. Runs for as long as
@@ -114,28 +152,14 @@ internal class SetupSourcesController(
         if (_state.value.configuredName == null) _state.update { it.copy(torBoxLink = TorBoxLinkState.Used) }
     }
 
-    fun typeTorBoxKey() = _state.update { it.copy(torBoxLink = null) }
-
     fun setTorBoxApiKey(value: String) = _state.update {
         it.copy(torBoxApiKey = value, recommendedFailure = null, recommendedFailureDetail = null)
     }
 
-    fun setSourceLanguage(code: String) {
-        if (code !in AioStreamsLanguageByCode) return
-        languagesChosen = true
-        _state.update { it.copy(sourceLanguageCode = code) }
-    }
-
-    fun setSubtitleLanguage(code: String) {
-        if (code !in AioStreamsLanguageByCode) return
-        languagesChosen = true
-        _state.update { it.copy(subtitleLanguageCode = code) }
-    }
-
     fun setManualUrl(value: String) = _state.update { it.copy(manualUrl = value, manualError = null) }
 
-    /** Called when the Sources step leaves the screen: nothing sensitive outlives it. */
-    fun forgetSensitive() = _state.update { it.copy(torBoxApiKey = "", recovery = null) }
+    /** The Sources page left the screen: nothing sensitive outlives it, and it opens on its start again. */
+    fun leavePage() = _state.update { it.cleared(SetupSourcesMode.Choice).copy(recovery = null) }
 
     suspend fun setUpRecommended() {
         if (!inFlight.tryLock()) return
@@ -150,8 +174,8 @@ internal class SetupSourcesController(
 
             val request = RecommendedSourceRequest(
                 torBoxApiKey = key,
-                sourceLanguage = aioStreamsLanguageForCode(snapshot.sourceLanguageCode) ?: "English",
-                subtitleLanguage = aioStreamsLanguageForCode(snapshot.subtitleLanguageCode) ?: "English",
+                sourceLanguage = aioStreamsLanguageForCode(snapshot.languages.audio) ?: "English",
+                subtitleLanguage = aioStreamsLanguageForCode(snapshot.languages.subtitles) ?: "English",
             )
             val result = try {
                 createConfig(request)
@@ -178,9 +202,10 @@ internal class SetupSourcesController(
                     }
                     previous.forEach(remove)
                     rememberCredentials(created.manifestUrl, created.recovery)
+                    made = created.recovery to snapshot.languages
                     val name = (installed as SetupSourceInstallResult.Installed).addonName
                     _state.update {
-                        it.copy(busy = false, configuredName = name, recovery = created.recovery)
+                        it.copy(mode = SetupSourcesMode.Choice, busy = false, configuredName = name, recovery = created.recovery)
                     }
                 }
             }
@@ -189,14 +214,29 @@ internal class SetupSourcesController(
         }
     }
 
-    suspend fun installManual(emptyUrlMessage: String) {
+    /** [noStreamsMessage] (with the add-on's name in it) is for one that installs but plays nothing. */
+    suspend fun installManual(emptyUrlMessage: String, noStreamsMessage: String = "") {
         if (!inFlight.tryLock()) return
         try {
             val url = _state.value.manualUrl
             _state.update { it.copy(busy = true, manualError = null) }
             when (val result = installOnce(url, emptyUrlMessage)) {
-                is SetupSourceInstallResult.Installed -> _state.update {
-                    it.copy(busy = false, manualUrl = "", configuredName = result.addonName)
+                is SetupSourceInstallResult.Installed -> {
+                    val addon = installedAddons().firstOrNull { it.displayTitle == result.addonName }?.setupFacts()
+                    _state.update {
+                        if (addon != null && addon.loaded && !addon.providesStreams) {
+                            it.copy(busy = false, manualUrl = "", manualError = noStreamsMessage.replace("%1\$s", result.addonName))
+                        } else {
+                            it.copy(
+                                mode = SetupSourcesMode.Choice,
+                                busy = false,
+                                manualUrl = "",
+                                configuredName = result.addonName,
+                                // The source this visit made before it, if any, is no longer the one shown.
+                                recovery = null,
+                            )
+                        }
+                    }
                 }
                 is SetupSourceInstallResult.Failed -> _state.update {
                     it.copy(busy = false, manualError = result.message)
