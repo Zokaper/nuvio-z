@@ -3929,7 +3929,7 @@ private class SubtitleOffsetRenderersFactory(
 
     // Z: see SamsungVc1CodecAdapter.
     override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
-        SamsungVc1AdapterFactory(super.getCodecAdapterFactory())
+        AmlogicVc1AdapterFactory(SamsungVc1AdapterFactory(super.getCodecAdapterFactory()))
 
     override fun buildAudioSink(
         context: Context,
