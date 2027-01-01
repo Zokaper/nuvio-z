@@ -1,5 +1,10 @@
 package com.nuvio.app.features.updater
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.nuvio.app.core.ui.RemoteInput
+import com.nuvio.app.core.ui.nuvioRemoteStart
+import androidx.compose.runtime.remember
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -35,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -296,10 +302,16 @@ private fun AppUpdateBanner(
             }
 
             if (!busy && !debugTestComplete) {
+                // Nuvio Z: a remote has no other way up here from Home and the menu.
+                val action = remember { FocusRequester() }
+                DisposableEffect(action) {
+                    RemoteInput.topBar = action
+                    onDispose { RemoteInput.topBar = null }
+                }
                 Button(
                     onClick = if (state.downloadedUpdatePath != null) onInstall else onDownload,
                     enabled = state.downloadedUpdatePath != null || state.isUpdateAvailable,
-                    modifier = Modifier.heightIn(min = 40.dp),
+                    modifier = Modifier.heightIn(min = 40.dp).focusRequester(action),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(
@@ -433,6 +445,7 @@ private fun UnknownSourcesDialog(
             DialogButton(
                 text = stringResource(Res.string.action_continue),
                 onClick = onContinue,
+                modifier = Modifier.nuvioRemoteStart(),
                 style = DialogButtonStyle.Primary,
             )
         }

@@ -893,6 +893,7 @@ private fun ZPageScope.ZThisDevicePage() {
             null
         },
         PlatformSettingsExtensions.startupRows?.let { rows -> { rows(false) } },
+        { ZRecentSearchesRow() },
         if (isPhone) {
             {
                 val shake by ProblemReports.shakeEnabled.collectAsStateWithLifecycle()
@@ -922,9 +923,9 @@ private fun ZPageScope.ZThisDevicePage() {
     }
 }
 
-/** Recent searches, which belong to nothing else. */
+/** Recent searches are kept on the device they were made on. */
 @Composable
-internal fun ZRecentSearchesRow() {
+private fun ZRecentSearchesRow() {
     val enabled by remember {
         SearchHistoryRepository.ensureLoaded()
         SearchHistoryRepository.enabled

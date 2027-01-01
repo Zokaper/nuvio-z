@@ -187,7 +187,8 @@ internal fun zSearchHome(key: String): SettingsPage? = when (key) {
     "remember-last-profile", "switch-profile" -> SettingsPage.Account
     "sentry-crash-reports", "clear-cw-cache" -> SettingsPage.CrashReports
     "stream-badge-urls", "poster-card-depth-sheen" -> SettingsPage.PostersAndBadges
-    "recent-searches", "check-updates" -> SettingsPage.About
+    "recent-searches" -> SettingsPage.ThisDevice
+    "check-updates" -> SettingsPage.About
     "collections",
     "continue-watching-show-continue-watching", "continue-watching-episode-thumbnails", "continue-watching-blur-next-up",
     -> SettingsPage.Homescreen

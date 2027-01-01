@@ -17,7 +17,11 @@ Asked for by the maintainer: a new person has to manage alone. Walked from a wip
 - **Without an account** a new profile now starts with Nuvio's film lists and OpenSubtitles (`AddonRepository.startGuestProfile`), as the server does for accounts. Before, Home and Search were empty even with a working source.
 - **A film page without any source** says "Set up a source" and opens Settings there, instead of a grey "Playback unavailable"; an episode does the same (`NothingSetUp.kt`).
 - **A remote starts on Play**, also above a long description. Back on a phone's screen no longer opens the keyboard in Settings.
-- **Tests:** the full suite, 5,619 passed.
+- **Updates by remote:** Up from the top of Home or of the menu reaches the update bar; tried up to Android's own "Install unknown apps" page, not through a real install.
+- **Updates were not found any more, on every device:** the app read only the 20 newest GitHub releases, and since 0.6.2-z5 there are 22 debug builds. It now goes back page by page (`AppUpdater.kt`).
+  **Installed versions keep the fault**: they see a release only until 20 debug builds follow it. The desktop repository has the same code and is not fixed yet.
+- **Recent Searches** moved from "About and updates" to "This TV / phone / computer".
+- **Tests:** the full suite passes.
 - **Phone emulator:** first start, setup, Settings and Back looked at, fine.
 - **Not checked:** approving a sign-in or a shared TorBox code with a real account, the first profile page on desktop and iPhone.
 

@@ -280,13 +280,34 @@ suspend fun fetchRecentReleaseNotes(limit: Int = 5): Result<List<AppReleaseNotes
         }
 }
 
+private const val MAX_RELEASE_PAGES = 5
+
 private object AppUpdaterRepository {
 
+    /**
+     * Nuvio Z: debug builds are published here too, many between two releases. With twenty of them the newest
+     * release was no longer among the first twenty, and no update was ever offered. In pages, because a
+     * hundred at once is more than [httpRequestRaw] takes in.
+     */
     suspend fun fetchReleases(): List<GitHubReleaseDto> {
+        val source = AppUpdaterPlatform.releaseSource
+        val found = mutableListOf<GitHubReleaseDto>()
+        for (page in 1..MAX_RELEASE_PAGES) {
+            val more = fetchReleases(page)
+            found += more
+            if (source.debugChannel || more.isEmpty() || more.any { !it.isDebugRelease() }) break
+        }
+        return found
+    }
+
+    private fun GitHubReleaseDto.isDebugRelease(): Boolean =
+        tagName?.trim()?.startsWith(debugChannelTagPrefix, ignoreCase = true) == true
+
+    private suspend fun fetchReleases(page: Int): List<GitHubReleaseDto> {
         val source = AppUpdaterPlatform.releaseSource
         val response = httpRequestRaw(
             method = "GET",
-            url = "$gitHubApiBase/repos/${source.owner}/${source.repo}/releases?per_page=20",
+            url = "$gitHubApiBase/repos/${source.owner}/${source.repo}/releases?per_page=20&page=$page",
             headers = mapOf(
                 "Accept" to "application/vnd.github+json",
                 "User-Agent" to source.userAgent,

@@ -494,7 +494,6 @@ internal fun LazyListScope.zAboutSettingsContent(
     onTestUpdateBannerClick: (() -> Unit)?,
     showSupportersContributorsPage: Boolean,
 ) {
-    item(key = "z-about-search") { SettingsGroup(isTablet = isTablet) { ZRecentSearchesRow() } }
     item(key = "z-about") {
         val uriHandler = LocalUriHandler.current
         SettingsSection(title = stringResource(Res.string.compose_settings_root_about_section), isTablet = isTablet) {
