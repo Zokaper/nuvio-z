@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 
 /** Nuvio Z: what shared code needs to know about being used with a remote. */
 internal object RemoteInput {
@@ -63,6 +64,12 @@ internal val RemoteModalKey = SemanticsPropertyKey<Boolean>("NuvioRemoteModal")
  */
 internal fun Modifier.nuvioRemoteModal(selectFirst: Boolean = true): Modifier =
     this then RemoteModalElement(selectFirst)
+
+/** Marks what the remote starts on. */
+internal val RemoteStartKey = SemanticsPropertyKey<Boolean>("NuvioRemoteStart")
+
+/** The element selected when this page or dialog opens, where the first one would be the wrong answer. */
+internal fun Modifier.nuvioRemoteStart(): Modifier = semantics { this[RemoteStartKey] = true }
 
 private data class RemoteModalElement(val selectFirst: Boolean) : ModifierNodeElement<RemoteModalNode>() {
     override fun create() = RemoteModalNode(selectFirst)

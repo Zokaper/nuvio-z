@@ -1,5 +1,19 @@
 Last updated: 2027-01-01
 
+## Setup on the TV (2027-01-01, branch `claude/tv-remote`, not pushed)
+
+All setup pages now work and fit on a TV. Tried in the TV emulator (1080p) with remote keys only; the real box did not answer adb that day.
+
+- **Device Setup for TV:** "First time on this TV" once per profile, Settings says "Set up this TV". A TV is asked for subtitle size (`SetupStep.DeviceSubtitles`), and for quality and HDR when the profile lets the app pick.
+  Navigation style, touch, phone alerts and card look are left out there. Subtitle size was left out of Device Setup on purpose before; a TV is the exception, and **the maintainer has not confirmed it**.
+- **A TV's subtitle size stays on the TV** (`DeviceOwnedSettings.kt`): it never uploads its own, it sends back the one it received, so phones are unaffected.
+- **ExoPlayer subtitles are 1.7 times bigger on a TV** (`exoSubtitleSizeSp`): `TvScale` had made "Medium" 2.7 % of the height, a phone shows 4.6 %.
+- **Sources on a TV:** TorBox by QR code or a six-digit code at tor.box/link, no key to type (`TorBoxLink.kt`, `core/ui/QrCode.kt`). Typing the key is still there.
+  Both QR codes read off the screen gave the right link. **Not tried: approving one with a real account.**
+- **Where the remote starts:** `nuvioRemoteStart()` marks it. Setup pages and What's New start on Next, the pop-up on "Set up". "Shake to report" is hidden on a TV.
+- **Walked:** guest and new profile, Initial Setup twice (Classic, 11 pages; Instant with automatic downloads and Social, 14), Device Setup, the Advanced Setup hub and its 21-screen tour. 179 focused host tests pass.
+- **Not checked:** the real box, phones and desktop since the change (shared code, guarded by `isTelevision`), the full suites.
+
 ## The TV version is this app, with its own Home and menu (2027-01-01, branch `claude/tv-remote`, not pushed)
 
 The maintainer tried the app on the real Xiaomi TV Box S 3rd Gen: smooth, but the layout, the highlight and the order of selection felt wrong on a TV. They left the choice between this app and

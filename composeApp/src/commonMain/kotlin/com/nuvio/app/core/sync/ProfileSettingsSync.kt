@@ -310,7 +310,7 @@ object ProfileSettingsSync {
                 cardDepthStyleSettingsPayload = CardDepthStyleStorage.loadPayload().orEmpty().trim(),
                 playerSettings = withoutProfileCredentials(
                     PROFILE_PLAYER_SETTINGS_FEATURE,
-                    PlayerSettingsStorage.exportToSyncPayload(),
+                    DeviceOwnedSettings.exportedPlayerSettings(ProfileRepository.activeProfileId, PlayerSettingsStorage.exportToSyncPayload()), // Z
                 ),
                 streamBadgeSettings = StreamBadgeSettingsStorage.exportToSyncPayload(),
                 debridSettings = withoutProfileCredentials(
@@ -370,12 +370,13 @@ object ProfileSettingsSync {
         CardDepthStyleStorage.savePayload(blob.features.cardDepthStyleSettingsPayload)
         CardDepthStyleRepository.onProfileChanged()
 
+        DeviceOwnedSettings.playerSettingsReceived(ProfileRepository.activeProfileId, blob.features.playerSettings) // Z
         val localPlayerSettings = PlayerSettingsStorage.exportToSyncPayload()
         val localIntroDbApiKey = PlayerSettingsStorage.loadIntroDbApiKey()
         PlayerSettingsStorage.replaceFromSyncPayload(
             preservingLocalProfileCredentials(
                 PROFILE_PLAYER_SETTINGS_FEATURE,
-                withoutDeviceOwnedKeys(blob.features.playerSettings, DeviceOwnedSettings.playerKeys, deviceOwned),
+                withoutDeviceOwnedKeys(blob.features.playerSettings, DeviceOwnedSettings.playerKeysHere, deviceOwned),
                 localPlayerSettings,
             ),
         )

@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.RemoteInput
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import com.nuvio.app.core.ui.AppTheme
@@ -270,7 +272,8 @@ fun SetupWizardScreen(
     // The mode the download steps show: the stored answer, or the one Playback Mode implies while
     // there is none - exactly what downloads would use right now.
     val effectiveDownloadMode = downloadPolicy.effectiveMode(playerSettings.playbackMode.forDownloads())
-    val isPhone = !isDesktop
+    val isTelevision = RemoteInput.isTelevision
+    val isPhone = !isDesktop && !isTelevision
     // Captured once: finishing writes the new revision, and an upgrade must not re-plan itself
     // from the value it just wrote.
     val fromRevision = remember { reviewFromRevision ?: playerSettings.setupWizardCompletedRevision }
@@ -283,6 +286,7 @@ fun SetupWizardScreen(
     val offerDevicePlayer = deviceSetupControls(SetupStep.DevicePlayer, deviceLive.facts).isNotEmpty()
     val offerDeviceNotifications = deviceSetupControls(SetupStep.DeviceNotifications, deviceLive.facts, deviceStale).isNotEmpty()
     val offerThisComputer = deviceSetupControls(SetupStep.ThisComputer, deviceLive.facts, deviceStale).isNotEmpty()
+    val offerDeviceSubtitles = deviceSetupControls(SetupStep.DeviceSubtitles, deviceLive.facts).isNotEmpty()
 
     // ⚠ **Kicked off here rather than on the social step, and that head start is the point.** The
     // probe only runs for a profile the local cache cannot answer for - a second install, a
@@ -318,6 +322,8 @@ fun SetupWizardScreen(
                     offerDevicePlayer = offerDevicePlayer,
                     offerDeviceNotifications = offerDeviceNotifications,
                     offerThisComputer = offerThisComputer,
+                    offerDeviceSubtitles = offerDeviceSubtitles,
+                    offerLook = !isTelevision,
                 ),
             ).firstOrNull() ?: SetupStep.Done
         }
@@ -348,6 +354,8 @@ fun SetupWizardScreen(
         offerDevicePlayer = offerDevicePlayer,
         offerDeviceNotifications = offerDeviceNotifications,
         offerThisComputer = offerThisComputer,
+        offerDeviceSubtitles = offerDeviceSubtitles,
+        offerLook = !isTelevision,
     )
     // A gating upgrade or device run can be put off: its close control is "Not now", and that
     // records the revision like finishing does, so it is not asked again.
@@ -527,6 +535,8 @@ fun SetupWizardScreen(
         onSourceLanguageChange = sourcesController::setSourceLanguage,
         onSubtitleLanguageChange = sourcesController::setSubtitleLanguage,
         onSetUpRecommended = { scope.launch { sourcesController.setUpRecommended() } },
+        onLinkTorBox = if (isTelevision) sourcesController::linkTorBoxAndSetUp else null,
+        onTypeTorBoxKey = sourcesController::typeTorBoxKey,
         onManualUrlChange = sourcesController::setManualUrl,
         onInstallManual = { scope.launch { sourcesController.installManual(emptyUrlMessage) } },
     )
@@ -582,7 +592,8 @@ fun SetupWizardScreen(
         // that `NuvioTheme` scales density by `desktopUiScaleForWindow` against that same
         // 1280x820 base, so this threshold is in scaled dp - at the default window the scale is
         // exactly 1.0 and below it the layout only ever gets *more* room per dp.
-        val useDesktopWizardLayout = isDesktop && windowWidth >= DesktopWizardMinWidth
+        // A TV is the same shape as a desktop window, seen from further away (`TvScale` gives it the room).
+        val useDesktopWizardLayout = (isDesktop || isTelevision) && windowWidth >= DesktopWizardMinWidth
 
         // Each specimen asks for the height it needs, capped so that a short phone always
         // leaves the panel the larger share.
@@ -857,7 +868,7 @@ private fun DeviceStepPreview(step: SetupStep, live: AdvancedSetupLive, desktop:
     val p = live.values.player
     AdvancedPreviewFrame(Modifier.fillMaxSize(), interactive = true) {
         when (step) {
-            SetupStep.DeviceNavigation, SetupStep.DeviceNotifications, SetupStep.ThisComputer -> AdvancedPanelPreview(
+            SetupStep.DeviceNavigation, SetupStep.DeviceNotifications, SetupStep.ThisComputer, SetupStep.DeviceSubtitles -> AdvancedPanelPreview(
                 panel = step.devicePanel,
                 facts = live.facts,
                 values = live.values,
@@ -1054,7 +1065,7 @@ private fun SetupWelcomeSurface(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(onClick = onAdvance) {
+                        Button(onClick = onAdvance, modifier = Modifier.nuvioRemoteStart()) {
                             Text(text = stringResource(Res.string.setup_welcome_start))
                         }
                         TextButton(onClick = onSkipAll) {
@@ -1171,6 +1182,7 @@ private val SetupStep.specimen: SetupSpecimen
         SetupStep.DevicePlayer,
         SetupStep.DeviceNotifications,
         SetupStep.ThisComputer,
+        SetupStep.DeviceSubtitles,
         -> SetupSpecimen.Device
         SetupStep.Language, SetupStep.LanguageOwnTitles, SetupStep.LanguageOtherTitles -> SetupSpecimen.Language
     }
@@ -1181,6 +1193,7 @@ internal val SetupStep.devicePanel: AdvancedSetupPanel
         SetupStep.DeviceNavigation -> AdvancedSetupPanel.NavigationStyle
         SetupStep.DeviceNotifications -> AdvancedSetupPanel.Notifications
         SetupStep.ThisComputer -> AdvancedSetupPanel.StartupTray
+        SetupStep.DeviceSubtitles -> AdvancedSetupPanel.SubtitleLook
         else -> AdvancedSetupPanel.PlayerTouch
     }
 
@@ -1481,7 +1494,8 @@ internal fun SetupAdvanceButton(
         }
         return
     }
-    Button(onClick = onAdvance, enabled = advance == SetupAdvance.Shown) {
+    // With a remote every page starts on the way forward; the answers are one Up away.
+    Button(onClick = onAdvance, modifier = Modifier.nuvioRemoteStart(), enabled = advance == SetupAdvance.Shown) {
         Text(
             text = stringResource(
                 when {
@@ -1617,6 +1631,7 @@ internal fun SetupStepBody(
                 SetupStep.DevicePlayer,
                 SetupStep.DeviceNotifications,
                 SetupStep.ThisComputer,
+                SetupStep.DeviceSubtitles,
                 -> if (deviceLive != null) {
                     AdvancedPanelBody(
                         panel = current.devicePanel,
@@ -2236,7 +2251,11 @@ internal fun SetupToggleRow(
     val tokens = MaterialTheme.nuvio
     Row(
         // The whole row is the switch: easier to hit, and its title is what a screen reader calls it.
-        modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            // Room for the remote's highlight, which is drawn around the row.
+            .then(if (RemoteInput.isTelevision) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2365,6 +2384,7 @@ private val SetupStep.titleRes
         SetupStep.DevicePlayer -> Res.string.setup_device_player_title
         SetupStep.DeviceNotifications -> Res.string.setup_device_notifications_title
         SetupStep.ThisComputer -> Res.string.advanced_setup_category_startup
+        SetupStep.DeviceSubtitles -> Res.string.setup_device_subtitles_title
         SetupStep.PlaybackMode -> Res.string.playback_mode_selector_title
         SetupStep.PlaybackSetup -> Res.string.setup_playback_setup_title
         SetupStep.DownloadMode -> Res.string.download_mode_title
@@ -2424,6 +2444,7 @@ private val SetupStep.subtitleRes
         SetupStep.DeviceNotifications ->
             if (isDesktop) Res.string.advanced_setup_panel_notifications_desktop else Res.string.advanced_setup_panel_notifications_mobile
         SetupStep.ThisComputer -> Res.string.advanced_setup_panel_startup_subtitle
+        SetupStep.DeviceSubtitles -> Res.string.setup_device_subtitles_subtitle
         SetupStep.PlaybackMode -> Res.string.playback_mode_selector_subtitle
         // Never read - `setupStepSubtitle` answers for this step - but enumerated so that a new
         // step is a compile error here rather than a header with no subtitle.

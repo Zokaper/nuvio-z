@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.player.AvailableLanguageOptions
@@ -64,6 +66,9 @@ internal class SetupSourcesActions(
     val onSourceLanguageChange: (String) -> Unit = {},
     val onSubtitleLanguageChange: (String) -> Unit = {},
     val onSetUpRecommended: () -> Unit = {},
+    /** Links TorBox with a code, for as long as it is being called. Null where the key is typed. */
+    val onLinkTorBox: (suspend () -> Unit)? = null,
+    val onTypeTorBoxKey: () -> Unit = {},
     val onManualUrlChange: (String) -> Unit = {},
     val onInstallManual: () -> Unit = {},
 )
@@ -113,7 +118,7 @@ private fun SourcesQuestion(actions: SetupSourcesActions) {
     SetupParagraph(stringResource(Res.string.setup_sources_question_body))
     SetupParagraph(stringResource(Res.string.setup_sources_question_own))
     SourcesButtonRow {
-        Button(onClick = actions.onUseRecommended) {
+        Button(onClick = actions.onUseRecommended, modifier = Modifier.nuvioRemoteStart()) {
             Text(stringResource(Res.string.setup_sources_use_recommended))
         }
         TextButton(onClick = actions.onSetUpManually) {
@@ -166,7 +171,7 @@ private fun SourcesNeedAttention(actions: SetupSourcesActions) {
     SourcesWarningBanner(stringResource(Res.string.setup_sources_attention_title))
     SetupParagraph(stringResource(Res.string.setup_sources_attention_body))
     SourcesButtonRow {
-        Button(onClick = actions.onUseRecommended) {
+        Button(onClick = actions.onUseRecommended, modifier = Modifier.nuvioRemoteStart()) {
             Text(stringResource(Res.string.setup_sources_use_recommended))
         }
         TextButton(onClick = actions.onSetUpManually) {
@@ -177,13 +182,16 @@ private fun SourcesNeedAttention(actions: SetupSourcesActions) {
 
 /** An addon is still loading: no verdict yet, so none is shown. */
 @Composable
-private fun SourcesChecking() {
+private fun SourcesChecking() = SourcesWaiting(stringResource(Res.string.setup_sources_checking))
+
+@Composable
+private fun SourcesWaiting(text: String) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NuvioLoadingIndicator(color = MaterialTheme.nuvio.colors.textSecondary, modifier = Modifier.size(18.dp))
-        SetupParagraph(stringResource(Res.string.setup_sources_checking))
+        SetupParagraph(text)
     }
 }
 
@@ -203,6 +211,14 @@ private fun SourcesRecommended(state: SetupSourcesState, actions: SetupSourcesAc
         SourcesHeading(stringResource(Res.string.setup_sources_recommended_title))
     }
     SetupParagraph(stringResource(Res.string.setup_sources_recommended_body))
+
+    // A TV links with a code. The languages are the Language step's answers, two pages earlier.
+    var typing by remember { mutableStateOf(false) }
+    val link = actions.onLinkTorBox
+    if (link != null && !typing) {
+        SourcesLinkTorBox(state, link, onTypeKey = { typing = true; actions.onTypeTorBoxKey() })
+        return
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -254,16 +270,10 @@ private fun SourcesRecommended(state: SetupSourcesState, actions: SetupSourcesAc
         onClick = { if (!state.busy) pickingSubtitle = true },
     )
 
-    state.recommendedFailure?.let { failure ->
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(failure.messageRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.colors.danger,
-            )
-            state.recommendedFailureDetail?.let { detail ->
-                Text(text = detail, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
-            }
+    SourcesFailure(state)
+    if (link != null) {
+        TextButton(onClick = { typing = false }, enabled = !state.busy) {
+            Text(stringResource(Res.string.setup_sources_link_use_code))
         }
     }
 
@@ -308,6 +318,35 @@ private fun SourcesRecommended(state: SetupSourcesState, actions: SetupSourcesAc
     }
 }
 
+/** The recommended setup by code: show it, wait, and carry on by itself once it is approved. */
+@Composable
+private fun SourcesLinkTorBox(state: SetupSourcesState, link: suspend () -> Unit, onTypeKey: () -> Unit) {
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(attempt) { link() }
+    if (state.busy) {
+        SourcesWaiting(stringResource(Res.string.setup_sources_setting_up))
+        return
+    }
+    SourcesFailure(state)
+    TorBoxLinkBody(state = state.torBoxLink ?: TorBoxLinkState.Starting, onAgain = { attempt++ }, onTypeKey = onTypeKey)
+}
+
+@Composable
+private fun SourcesFailure(state: SetupSourcesState) {
+    val tokens = MaterialTheme.nuvio
+    val failure = state.recommendedFailure ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(failure.messageRes),
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.colors.danger,
+        )
+        state.recommendedFailureDetail?.let { detail ->
+            Text(text = detail, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+        }
+    }
+}
+
 @Composable
 private fun SourcesManual(
     state: SetupSourcesState,
@@ -330,7 +369,7 @@ private fun SourcesManual(
             value = state.manualUrl,
             onValueChange = actions.onManualUrlChange,
             placeholder = stringResource(Res.string.setup_sources_url_placeholder),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).nuvioRemoteStart(),
         )
         Button(onClick = actions.onInstallManual, enabled = !state.busy) {
             if (state.busy) {

@@ -53,6 +53,17 @@ internal const val EXO_OUTLINE_STROKE_DP: Float = 2f
 internal const val EXO_BOX_CORNER_DP: Float = 2f
 internal const val EXO_BOX_PADDING_RATIO: Float = 0.125f
 
+/**
+ * ExoPlayer on a TV: its sp are a fraction of a screen 675 high (`TvScale`) where a phone on its side is
+ * about 390, so the same "18" came out at 2.7% of the height instead of 4.6%. This makes them equal.
+ */
+internal const val EXO_TV_SUBTITLE_SCALE: Float = 1.7f
+private const val TV_FRAME_HEIGHT: Float = 675f
+
+/** The size handed to ExoPlayer's `SubtitleView`, in sp. */
+internal fun exoSubtitleSizeSp(fontSizeSp: Int, television: Boolean): Float =
+    if (television) fontSizeSp * EXO_TV_SUBTITLE_SCALE else fontSizeSp.toFloat()
+
 /** Android libmpv `sub-font-size`. */
 internal fun androidMpvSubtitleFontSize(fontSizeSp: Int): Int =
     (fontSizeSp * ANDROID_MPV_SUBTITLE_FONT_SIZE_SCALE).toInt().coerceIn(
@@ -113,11 +124,12 @@ fun subtitleFrameGeometry(
     bottomOffset: Int,
     backgroundVisible: Boolean,
     frameHeightDp: Float,
+    television: Boolean = false,
 ): SubtitleFrameGeometry {
     val perScaledPixel = frameHeightDp / MPV_SCALED_FRAME_HEIGHT
     return when (renderer) {
         SubtitleRenderer.ExoPlayer -> SubtitleFrameGeometry(
-            fontSize = fontSizeSp.toFloat(),
+            fontSize = exoSubtitleSizeSp(fontSizeSp, television) * (if (television) frameHeightDp / TV_FRAME_HEIGHT else 1f),
             fontSizeIsSp = true,
             bottomDp = frameHeightDp * exoSubtitleBottomPaddingFraction(bottomOffset),
             outlineStrokeDp = if (outlineEnabled) EXO_OUTLINE_STROKE_DP else 0f,

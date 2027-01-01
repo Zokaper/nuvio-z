@@ -43,6 +43,17 @@ class SubtitleRenderGeometryTest {
     }
 
     @Test
+    fun aTvShowsExoPlayerTextAboutAsBigAsAPhoneDoes() {
+        near(18f, exoSubtitleSizeSp(18, television = false))
+        val phone = 18f / 390f
+        val tv = exoSubtitleSizeSp(18, television = true) / 675f
+        assertTrue(tv in phone * 0.95f..phone * 1.05f, "$tv of the height against $phone")
+        // The setup preview draws the same share of its own, other, frame.
+        val preview = subtitleFrameGeometry(SubtitleRenderer.ExoPlayer, 18, true, 2, 20, false, frameHeightDp = 720f, television = true)
+        near(tv, preview.fontSize / 720f)
+    }
+
+    @Test
     fun mpvTextGrowsWithTheFrame() {
         val g = subtitleFrameGeometry(SubtitleRenderer.Mpv, 18, true, 2, 0, false, frameHeightDp = 360f)
         assertFalse(g.fontSizeIsSp)

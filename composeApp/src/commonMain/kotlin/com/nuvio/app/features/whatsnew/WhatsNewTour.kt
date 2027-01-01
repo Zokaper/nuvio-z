@@ -98,6 +98,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -499,6 +500,7 @@ private fun BoxScope.TourControls(
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (hovered) Color.White else Color(0xFFF5F7F8))
                     .focusRequester(next)
+                    .nuvioRemoteStart()
                     .clickable(touch, indication = null, role = Role.Button) { if (state.onList) onFinish() else state.goTo(state.page + 1) }
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.Center,

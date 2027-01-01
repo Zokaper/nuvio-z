@@ -47,6 +47,7 @@ import com.nuvio.app.core.debug.SelfSigningSpike
 import com.nuvio.app.core.build.NuvioZVersion
 import com.nuvio.app.core.ui.NuvioSegment
 import com.nuvio.app.core.ui.NuvioSegmentedChoice
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
 import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
 import com.nuvio.app.core.ui.nuvio
@@ -72,6 +73,8 @@ import com.nuvio.app.features.setup.DeviceSetupLauncher
 import nuvio.composeapp.generated.resources.zsettings_device_setup_desktop
 import nuvio.composeapp.generated.resources.zsettings_device_setup_mobile
 import nuvio.composeapp.generated.resources.zsettings_device_setup_description
+import nuvio.composeapp.generated.resources.zsettings_device_setup_description_tv
+import nuvio.composeapp.generated.resources.zsettings_device_setup_tv
 
 // String keys by wildcard: this file reads about forty, most of them upstream's own row copy.
 
@@ -354,8 +357,16 @@ internal fun LazyListScope.zSettingsRootContent(
                 // Device Setup on demand (2026-10-24): the per-device steps, for this profile, here.
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
-                    title = stringResource(if (isDesktop) Res.string.zsettings_device_setup_desktop else Res.string.zsettings_device_setup_mobile),
-                    description = stringResource(Res.string.zsettings_device_setup_description),
+                    title = stringResource(
+                        when {
+                            isDesktop -> Res.string.zsettings_device_setup_desktop
+                            RemoteInput.isTelevision -> Res.string.zsettings_device_setup_tv
+                            else -> Res.string.zsettings_device_setup_mobile
+                        },
+                    ),
+                    description = stringResource(
+                        if (RemoteInput.isTelevision) Res.string.zsettings_device_setup_description_tv else Res.string.zsettings_device_setup_description,
+                    ),
                     icon = Icons.Rounded.Devices,
                     isTablet = isTablet,
                     onClick = DeviceSetupLauncher::open,
@@ -379,7 +390,7 @@ internal fun LazyListScope.zSettingsRootContent(
                     isTablet = isTablet,
                     onClick = { ProblemReports.open(ReportOrigin.Settings) },
                 )
-                if (!isDesktop) {
+                if (!isDesktop && !RemoteInput.isTelevision) {
                     val shake by ProblemReports.shakeEnabled.collectAsStateWithLifecycle()
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(

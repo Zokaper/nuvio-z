@@ -169,6 +169,7 @@ fun SetupDiagram(
             SetupStep.DevicePlayer,
             SetupStep.DeviceNotifications,
             SetupStep.ThisComputer,
+            SetupStep.DeviceSubtitles,
             SetupStep.Language,
             SetupStep.LanguageOwnTitles,
             SetupStep.LanguageOtherTitles,

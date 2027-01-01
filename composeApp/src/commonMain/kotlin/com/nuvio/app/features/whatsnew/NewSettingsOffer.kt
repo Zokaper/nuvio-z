@@ -35,11 +35,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.zdevice_offer_body_desktop
 import nuvio.composeapp.generated.resources.zdevice_offer_body_mobile
+import nuvio.composeapp.generated.resources.zdevice_offer_body_tv
+import nuvio.composeapp.generated.resources.zdevice_offer_title_tv
 import nuvio.composeapp.generated.resources.zdevice_offer_later
 import nuvio.composeapp.generated.resources.zdevice_offer_no
 import nuvio.composeapp.generated.resources.zdevice_offer_title_desktop
@@ -130,8 +134,20 @@ internal fun DeviceSetupOffer(onYes: () -> Unit, onNo: () -> Unit) {
 @Composable
 internal fun DeviceSetupOfferContent(onYes: () -> Unit, onNo: () -> Unit) {
     SetupOfferContent(
-        title = stringResource(if (isDesktop) Res.string.zdevice_offer_title_desktop else Res.string.zdevice_offer_title_mobile),
-        body = stringResource(if (isDesktop) Res.string.zdevice_offer_body_desktop else Res.string.zdevice_offer_body_mobile),
+        title = stringResource(
+            when {
+                isDesktop -> Res.string.zdevice_offer_title_desktop
+                RemoteInput.isTelevision -> Res.string.zdevice_offer_title_tv
+                else -> Res.string.zdevice_offer_title_mobile
+            },
+        ),
+        body = stringResource(
+            when {
+                isDesktop -> Res.string.zdevice_offer_body_desktop
+                RemoteInput.isTelevision -> Res.string.zdevice_offer_body_tv
+                else -> Res.string.zdevice_offer_body_mobile
+            },
+        ),
         note = stringResource(Res.string.zdevice_offer_later),
         noLabel = stringResource(Res.string.zdevice_offer_no),
         yesLabel = stringResource(Res.string.zdevice_offer_yes),
@@ -189,7 +205,7 @@ private fun SetupOfferContent(
                     FilledTonalButton(onClick = onNo, shape = tokens.shapes.button) {
                         Text(noLabel)
                     }
-                    Button(onClick = onYes, shape = tokens.shapes.button) {
+                    Button(onClick = onYes, modifier = Modifier.nuvioRemoteStart(), shape = tokens.shapes.button) {
                         Text(yesLabel)
                     }
                 }

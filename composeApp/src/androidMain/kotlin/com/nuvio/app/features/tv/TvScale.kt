@@ -3,6 +3,7 @@ package com.nuvio.app.features.tv
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import com.nuvio.app.core.ui.RemoteInput
 import kotlin.math.roundToInt
 
 /**
@@ -16,6 +17,7 @@ internal object TvScale {
     fun apply(base: Context): Context {
         val uiMode = base.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
         if (uiMode.currentModeType != Configuration.UI_MODE_TYPE_TELEVISION) return base
+        RemoteInput.isTelevision = true // before anything asks
         val metrics = base.resources.displayMetrics
         val height = minOf(metrics.widthPixels, metrics.heightPixels)
         val dpi = (height / HEIGHT_DP * 160).roundToInt()

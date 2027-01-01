@@ -1,5 +1,6 @@
 package com.nuvio.app.core.sync
 
+import com.nuvio.app.core.ui.RemoteInput
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -36,6 +37,29 @@ internal object DeviceOwnedSettings {
         "hold_to_speed_enabled",
         "hold_to_speed_value",
     )
+
+    /** What a TV's Device Setup asks besides: the size that reads well from the sofa is wrong on a phone. */
+    val televisionPlayerKeys: Set<String> = setOf("subtitle_font_size_sp")
+
+    val playerKeysHere: Set<String>
+        get() = if (RemoteInput.isTelevision) playerKeys + televisionPlayerKeys else playerKeys
+
+    // What the profile's other devices use, as last received, per profile. See `exportedPlayerSettings`.
+    private var received: Pair<Int, JsonObject>? = null
+
+    fun playerSettingsReceived(profileId: Int, payload: JsonObject) {
+        received = profileId to payload
+    }
+
+    /**
+     * [local] as this device uploads it. Phones and tablets follow the subtitle size they receive, so a TV
+     * never sends its own: it passes on the one it got, or none, which leaves theirs alone.
+     */
+    fun exportedPlayerSettings(profileId: Int, local: JsonObject, television: Boolean = RemoteInput.isTelevision): JsonObject {
+        if (!television) return local
+        val shared = received?.takeIf { it.first == profileId }?.second.orEmpty()
+        return JsonObject(local.filterKeys { it !in televisionPlayerKeys } + shared.filterKeys { it in televisionPlayerKeys })
+    }
 }
 
 /** [payload] without [keys] when the device owns them, unchanged otherwise. */

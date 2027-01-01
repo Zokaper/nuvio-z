@@ -304,6 +304,12 @@ enum class SetupStep {
      */
     ThisComputer,
 
+    /**
+     * TV only: how big subtitles are, which is a question about the sofa rather than the person. Only
+     * with [SetupWizardPlan.offerDeviceSubtitles].
+     */
+    DeviceSubtitles,
+
     /** Records the revision. */
     Done,
 }
@@ -439,7 +445,7 @@ data class SetupWizardPlan(
      */
     val downloadModeName: String = "MANUAL",
 
-    /** False on desktop: no mobile-data question, and Manual has nothing left to ask. */
+    /** False on desktop and on a TV: no mobile-data question, and Manual has nothing left to ask. */
     val isPhone: Boolean = true,
 
     /** Which wizard this is. A re-run from Settings is always [SetupWizardRun.Full]. */
@@ -480,6 +486,12 @@ data class SetupWizardPlan(
 
     /** [SetupStep.ThisComputer] has something to ask here: desktop, while [deviceStale]. */
     val offerThisComputer: Boolean = false,
+
+    /** [SetupStep.DeviceSubtitles] has something to ask here: a TV, without an external player. */
+    val offerDeviceSubtitles: Boolean = false,
+
+    /** False on a TV: its Home draws its own cards, so [SetupStep.Look] would change nothing there. */
+    val offerLook: Boolean = true,
 )
 
 /** What the download-setup step asks in this plan. */
@@ -515,6 +527,8 @@ private fun setupWizardStepsUnpruned(plan: SetupWizardPlan): List<SetupStep> = S
         SetupStep.DevicePlayer -> plan.offerDevicePlayer
         SetupStep.DeviceNotifications -> plan.offerDeviceNotifications
         SetupStep.ThisComputer -> plan.offerThisComputer
+        SetupStep.DeviceSubtitles -> plan.offerDeviceSubtitles
+        SetupStep.Look -> plan.offerLook
         SetupStep.PlaybackSetup ->
             playbackSetupVariant(plan.playbackModeName) != PlaybackSetupVariant.None
         SetupStep.DownloadSetup ->
@@ -534,6 +548,7 @@ private val DeviceRunSteps: Set<SetupStep> = setOf(
     SetupStep.DevicePlayer,
     SetupStep.DeviceNotifications,
     SetupStep.ThisComputer,
+    SetupStep.DeviceSubtitles,
     SetupStep.Done,
 )
 

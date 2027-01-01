@@ -269,6 +269,28 @@ class SetupWizardStepsTest {
     }
 
     @Test
+    fun deviceSetupOnATvIsPictureAndSubtitles() {
+        val tv = SetupWizardPlan(
+            playbackModeName = "INSTANT",
+            isPhone = false,
+            run = SetupWizardRun.Device,
+            deviceStale = true,
+            offerDeviceSubtitles = true,
+            offerLook = false,
+        )
+        assertEquals(listOf(SetupStep.PlaybackSetup, SetupStep.DeviceSubtitles, SetupStep.Done), setupWizardSteps(tv))
+        // Classic picks its own file, so the picture is not asked - but there is still something to ask.
+        assertEquals(listOf(SetupStep.DeviceSubtitles, SetupStep.Done), setupWizardSteps(tv.copy(playbackModeName = "CLASSIC")))
+    }
+
+    @Test
+    fun initialSetupOnATvSkipsTheCardsAndEndsWithSubtitles() {
+        val steps = setupWizardSteps(SetupWizardPlan(isPhone = false, offerDeviceSubtitles = true, offerLook = false))
+        assertFalse(SetupStep.Look in steps)
+        assertEquals(listOf(SetupStep.Theme, SetupStep.DeviceSubtitles, SetupStep.Done), steps.takeLast(3))
+    }
+
+    @Test
     fun aDeviceRunWithNothingToAskShowsNothing() {
         val plan = SetupWizardPlan(isPhone = false, run = SetupWizardRun.Device, arrival = false, deviceStale = false)
         assertEquals(emptyList(), setupWizardSteps(plan))
@@ -561,15 +583,17 @@ class SetupWizardStepsTest {
         )
         // WelcomeBack belongs to an arrival alone; the device steps end a full run where the
         // platform offers them (Device Setup redesign, 2026-10-24).
-        val deviceSteps = setOf(SetupStep.DeviceNavigation, SetupStep.DevicePlayer, SetupStep.DeviceNotifications, SetupStep.ThisComputer)
+        val deviceSteps = setOf(
+            SetupStep.DeviceNavigation, SetupStep.DevicePlayer, SetupStep.DeviceNotifications, SetupStep.ThisComputer, SetupStep.DeviceSubtitles,
+        )
         assertEquals(SetupStep.entries - SetupStep.WelcomeBack - deviceSteps, setupWizardSteps(full))
         assertEquals(
             SetupStep.entries - SetupStep.WelcomeBack,
             setupWizardSteps(
-                full.copy(offerDeviceNavigation = true, offerDevicePlayer = true, offerDeviceNotifications = true, offerThisComputer = true),
+                full.copy(offerDeviceNavigation = true, offerDevicePlayer = true, offerDeviceNotifications = true, offerThisComputer = true, offerDeviceSubtitles = true),
             ),
         )
-        assertEquals(19, SetupStep.entries.size)
+        assertEquals(20, SetupStep.entries.size)
     }
 
     @Test

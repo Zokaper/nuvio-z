@@ -3545,7 +3545,7 @@ private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHei
                 if (style.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT,
             )
         )
-        val fontSizeSp = style.fontSizeSp.toFloat()
+        val fontSizeSp = exoSubtitleSizeSp(style.fontSizeSp, com.nuvio.app.core.ui.RemoteInput.isTelevision) // Z
         when {
             pipVideoHeightPx == null -> setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
             // The PiP window matches the video, so a fraction of its height follows window resizes.

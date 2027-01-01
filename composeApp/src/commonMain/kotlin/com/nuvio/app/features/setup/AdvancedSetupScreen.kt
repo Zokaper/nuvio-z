@@ -118,6 +118,7 @@ import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.nuvioRemoteModal
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
@@ -165,6 +166,7 @@ import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
@@ -353,7 +355,7 @@ fun AdvancedSetupScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val insets = WindowInsets.safeDrawing.asPaddingValues()
-            val wideDesktop = isDesktop && maxWidth >= AdvancedSetupDesktopMinWidth
+            val wideDesktop = (isDesktop || RemoteInput.isTelevision) && maxWidth >= AdvancedSetupDesktopMinWidth
             // Only the hub <-> panel change crossfades the whole surface. Moving between panels -
             // Next, Back, the whole tour - keeps the frame, the preview area and the footer in place
             // and animates only what changes inside them, as Initial Setup does.
@@ -547,11 +549,12 @@ internal fun rememberAdvancedSetupLive(): AdvancedSetupLive {
     }.collectAsStateWithLifecycle()
 
     val effectiveDownloadMode = downloadPolicy.effectiveMode(player.playbackMode.forDownloads())
-    val platformFacts = remember {
+    val platformFacts = remember(RemoteInput.isTelevision) {
         AdvancedSetupFacts(
             isAndroid = !isIos && !isDesktop,
             isIos = isIos,
             isDesktop = isDesktop,
+            isTelevision = RemoteInput.isTelevision,
             navGlowSupported = !isIos && !isDesktop && floatingNavigationGlowSupported,
             liquidGlassSupported = isIos && isLiquidGlassNativeTabBarSupported(),
             downloadsEnabled = AppFeaturePolicy.downloadsEnabled,
@@ -1203,7 +1206,7 @@ internal fun AdvancedSetupPanelFrame(
                 )
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = onAdvance) {
+            Button(onClick = onAdvance, modifier = if (touring) Modifier.nuvioRemoteStart() else Modifier) {
                 Text(
                     stringResource(
                         when {
@@ -1555,7 +1558,7 @@ internal fun AdvancedPanelPreview(
             episodeCardStyle = values.episodeCardStyle,
             blurUnwatched = values.blurUnwatchedEpisodes,
             episodeRatings = values.episodeRatings,
-            randomEpisodeAvailable = facts.isMobile && values.randomEpisodeAvailable,
+            randomEpisodeAvailable = !facts.isDesktop && values.randomEpisodeAvailable,
             cornerRadiusDp = values.posterCornerRadiusDp,
             desktop = desktop || facts.isDesktop,
         )

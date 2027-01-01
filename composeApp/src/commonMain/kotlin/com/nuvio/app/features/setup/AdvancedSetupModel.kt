@@ -194,6 +194,8 @@ data class AdvancedSetupFacts(
     val isAndroid: Boolean = false,
     val isIos: Boolean = false,
     val isDesktop: Boolean = false,
+    /** The Android app on a TV (with [isAndroid]): a remote, no touch, its own Home and menu. */
+    val isTelevision: Boolean = false,
     /** Android 13+: the navigation bar's glow exists. */
     val navGlowSupported: Boolean = false,
     /** iPhone on iOS 26+: the native Liquid Glass tab bar exists. */
@@ -221,7 +223,8 @@ data class AdvancedSetupFacts(
     /** The platform registered its Social alert controls (the phone's switches, the desktop's pop-ups). */
     val alertsAvailable: Boolean = false,
 ) {
-    val isMobile: Boolean get() = isAndroid || isIos
+    /** Something held in the hand: touch, mobile data, alerts. Not a TV, though that runs Android too. */
+    val isMobile: Boolean get() = (isAndroid || isIos) && !isTelevision
 }
 
 /** The controls [panel] shows under [facts], in order. Empty means the panel is dropped. */
@@ -281,6 +284,8 @@ fun advancedSetupControls(panel: AdvancedSetupPanel, facts: AdvancedSetupFacts):
         }
         AdvancedSetupPanel.NavigationStyle -> buildList {
             when {
+                // A TV has one menu, on the left (`TvMenu`).
+                facts.isTelevision -> Unit
                 facts.isAndroid -> {
                     add(AdvancedSetupControl.NavBarStyle)
                     if (facts.navGlowSupported) add(AdvancedSetupControl.NavBarGlow)
@@ -303,16 +308,21 @@ fun advancedSetupControls(panel: AdvancedSetupPanel, facts: AdvancedSetupFacts):
                 add(AdvancedSetupControl.HoverTrailerSound)
             }
         }
-        AdvancedSetupPanel.HomeHero -> listOf(AdvancedSetupControl.HeroSection, AdvancedSetupControl.CatalogTypeLabels)
-        AdvancedSetupPanel.HomeContinueWatching ->
-            listOf(AdvancedSetupControl.ContinueWatchingVisible, AdvancedSetupControl.ContinueWatchingStyle, AdvancedSetupControl.EpisodeThumbnails)
+        // A TV's Home (`TvHome`) always has the title on top and one size of card.
+        AdvancedSetupPanel.HomeHero ->
+            if (facts.isTelevision) emptyList() else listOf(AdvancedSetupControl.HeroSection, AdvancedSetupControl.CatalogTypeLabels)
+        AdvancedSetupPanel.HomeContinueWatching -> buildList {
+            add(AdvancedSetupControl.ContinueWatchingVisible)
+            if (!facts.isTelevision) add(AdvancedSetupControl.ContinueWatchingStyle)
+            add(AdvancedSetupControl.EpisodeThumbnails)
+        }
         AdvancedSetupPanel.DetailLayout -> listOf(AdvancedSetupControl.DetailBackground, AdvancedSetupControl.DetailTabLayout, AdvancedSetupControl.OverallRatings)
         // Random Episode is mobile-only and off by default: offered, last, never pushed.
         AdvancedSetupPanel.DetailEpisodes -> buildList {
             add(AdvancedSetupControl.EpisodeCardStyle)
             add(AdvancedSetupControl.BlurUnwatchedEpisodes)
             add(AdvancedSetupControl.EpisodeRatings)
-            if (facts.isMobile) add(AdvancedSetupControl.RandomEpisode)
+            if (!facts.isDesktop) add(AdvancedSetupControl.RandomEpisode)
         }
         AdvancedSetupPanel.SourceListLook ->
             listOf(AdvancedSetupControl.SourceBackground, AdvancedSetupControl.SourceSizeBadges, AdvancedSetupControl.SourceBadgePlacement, AdvancedSetupControl.SourceAddonLogo)
@@ -326,7 +336,7 @@ fun advancedSetupControls(panel: AdvancedSetupPanel, facts: AdvancedSetupFacts):
         AdvancedSetupPanel.EnhancedMetadata -> listOf(AdvancedSetupControl.TmdbEnrichment, AdvancedSetupControl.TmdbLanguage, AdvancedSetupControl.MdbListRatingsLink)
         AdvancedSetupPanel.Notifications -> buildList {
             if (facts.isMobile) add(AdvancedSetupControl.EpisodeAlerts)
-            if (facts.alertsAvailable) add(AdvancedSetupControl.PlatformAlerts)
+            if (facts.alertsAvailable && !facts.isTelevision) add(AdvancedSetupControl.PlatformAlerts)
         }
         // This computer is the desktop's alone, whatever a platform registered.
         AdvancedSetupPanel.StartupTray -> buildList {
@@ -450,6 +460,7 @@ fun previousAdvancedSetupTourStop(
  *   second profile must not change them for the first).
  * - [SetupStep.ThisComputer]: [AdvancedSetupPanel.StartupTray], only while [deviceStale] - every row
  *   on it belongs to the machine.
+ * - [SetupStep.DeviceSubtitles]: the size alone, from [AdvancedSetupPanel.SubtitleLook]. TV only.
  */
 fun deviceSetupControls(
     step: SetupStep,
@@ -471,6 +482,8 @@ fun deviceSetupControls(
     SetupStep.DeviceNotifications -> advancedSetupControls(AdvancedSetupPanel.Notifications, facts)
         .filter { deviceStale || it != AdvancedSetupControl.PlatformAlerts }
     SetupStep.ThisComputer -> if (deviceStale) advancedSetupControls(AdvancedSetupPanel.StartupTray, facts) else emptyList()
+    SetupStep.DeviceSubtitles ->
+        if (facts.isTelevision && !facts.externalPlayer) listOf(AdvancedSetupControl.SubtitleSize) else emptyList()
     else -> emptyList()
 }
 

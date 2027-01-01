@@ -11,10 +11,11 @@ class AdvancedSetupModelTest {
     private val iosOld = AdvancedSetupFacts(isIos = true, liquidGlassSupported = false)
     private val iosNew = AdvancedSetupFacts(isIos = true, liquidGlassSupported = true)
     private val desktop = AdvancedSetupFacts(isDesktop = true)
+    private val tv = AdvancedSetupFacts(isAndroid = true, isTelevision = true, navGlowSupported = true, alertsAvailable = true)
 
     /** Every platform and every state that moves panels in and out. */
     private val everyFacts: List<AdvancedSetupFacts> = buildList {
-        listOf(android, android.copy(navGlowSupported = false), iosOld, iosNew, desktop).forEach { base ->
+        listOf(android, android.copy(navGlowSupported = false), iosOld, iosNew, desktop, tv).forEach { base ->
             listOf("CLASSIC", "STREAMLINED", "INSTANT").forEach { mode ->
                 listOf("AUTOMATIC", "ASSISTED", "MANUAL").forEach { downloads ->
                     listOf(true, false).forEach { social ->
@@ -47,6 +48,22 @@ class AdvancedSetupModelTest {
                 assertEquals(controls.toSet().size, controls.size, "$panel repeats a control")
             }
         }
+    }
+
+    @Test
+    fun aTvIsNotAskedWhatOnlyAPhoneHas() {
+        listOf("CLASSIC", "STREAMLINED", "INSTANT").forEach { mode ->
+            val controls = AdvancedSetupPanel.entries.flatMap { advancedSetupControls(it, tv.copy(playbackModeName = mode)) }
+            listOf(
+                AdvancedSetupControl.NavBarStyle, AdvancedSetupControl.NavBarGlow, AdvancedSetupControl.TouchGestures,
+                AdvancedSetupControl.HoldToSpeed, AdvancedSetupControl.LegacyPlayerLayout, AdvancedSetupControl.DownloadMobileData,
+                AdvancedSetupControl.MeteredCap, AdvancedSetupControl.EpisodeAlerts, AdvancedSetupControl.PlatformAlerts,
+                AdvancedSetupControl.HeroSection, AdvancedSetupControl.ContinueWatchingStyle,
+            ).forEach { assertFalse(it in controls, "$it in $mode") }
+        }
+        assertEquals(listOf(AdvancedSetupControl.SubtitleSize), deviceSetupControls(SetupStep.DeviceSubtitles, tv))
+        assertTrue(deviceSetupControls(SetupStep.DeviceSubtitles, tv.copy(externalPlayer = true)).isEmpty())
+        listOf(android, iosNew, desktop).forEach { assertTrue(deviceSetupControls(SetupStep.DeviceSubtitles, it).isEmpty()) }
     }
 
     @Test
@@ -247,7 +264,7 @@ class AdvancedSetupModelTest {
         assertTrue(playerPanels.containsAll(expected))
     }
 
-    private val deviceSteps = listOf(SetupStep.DeviceNavigation, SetupStep.DevicePlayer, SetupStep.DeviceNotifications, SetupStep.ThisComputer)
+    private val deviceSteps = listOf(SetupStep.DeviceNavigation, SetupStep.DevicePlayer, SetupStep.DeviceNotifications, SetupStep.ThisComputer, SetupStep.DeviceSubtitles)
 
     @Test
     fun deviceStepsCarryNoMoreThanAPanelMay() {

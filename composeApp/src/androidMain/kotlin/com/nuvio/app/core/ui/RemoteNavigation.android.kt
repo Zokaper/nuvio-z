@@ -104,6 +104,8 @@ private class RemoteWindow(private val composeView: View) {
     private val opened = ArrayDeque<Rect>()
     private var settling: Runnable? = null
     private var waiting = false
+    private var startTries = 0
+    private var keyUsed = false
     private var leftPage: Rect? = null
     private val lastInRow = HashMap<Int, Int>()
     private var checkedGeneration = -1
@@ -113,6 +115,7 @@ private class RemoteWindow(private val composeView: View) {
         ring.attach()
         if (isPage) RemoteInput.enterPage = ::enterPage
         selectSomethingSoon()
+        if (!isPage) startWhereAsked(START_TRIES)
         composeView.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
         composeView.addOnAttachStateChangeListener(attachListener)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) listenForKeys()
@@ -135,6 +138,7 @@ private class RemoteWindow(private val composeView: View) {
         val down = event.action == KeyEvent.ACTION_DOWN
         val code = event.keyCode
         if (down) stopSettling()
+        keyUsed = keyUsed || down
         RemoteInput.menuReachable = code == KeyEvent.KEYCODE_DPAD_LEFT
         if (selfDriven != null && modal() == null) return onSelfDrivenKey(event, dispatch)
         if (down && event.repeatCount == 0 && isSelect(code)) {
@@ -290,7 +294,7 @@ private class RemoteWindow(private val composeView: View) {
                 val selected = ring.selectedBounds()
                 val modal = modal()
                 val lost = if (modal != null) {
-                    modal.config.getOrNull(RemoteModalKey) == true && !modal.holdsFocus()
+                    modal.config.getOrNull(RemoteModalKey) == true && (!modal.holdsFocus() || strayedFromStart(selected))
                 } else when (selfDriven) {
                     RemoteSurface.Page -> nodes().none { it.owns(RemoteSurface.Page) }
                     // The menu keeps the remote only until the page it opened has something to select.
@@ -312,10 +316,34 @@ private class RemoteWindow(private val composeView: View) {
         composeView.postDelayed(attempt, first)
     }
 
+    /** The pressed button went away with its page, and Android selected the first thing of the next one. */
+    private fun strayedFromStart(selected: Rect?): Boolean {
+        val from = pressed ?: return false
+        if (selected == null || selected == from) return false
+        val start = targets(includeSelected = true).firstOrNull { it.config.getOrNull(RemoteStartKey) == true }
+        return start != null && start.config.getOrNull(SemanticsProperties.Focused) != true
+    }
+
     /** What was pressed went away with its pane, and Android gave the focus to the pane on its left. */
     private fun isInOtherPane(selected: Rect): Boolean {
         val from = pressed ?: return false
         return onTvTab() && selected.right <= from.left
+    }
+
+    /** Android selects a dialog's first button by itself, which can be its cross: [nuvioRemoteStart] overrules it. */
+    private fun startWhereAsked(triesLeft: Int) {
+        if (!RemoteInput.isTelevision || keyUsed || triesLeft == 0) return
+        composeView.postDelayed(
+            {
+                val start = if (keyUsed || !composeView.hasWindowFocus()) null else {
+                    targets(includeSelected = true).firstOrNull { it.config.getOrNull(RemoteStartKey) == true }
+                }
+                log { "start asked: ${start?.boundsInRoot} touch=${composeView.isInTouchMode} focused=${composeView.isFocused} now=${ring.selectedBounds()}" }
+                if (start == null) startWhereAsked(triesLeft - 1) else start.focus()
+                composeView.postInvalidateOnAnimation()
+            },
+            START_EVERY_MS,
+        )
     }
 
     /** On a TV there is no finger to start with, so a page that has been still for a moment gets a selection. */
@@ -325,8 +353,22 @@ private class RemoteWindow(private val composeView: View) {
         composeView.postDelayed(
             {
                 waiting = false
-                val idle = ring.selectedBounds() == null && !pictureSelected && selfDriven == null
-                if (idle && settling == null && composeView.hasWindowFocus() && !isBehindModal()) start()
+                val modal = modal()
+                val idle = if (modal != null) {
+                    // It opened by itself, without a press in this window to settle after.
+                    modal.config.getOrNull(RemoteModalKey) == true && !modal.holdsFocus()
+                } else {
+                    ring.selectedBounds() == null && !pictureSelected && selfDriven == null
+                }
+                log { "nothing selected: idle=$idle settling=${settling != null} window=${composeView.hasWindowFocus()}" }
+                if (!idle || settling != null) return@postDelayed
+                if (composeView.hasWindowFocus() && start()) {
+                    startTries = 0
+                    checkedGeneration = -1
+                    composeView.postInvalidateOnAnimation()
+                } else if (startTries++ < SETTLE_TRIES) {
+                    selectSomethingSoon() // a still page draws no frame to ask again
+                }
             },
             NOTHING_SELECTED_MS,
         )
@@ -404,6 +446,7 @@ private class RemoteWindow(private val composeView: View) {
     /** Nothing is selected: take the first element of the page, not the bar floating over it. */
     private fun start(contentOnly: Boolean = false): Boolean {
         val targets = targets()
+        targets.firstOrNull { it.config.getOrNull(RemoteStartKey) == true }?.let { return it.focus() }
         if (modal() == null) targets.firstOrNull { it.owns(RemoteSurface.Page) }?.let { return it.focus() }
         val from = pressed
         if (contentOnly && from != null && isPageOf(targets, from)) {
@@ -413,7 +456,8 @@ private class RemoteWindow(private val composeView: View) {
         if (modal() != null) {
             // A whole page over a tab: its Back arrow is the last thing to offer, the remote has its own.
             val content = if (onTvTab()) targets.filterNot(::isHeading) else emptyList()
-            return content.ifEmpty { targets }.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left })).focus()
+            val first = content.ifEmpty { targets }.minWithOrNull(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
+            return first.focus()
         }
         // From the picture in the player, the way in is the button in the middle.
         if (pictureSelected) {
@@ -639,6 +683,8 @@ private class RemoteWindow(private val composeView: View) {
         const val SHOW_TOP_MS = 260L
         const val SKIP_FRACTION = 0.3f
         const val NOTHING_SELECTED_MS = 500L
+        const val START_TRIES = 20
+        const val START_EVERY_MS = 100L
         const val SETTLE_TRIES = 20
         const val SETTLE_FIRST_MS = 400L
         const val SETTLE_EVERY_MS = 150L

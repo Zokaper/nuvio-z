@@ -33,6 +33,8 @@ internal data class SetupSourcesState(
     val recovery: AioStreamsRecovery? = null,
     val manualUrl: String = "",
     val manualError: String? = null,
+    /** Linking TorBox with a code; null while the key is typed instead. */
+    val torBoxLink: TorBoxLinkState? = null,
 ) {
     override fun toString(): String =
         "SetupSourcesState(mode=$mode, torBoxApiKey=${if (torBoxApiKey.isEmpty()) "empty" else "redacted"}, " +
@@ -65,6 +67,7 @@ internal class SetupSourcesController(
     /** Keeps the install's AIOStreams credentials, so template changes can reach it later. */
     private val rememberCredentials: (manifestUrl: String, AioStreamsRecovery) -> Unit = ::rememberAioStreamsCredentials,
     private val instanceBaseUrl: String = AIOSTREAMS_INSTANCE_BASE_URL,
+    private val linkApi: TorBoxLinkApi = TorBoxLinkApi(),
     initial: SetupSourcesState = SetupSourcesState(),
 ) {
     private val log = Logger.withTag("SetupSources")
@@ -94,8 +97,24 @@ internal class SetupSourcesController(
             recommendedFailure = null,
             recommendedFailureDetail = null,
             manualError = null,
+            torBoxLink = null,
         )
     }
+
+    /**
+     * Links TorBox with a code and sets the sources up with the key that comes back. Runs for as long as
+     * its caller does: leaving the page cancels it. A new code for every call.
+     */
+    suspend fun linkTorBoxAndSetUp() {
+        _state.update { it.copy(recommendedFailure = null, recommendedFailureDetail = null) }
+        val key = linkTorBox(linkApi) { link -> _state.update { it.copy(torBoxLink = link) } } ?: return
+        _state.update { it.copy(torBoxApiKey = key) }
+        setUpRecommended()
+        // Approved but not set up: the code is spent, so the way on is a new one.
+        if (_state.value.configuredName == null) _state.update { it.copy(torBoxLink = TorBoxLinkState.Used) }
+    }
+
+    fun typeTorBoxKey() = _state.update { it.copy(torBoxLink = null) }
 
     fun setTorBoxApiKey(value: String) = _state.update {
         it.copy(torBoxApiKey = value, recommendedFailure = null, recommendedFailureDetail = null)

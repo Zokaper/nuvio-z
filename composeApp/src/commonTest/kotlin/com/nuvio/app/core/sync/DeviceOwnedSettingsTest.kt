@@ -45,6 +45,24 @@ class DeviceOwnedSettingsTest {
     }
 
     @Test
+    fun aTvNeverUploadsItsOwnSubtitleSize() {
+        fun size(sp: Int) = buildJsonObject {
+            put("subtitle_font_size_sp", sp)
+            put("skip_intro_enabled", true)
+        }
+        fun sent(profile: Int, tv: Boolean) =
+            DeviceOwnedSettings.exportedPlayerSettings(profile, size(30), television = tv)["subtitle_font_size_sp"]
+
+        assertEquals(null, sent(profile = 901, tv = true))
+        DeviceOwnedSettings.playerSettingsReceived(901, size(18))
+        assertEquals(JsonPrimitive(18), sent(profile = 901, tv = true))
+        // Another profile's value is not this one's.
+        assertEquals(null, sent(profile = 902, tv = true))
+        assertEquals(JsonPrimitive(30), sent(profile = 901, tv = false))
+        assertEquals(JsonPrimitive(true), DeviceOwnedSettings.exportedPlayerSettings(901, size(30), television = true)["skip_intro_enabled"])
+    }
+
+    @Test
     fun navigationIsDeviceOwnedButThemeIsNot() {
         assertTrue("nav_bar_style" in DeviceOwnedSettings.themeKeys)
         assertTrue("desktop_navigation_layout" in DeviceOwnedSettings.themeKeys)

@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioBlockFocus
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.playback.PlaybackMode
@@ -136,13 +138,15 @@ fun SetupWizardDesktopLayout(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .background(tokens.colors.background),
+                    .background(tokens.colors.background)
+                    .setupPreviewOutOfReach(),
             ) {
                 customSpecimen()
             } else Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .setupPreviewOutOfReach(),
             ) {
                 Box(
                     modifier = Modifier
@@ -253,7 +257,8 @@ internal fun SetupDesktopSplitFrame(
             preview(
                 Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .setupPreviewOutOfReach(),
             )
             Box(
                 modifier = Modifier
@@ -274,6 +279,10 @@ internal fun SetupDesktopSplitFrame(
         }
     }
 }
+
+/** On a TV the arrows stay on the questions: a preview is made to be looked at, or tried by touch. */
+private fun Modifier.setupPreviewOutOfReach(): Modifier =
+    if (RemoteInput.isTelevision) nuvioBlockFocus() else this
 
 /**
  * How tall to draw a specimen when there is a whole desktop pane to put it in.

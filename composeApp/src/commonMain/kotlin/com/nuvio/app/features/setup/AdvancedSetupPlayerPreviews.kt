@@ -663,6 +663,7 @@ internal fun SpecimenSubtitles(
                 bottomOffset = style.bottomOffset,
                 backgroundVisible = style.backgroundColor.alpha > 0f,
                 frameHeightDp = stageH.value,
+                television = com.nuvio.app.core.ui.RemoteInput.isTelevision,
             )
             val density = LocalDensity.current
             val sizeSp = if (geometry.fontSizeIsSp) geometry.fontSize else with(density) { geometry.fontSize.dp.toSp().value }
