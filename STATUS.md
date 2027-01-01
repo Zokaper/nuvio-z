@@ -12,7 +12,8 @@ All setup pages now work and fit on a TV. Tried in the TV emulator (1080p) with 
   Both QR codes read off the screen gave the right link. **Not tried: approving one with a real account.**
 - **Where the remote starts:** `nuvioRemoteStart()` marks it. Setup pages and What's New start on Next, the pop-up on "Set up". "Shake to report" is hidden on a TV.
 - **Walked:** guest and new profile, Initial Setup twice (Classic, 11 pages; Instant with automatic downloads and Social, 14), Device Setup, the Advanced Setup hub and its 21-screen tour. 179 focused host tests pass.
-- **Not checked:** the real box, phones and desktop since the change (shared code, guarded by `isTelevision`), the full suites.
+- **Real box (Xiaomi, 2027-01-01 13:06):** the benchmark build is installed; the "First time on this TV" pop-up and Device Setup pass with the remote keys. Initial and Advanced Setup were only run on the emulator.
+- **Not checked:** phones and desktop since the change (shared code, guarded by `isTelevision`), the full suites.
 - **Normal setup, proposed and not built:** seven pages with the source first (our own add-on, not debrid integration), one setup instead of three. https://claude.ai/artifact/JbEtmStANS2ZYApr1KR1dk (private to the maintainer), waiting for their review.
   Found on the way: TorBox's free plan has no API access, and setup does not say so; skipping Sources leaves Home with only "Retry"; a new guest sees "Who's watching?" with only "Manage Profiles".
 
