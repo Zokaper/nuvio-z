@@ -21,17 +21,17 @@
         "android": {
           "version": "1.1.0-z1",
           "serial": 135,
-          "date": "unreleased"
+          "date": "2026-12-30"
         },
         "ios": {
           "version": "1.1.0-z1",
           "serial": 135,
-          "date": "unreleased"
+          "date": "2026-12-30"
         },
         "desktop": {
           "version": "0.1.45-beta-z1",
           "serial": 138,
-          "date": "unreleased"
+          "date": "2026-12-30"
         }
       },
       "entries": [

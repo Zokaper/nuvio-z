@@ -1,5 +1,11 @@
 Last updated: 2027-01-01
 
+## Branch `claude/tv-build`: a release build for a TV, not published (2027-01-01)
+
+`claude/simpler-setup` plus `release/1.1.0-z1` (without part-by-part subtitle sync, as decided), as **1.1.0-z2, build 135, serial 136**.
+The higher serial is on purpose: 1.1.0-z1 has no TV code, and a TV that took that update could no longer be used with its remote.
+**The next published release has to contain the TV code and carry build 136, serial 137 or higher.** The iPhone jobs are off on this branch only; do not merge that.
+
 ## The first start on a TV (2027-01-01, branch `claude/simpler-setup`)
 
 Asked for by the maintainer: a new person has to manage alone. Walked from a wiped install in the TV emulator, remote keys only.
@@ -131,6 +137,14 @@ On a good line: Windows 77 of 77 (release code). Android: 70 of 71, of which 63 
   instead of going on on an emulator. The check before a run stops when the phone's Wi-Fi is marked as metered: 36 runs failed on that. `no-false-offline` leaves the Wi-Fi alone
   over wireless adb, because nobody can switch it on again from here.
 - `node lab.mjs build phone` builds the last **commit**, not what is on disk.
+
+## Subtitle sync in this release (2026-12-30)
+
+- **Part-by-part sync is out of this release** (maintainer's decision). It was in Debug 142 / 157 only. It lines a subtitle up with the video's own ones, and on the reported episode (The Mentalist S3E5)
+  those are themselves 1 s early at the start and 9 s near the end, so it said "synced" on wrong timing. `AutoSyncStepAligner` stays on nuvio-z `claude/upstream-sync-2026-12` for after the release;
+  first the app has to check a video's own subtitles against the voices.
+- **Kept:** with Full, an add-on subtitle marked "forced" (id, label, file name) is not taken, and SDH only when there is no other; with SDH the reverse (`AddonSubtitlePick.kt`). Bug reports from Android hold what the sync did (`SyncLog`).
+- **What's New:** "Automatic subtitle sync" is no longer a page of the tour nor in the summary, only a line under the features. The syncing itself is unchanged and still on by default.
 
 ## The player says what subtitle sync is doing (2026-12-29)
 

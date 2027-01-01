@@ -303,11 +303,10 @@ The work is in Z files: `core/ui/RemoteNavigation.android.kt`, `core/ui/RemoteIn
 - `PlayerSidePanel.kt`, `PlayerOverlayScaffold.kt`: `nuvioRemoteModal()`, one line each. `PlayerScreenRuntimeEffects.kt`: the controls stay for 5 s on a TV, one line.
 - `androidApp/src/full/AndroidManifest.xml`: touchscreen and leanback not required, the banner, and `LEANBACK_LAUNCHER` on the icon activities.
 
-### 2026-12-30 part-by-part subtitle sync note
+### 2026-12-30 add-on subtitle pick note
 
-Both repositories. New Z files `features/autosync/AutoSyncStepAligner.kt` and `features/player/AddonSubtitlePick.kt`. Calls from upstream files:
+Both repositories. New Z file `features/player/AddonSubtitlePick.kt`. Calls from upstream files:
 
-- `AutomaticSubtitleSync.kt` - one block marked `Z:` before "Only a selected subtitle that clearly fits none", and a logger. Drop it if upstream learns to follow a subtitle that drifts in steps.
 - `PlayerScreenRuntimeTrackActions.kt` - the automatic pick of an add-on subtitle asks `pickFullAddonSubtitle`; forced ones are never taken for full ones.
 - `SubtitleAudioModels.kt`, `AddonSubtitleLoader.kt` - `AddonSubtitle.fileName`. Android `SyncLog.kt` - info and warnings go through Kermit.
 

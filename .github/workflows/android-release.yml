@@ -205,6 +205,7 @@ jobs:
   # builds on GitHub as before. Never attach that Mac to this public repository.
   ios_private_mac:
     name: Build unsigned iOS IPA on the private Mac
+    if: false # claude/tv-build makes the Android app only
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 110
@@ -243,7 +244,7 @@ jobs:
   ios_unsigned:
     name: Build unsigned iOS IPA
     needs: [prepare, ios_private_mac]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.ios_private_mac.outputs.built != 'true' }}
+    if: false # claude/tv-build makes the Android app only
     runs-on: macos-26-intel
     timeout-minutes: 240
     env:
