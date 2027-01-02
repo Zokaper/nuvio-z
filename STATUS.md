@@ -16,7 +16,9 @@ Chosen by the maintainer from `Nuvio Z/mockups-tv-player-d1`: drawing A (one lin
   fell to libmpv, which on this box means no HDR, a dark picture and sound that drops out. The source is now opened once more first. Unit tests only: **the clip did not come again on the box.**
 - **Open, not the player's:** the box's Wi-Fi reconnects about once a minute (`IpReachabilityMonitor ... LOST_PROVISIONING`, the router does not answer ARP). `NetworkQualityPlatform.android.kt` names a network by its handle,
   so each reconnect forgets the measured speed, and the same episode was opened in 4K HDR once and in 1080p once. Estimates saved for the next start cannot match either.
-- **Not checked yet:** still watching, error screen, Watch Together, frame rate matching, the colour fix, phones after the seams. The new texts are English only.
+- **Frame rate matching on the box (2027-01-02), nobody looking at the TV:** S1 E8 in 4K HDR was measured as 23.976; the box went from 59.94 to 23.976 before the film started, kept it through a pause and a seek,
+  and went back to 59.94 and SDR on leaving. SurfaceFlinger showed every picture for exactly one refresh (four samples of about 5 s, one more after the seek). One episode only. Still to see on the TV: how long it is black, and how movement looks.
+- **Not checked yet:** still watching, error screen, Watch Together, the colour fix, phones after the seams. The new texts are English only.
 
 ## The title page on a TV, drawn again (2027-01-02, branch `claude/simpler-setup`)
 
