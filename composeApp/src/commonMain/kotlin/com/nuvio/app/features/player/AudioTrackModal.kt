@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.RemoteInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import nuvio.composeapp.generated.resources.settings_playback_night_mode_light
 import nuvio.composeapp.generated.resources.settings_playback_night_mode_medium
 import nuvio.composeapp.generated.resources.settings_playback_night_mode_off
 import nuvio.composeapp.generated.resources.settings_playback_night_mode_strong
+import nuvio.composeapp.generated.resources.ztv_sound_settings
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
@@ -158,7 +160,16 @@ fun AudioTrackModal(
                 }
             }
 
-            if (!hasAdjustments) {
+            if (RemoteInput.isTelevision && hasAdjustments) { // Z: a TV picks the track in a list of its own
+                Column(Modifier.width(railWidth).align(Alignment.TopStart).verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = stringResource(Res.string.ztv_sound_settings),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    adjustments()
+                }
+            } else if (!hasAdjustments) {
                 tracksColumn(
                     Modifier
                         .width(railWidth)

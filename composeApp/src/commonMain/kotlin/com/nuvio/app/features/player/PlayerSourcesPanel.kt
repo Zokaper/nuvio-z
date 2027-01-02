@@ -8,7 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
@@ -54,8 +61,10 @@ fun PlayerSourcesPanel(
         onDismiss = onDismiss,
         modifier = modifier,
     ) {
+        var remoteMoved by remember { mutableStateOf(false) }
         Column(
             modifier = Modifier
+                .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) remoteMoved = true; false }
                 .fillMaxSize()
                 .padding(24.dp),
         ) {
@@ -93,6 +102,7 @@ fun PlayerSourcesPanel(
                 onStreamSelected = onStreamSelected,
                 modifier = Modifier.weight(1f),
                 currentStream = currentStream,
+                remoteMoved = { remoteMoved },
                 // A source that would not play keeps its outline, but it is not playing.
                 currentLabel = if (currentStream?.failed == true) null else stringResource(Res.string.compose_player_playing),
             )

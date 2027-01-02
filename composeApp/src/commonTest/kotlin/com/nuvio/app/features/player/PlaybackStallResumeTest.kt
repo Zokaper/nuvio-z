@@ -45,6 +45,25 @@ class PlaybackStallResumeTest {
     }
 
     @Test
+    fun aSourceThatBreaksBeforeItStartsIsOpenedOnceMore() {
+        val session = PlaybackReopenSession(initialPositionMs = 1_193_023L)
+
+        assertTrue(session.onBrokenBeforeStart())
+        assertEquals(1, session.resumeGeneration)
+        assertEquals(1_193_023L, session.prepareStartPositionMs())
+        assertFalse(session.isReopening())
+        assertFalse(session.onBrokenBeforeStart())
+    }
+
+    @Test
+    fun aSourceThatPlayedIsNotOpenedAgainFromItsStart() {
+        val session = PlaybackReopenSession(initialPositionMs = null)
+        session.onReady()
+
+        assertFalse(session.onBrokenBeforeStart())
+    }
+
+    @Test
     fun startupFailureDoesNotReplaceTheInitialPosition() {
         val session = PlaybackReopenSession(initialPositionMs = 1_193_023L)
 

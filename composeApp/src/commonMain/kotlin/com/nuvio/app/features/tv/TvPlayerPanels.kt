@@ -221,8 +221,12 @@ private fun PlayerScreenRuntime.audioPanel(): TvPanel {
             }
             closeTvLists()
         }
-    } + TvPanelItem(stringResource(Res.string.ztv_sound_settings)) { closeTvLists(); tv.actions?.onSound?.invoke() }
-    return panel(stringResource(Res.string.compose_player_audio), items)
+    }
+    val player = playerController
+    val hasSettings = player != null &&
+        (player.supportsAudioDelay || player.supportsAudioAmplification || player.supportsNightMode || centerMixAvailable)
+    val settings = TvPanelItem(stringResource(Res.string.ztv_sound_settings)) { closeTvLists(); tv.actions?.onSound?.invoke() }.takeIf { hasSettings }
+    return panel(stringResource(Res.string.compose_player_audio), items + listOfNotNull(settings))
 }
 
 @Composable

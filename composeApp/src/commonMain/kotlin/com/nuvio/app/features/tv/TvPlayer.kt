@@ -135,7 +135,8 @@ internal fun PlayerScreenRuntime.TvPlayerControls(
             contentPadding = PaddingValues(horizontal = Margin, vertical = 42.dp),
             modifier = Modifier.align(Alignment.TopStart),
         )
-        if (showControls) {
+        // A page of the phone's player, such as the stream's details, would stand in the middle of them.
+        if (showControls && !isPanelOpen) {
             TvPlayerShade(0.56f)
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = Margin, end = Margin, bottom = 42.dp)) {
                 val episode = localizedSeasonEpisodeCode(activeSeasonNumber, activeEpisodeNumber)
@@ -196,6 +197,8 @@ internal fun PlayerScreenRuntime.TvPlayerCovers(state: PlayerControlsState, posi
             else -> controlsVisible = false
         }
     }
+    // Or the next episode starts on "Next Episode", one press away from being skipped.
+    LaunchedEffect(activeVideoId) { tv.rest() }
     // A film that fails or ends takes its lists with it.
     LaunchedEffect(errorMessage != null, activeVideoId, stillWatchingCountdown != null) {
         tv.closeLists()
@@ -486,10 +489,11 @@ internal fun BoxScope.TvPlayerPrompts(
         if (skip != null) label = tvSkipLabel(skip.type, skipsToPostCredits)
         TvPromptPill(label, selected, Icons.Rounded.SkipNext, onSkip)
     }
-    var last by remember { mutableStateOf(next) }
-    if (next != null) SideEffect { last = next }
+    // While the next episode loads it is already the current one, and the next one is another.
+    val last = remember { arrayOfNulls<NextEpisodeInfo>(1) }
+    val held = remember(nextShown) { if (nextShown) next.also { last[0] = it } else last[0] }
     AnimatedVisibility(nextShown, place, fadeIn(tween(200)), fadeOut(tween(160)), label = "tv_next") {
-        (next ?: last)?.let { episode ->
+        (next?.takeIf { it.episode == held?.episode && it.season == held?.season } ?: held)?.let { episode ->
             Row(
                 Modifier.width(540.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xF017181A)).padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),

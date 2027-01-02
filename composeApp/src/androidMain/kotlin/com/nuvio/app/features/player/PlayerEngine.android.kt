@@ -1008,6 +1008,18 @@ private fun ExoPlayerSurface(
                     return
                 }
 
+                // Z
+                if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED && stallSession.onBrokenBeforeStart()) {
+                    Log.w(TAG, "The source changed while it was opened. Opening it once more.")
+                    latestOnError.value(null)
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) { VodCache.forget(sourceUrl) }
+                        delay(500)
+                        playbackResumeGeneration = stallSession.resumeGeneration
+                    }
+                    return
+                }
+
                 val isSourceError = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
                         error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
                         error.cause?.toString()?.contains("UnrecognizedInputFormatException") == true

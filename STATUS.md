@@ -9,7 +9,14 @@ Chosen by the maintainer from `Nuvio Z/mockups-tv-player-d1`: drawing A (one lin
 - **Matching the film's frame rate** (`TvFrameRate.kt`, `TvFrameRateSwitch.kt`), off by default, in Settings > This TV. An mkv does not say its rate, so it is measured from the times in the file, and the film starts once the TV has switched.
 - **Wrong colours after the TV was switched off during an HDR film** (`TvWakeHold.kt`): the box came back to the film for a third of a second before Home opened over it, and went on sending HDR under normal menus (seen in its log). A film now waits 2.5 s after waking.
 - **Tried on the Xiaomi box:** controls, seeking, episodes, subtitle lists and languages, audio. **Tests:** player and TV, 876 pass.
-- **Not checked yet:** More, picking another episode, prompts, error screen, sound and subtitle settings, Watch Together, frame rate matching, the colour fix, phones after the seams. The new texts are English only.
+- **Second round on the box (2027-01-02):** More and its lists, Skip Recap, Stream info, Sources, sound settings, subtitle look, picking an episode, Next Episode and its card all work.
+  Fixed on the way: the controls stood under the older pages; "Size, colour and timing" opened the whole subtitle page and "Sound settings" the track list; Sources started on the refresh button;
+  the card named the episode after the one that was loading; a new episode started with "Next Episode" selected.
+- **A source that changes while it opens** (`PlaybackReopenSession.onBrokenBeforeStart`, all Android): a link can answer with a stand-in clip (720p mp4, 120 s) and then with the film. ExoPlayer read a broken file and the app
+  fell to libmpv, which on this box means no HDR, a dark picture and sound that drops out. The source is now opened once more first. Unit tests only: **the clip did not come again on the box.**
+- **Open, not the player's:** the box's Wi-Fi reconnects about once a minute (`IpReachabilityMonitor ... LOST_PROVISIONING`, the router does not answer ARP). `NetworkQualityPlatform.android.kt` names a network by its handle,
+  so each reconnect forgets the measured speed, and the same episode was opened in 4K HDR once and in 1080p once. Estimates saved for the next start cannot match either.
+- **Not checked yet:** still watching, error screen, Watch Together, frame rate matching, the colour fix, phones after the seams. The new texts are English only.
 
 ## The title page on a TV, drawn again (2027-01-02, branch `claude/simpler-setup`)
 

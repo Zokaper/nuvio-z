@@ -20,8 +20,23 @@ internal class PlaybackReopenSession(
     var resumeGeneration: Int = 0
         private set
     private var resumeAlreadyAttempted: Boolean = false
+    private var started: Boolean = false
+    private var openedAgain: Boolean = false
+
+    /**
+     * Nuvio Z: a link can answer with a short stand-in clip and, a moment later, with the film itself. The
+     * two read as one broken file. Opening it once more gets the film alone, where falling back to libmpv
+     * at once cost a TV its HDR.
+     */
+    fun onBrokenBeforeStart(): Boolean {
+        if (started || openedAgain) return false
+        openedAgain = true
+        resumeGeneration += 1
+        return true
+    }
 
     fun onReady() {
+        started = true
         fallbackStartPositionMs = null
         resumeAlreadyAttempted = false
     }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.RemoteInput
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +58,7 @@ import nuvio.composeapp.generated.resources.compose_player_languages
 import nuvio.composeapp.generated.resources.compose_player_none
 import nuvio.composeapp.generated.resources.compose_player_style
 import nuvio.composeapp.generated.resources.compose_player_subtitles
+import nuvio.composeapp.generated.resources.ztv_subtitle_look
 import nuvio.composeapp.generated.resources.settings_playback_option_forced
 import nuvio.composeapp.generated.resources.subtitle_language_unknown
 import org.jetbrains.compose.resources.stringResource
@@ -137,7 +139,8 @@ fun SubtitleModal(
     val selectedOptionId = pendingOptionId ?: playbackOptionId
     val languageListState = rememberLazyListState()
     val optionsListState = rememberLazyListState()
-    val styleVisible = activeLanguageKey != SubtitleOffLanguageKey &&
+    val lookOnly = RemoteInput.isTelevision // Z: a TV picks subtitles in a list of its own, and this page is their look
+    val styleVisible = lookOnly || activeLanguageKey != SubtitleOffLanguageKey &&
         selectedOptionId != null && options.any { it.id == selectedOptionId }
 
     LaunchedEffect(visible) {
@@ -182,7 +185,7 @@ fun SubtitleModal(
                 verticalArrangement = Arrangement.Top,
             ) {
                 Text(
-                    text = stringResource(Res.string.compose_player_subtitles),
+                    text = stringResource(if (lookOnly) Res.string.ztv_subtitle_look else Res.string.compose_player_subtitles),
                     color = Color.White,
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.padding(bottom = 12.dp),
@@ -193,7 +196,7 @@ fun SubtitleModal(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    SubtitleRail(
+                    if (!lookOnly) SubtitleRail(
                         title = stringResource(Res.string.compose_player_languages),
                         width = 200.dp,
                     ) {
@@ -226,7 +229,7 @@ fun SubtitleModal(
                         }
                     }
 
-                    SubtitleRail(
+                    if (!lookOnly) SubtitleRail(
                         title = stringResource(Res.string.compose_player_subtitles),
                         width = 300.dp,
                     ) {

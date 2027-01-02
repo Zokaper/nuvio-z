@@ -1,5 +1,10 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.nuvio.app.core.ui.RemoteInput
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +55,9 @@ internal fun PlayerStreamList(
     ),
     currentStream: PlayerCurrentStream? = null,
     currentLabel: String? = null,
+    remoteMoved: () -> Boolean = { true },
 ) {
+    val current = remember { FocusRequester() }
     val debridSettings by remember {
         DebridSettingsRepository.ensureLoaded()
         DebridSettingsRepository.uiState
@@ -117,6 +124,11 @@ internal fun PlayerStreamList(
                 if (currentStreamIndex < 0 || scrolledToCurrent || userScrolledList) return@LaunchedEffect
                 scrolledToCurrent = true
                 listState.scrollToItem(currentStreamIndex)
+                // Z: the list often comes after the panel, when a remote already stands on the button that searches again.
+                if (RemoteInput.isTelevision && !remoteMoved()) {
+                    withFrameNanos { }
+                    runCatching { current.requestFocus() }
+                }
             }
             val formatStreamSize = rememberStreamSizeLabelFormat()
             CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
@@ -141,6 +153,7 @@ internal fun PlayerStreamList(
                         isCurrent = index == currentStreamIndex,
                         currentLabel = currentLabel,
                         onClick = { onStreamSelected(stream) },
+                        modifier = if (index == currentStreamIndex) Modifier.focusRequester(current).nuvioRemoteStart() else Modifier, // Z
                     )
                 }
                 if (streamsUiState.isAnyLoading) {
