@@ -26,7 +26,18 @@ Chosen by the maintainer from `Nuvio Z/mockups-tv-player-d1`: drawing A (one lin
 - **Phone player after the shared changes:** 16 lab tests of the player pass on the **emulator** at 12655ee50, good connection only (`chapters` needs its setting off to begin with: it presses a switch). No real phone: the S20+ was off. The lab learned the new setup and Settings for `enter`, `mode` and `chapters` only;
   its `setup-wizard`, `page(...)` and account tests still expect the old pages.
 - **On Dad's app since 2027-01-02 13:12:** `claude/tv-build` 4eb3fa079, GitHub run 53280297533, still 1.1.0-z2 build 135, not published. It opens and kept its profile; nothing was played in it.
-- **Not checked yet:** how long the TV is black with frame rate matching and how movement looks; the colour fix after the TV was off; the "No internet" notice on a TV. The new texts are English only.
+- **With the maintainer at the TV (2027-01-02, 14:00 to 14:32, test app).** Frame rate matching: about a second of black, fine. Found there and fixed:
+  - **The app stood on "Who's watching?" and took no key** (real app, one profile). At start the same profile was opened twice, the second request equalled the finished first one, and its effect never ran
+    (`PendingProfileSwitch.kt`). All platforms share this code; **desktop does not have the fix yet.** Seen once, in the log; not made to happen again, unit tests only.
+  - **Switching the TV off did not pause**: the film ran on for 18 s, and the Xiaomi's decoder never gave a picture again, so the app changed the source and ended in libmpv. Standby now pauses and gives the decoder back
+    (`TvWakeHold.kt`); afterwards the film stands paused where it was, same source. Tried three times by the maintainer.
+  - **An error from a player that is closing** was taken for the next source's (`isFromClosing`, all Android). Unit test only.
+  - **After waking the TV stayed at 60 Hz**: the box numbers its screen modes anew. It is matched again (seen in the log).
+  - **Choppy at 23.976 Hz**: 22 of 126 steps between pictures were double, because ExoPlayer gave two pictures one turn. `PicturePacer.kt` keeps them apart. Afterwards 360 of 360 steps were even in the same scene and the maintainer
+    found it great, **but the log says the pacer had nothing to move in that run**, so on the box it is not yet seen at work (it logs "kept N of 240 pictures in step", tag `TvFrameRate`). Unit tests cover the bad case.
+  - Killing the app during an HDR film (an install does) leaves the box sending HDR under the menus until the next film ends or the TV is switched off and on. Leave the film first.
+  - The box opens its home app on waking, and that opens the real app: when testing in the test app, bring it back by hand.
+- **Not checked yet:** the "No internet" notice on a TV. The new texts are English only.
 - **Not changed, for the maintainer to decide:** on the TV's Home a live friend's card opens the show and not "Ask to join"; the host's panel says who becomes host above "End party", which ends it for everyone.
 
 ## The title page on a TV, drawn again (2027-01-02, branch `claude/simpler-setup`)
