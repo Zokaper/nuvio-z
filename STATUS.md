@@ -18,7 +18,16 @@ Chosen by the maintainer from `Nuvio Z/mockups-tv-player-d1`: drawing A (one lin
   so each reconnect forgets the measured speed, and the same episode was opened in 4K HDR once and in 1080p once. Estimates saved for the next start cannot match either.
 - **Frame rate matching on the box (2027-01-02), nobody looking at the TV:** S1 E8 in 4K HDR was measured as 23.976; the box went from 59.94 to 23.976 before the film started, kept it through a pause and a seek,
   and went back to 59.94 and SDR on leaving. SurfaceFlinger showed every picture for exactly one refresh (four samples of about 5 s, one more after the seek). One episode only. Still to see on the TV: how long it is black, and how movement looks.
-- **Not checked yet:** still watching, error screen, Watch Together, the colour fix, phones after the seams. The new texts are English only.
+- **Third round (2027-01-02, box, TV busy).** Work: still watching (asked after two auto-played episodes, stopped by itself; its Play and Exit not pressed), auto-play next, the error screen with the video servers refused
+  (Try again, Choose another source), Watch Together on the real servers with the box as host and as guest against a Windows copy.
+  Fixed on the way: an add-on's stand-in clip played as the next episode (never came again on the box; the lab's `notice-clip` passes on a phone); the error screen started on the TorBox link;
+  a profile without a handle was told "try again in a moment" for ever; "End for everyone" stood below the panel's edge (not looked at since); a guest was offered Next Episode (not looked at since);
+  a source that failed before it opened wiped the episode's length, so Home said "Next Up" (`keepingKnownDuration`, unit test only).
+- **Phone player after the shared changes:** 16 lab tests of the player pass on the **emulator** at 12655ee50, good connection only (`chapters` needs its setting off to begin with: it presses a switch). No real phone: the S20+ was off. The lab learned the new setup and Settings for `enter`, `mode` and `chapters` only;
+  its `setup-wizard`, `page(...)` and account tests still expect the old pages.
+- **On Dad's app since 2027-01-02 13:12:** `claude/tv-build` 4eb3fa079, GitHub run 53280297533, still 1.1.0-z2 build 135, not published. It opens and kept its profile; nothing was played in it.
+- **Not checked yet:** how long the TV is black with frame rate matching and how movement looks; the colour fix after the TV was off; the "No internet" notice on a TV. The new texts are English only.
+- **Not changed, for the maintainer to decide:** on the TV's Home a live friend's card opens the show and not "Ask to join"; the host's panel says who becomes host above "End party", which ends it for everyone.
 
 ## The title page on a TV, drawn again (2027-01-02, branch `claude/simpler-setup`)
 
