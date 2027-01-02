@@ -32,6 +32,9 @@ sealed interface WatchTogetherPanelState {
     /** Social is on but this playback has no descriptor a friend could match. */
     data object Unshareable : WatchTogetherPanelState
 
+    /** Social is on but this profile never chose a handle, so the server refuses any party. */
+    data object NeedsHandle : WatchTogetherPanelState
+
     data class Idle(
         val title: String,
         val joinPolicy: JoinPolicyControl,
@@ -133,6 +136,8 @@ sealed interface PartyPromotionProgress {
 
 data class WatchTogetherPanelInputs(
     val shareable: Boolean,
+    /** Only when the server has answered: no handle is known to exist, not merely not loaded yet. */
+    val needsHandle: Boolean = false,
     val playbackContentId: String,
     val playbackVideoId: String?,
     val playbackTitle: String,
@@ -174,6 +179,7 @@ fun projectWatchTogetherPanel(inputs: WatchTogetherPanelInputs): WatchTogetherPa
     if (connecting) return WatchTogetherPanelState.Connecting
     if (promotion is PartyPromotionProgress.Starting) return WatchTogetherPanelState.Starting
     if (!shareable) return WatchTogetherPanelState.Unshareable
+    if (needsHandle) return WatchTogetherPanelState.NeedsHandle
     if (promotion is PartyPromotionProgress.Failed) {
         return WatchTogetherPanelState.StartFailed(promotion.reason, promotionFailureMessage(promotion.reason))
     }

@@ -207,6 +207,11 @@ fun watchTogetherBridgeState(
             stateName = "unshareable",
             message = "This source can't be shared. Local files and downloads play only on this device.",
         )
+        // The same look as a source nobody can share: a sentence and nothing to press.
+        WatchTogetherPanelState.NeedsHandle -> base.copy(
+            stateName = "unshareable",
+            message = "Choose your handle on the Social page first. Then you can start a party here.",
+        )
         is WatchTogetherPanelState.Idle -> base.copy(
             stateName = "idle",
             title = panel.title,
