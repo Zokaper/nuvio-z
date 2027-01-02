@@ -554,6 +554,23 @@ class WatchProgressRulesTest {
         assertEquals(0.96f, row.progressFraction, 0.0005f)
     }
 
+    @Test
+    fun `a source that failed before it opened does not wipe the length`() {
+        val known = entry(videoId = "show:1:10", lastPositionMs = 60_000L, durationMs = 2_801_132L)
+        val failed = entry(videoId = "show:1:10", lastPositionMs = 727_894L, durationMs = 0L)
+
+        val kept = failed.keepingKnownDuration(known)
+        assertEquals(727_894L, kept.lastPositionMs)
+        assertEquals(2_801_132L, kept.durationMs)
+        assertFalse(kept.isCompleted)
+
+        // Nothing known, or a length this place cannot belong to: left as it is.
+        assertEquals(0L, failed.keepingKnownDuration(null).durationMs)
+        assertEquals(0L, failed.keepingKnownDuration(known.copy(durationMs = 300_000L)).durationMs)
+        // A length the player did report wins.
+        assertEquals(1_000_000L, failed.copy(durationMs = 1_000_000L).keepingKnownDuration(known).durationMs)
+    }
+
     private fun entry(
         videoId: String,
         parentMetaId: String = videoId.substringBefore(':'),
