@@ -47,11 +47,12 @@ async function arrive(c, email, how) {
 }
 async function welcome(c, email) {
   await c.signIn(email); let skipped = false, home = 0; // a new account is always welcomed, sometimes only once Home has been there for a while
-  await until('Home', async () => { const t = await c.texts(); const no = ['Skip for now', 'Not now'].find(w => t.includes(w)); /* a new account, or an old one on a new device */ if (no) { await c.click(no); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
+  await until('Home', async () => { const t = await c.texts(); const no = ['Skip for now', 'Not now', 'Close setup'].find(w => t.includes(w)); /* a new account, or an old one on a new device */ if (no) { await c.click(no); skipped = true; return false; } const there = (c.phone || t.includes('View Details')) && t.includes('Library') && (c.phone ? t.includes('Home') : true); if (!there) return false; home ||= Date.now(); return skipped || Date.now() - home > 12000; }, { t: 75000, every: 700 });
   await sleep(1500); // the sheet takes a second to go, and swallows what is pressed behind it until then
 }
 /** Search for a series and open its page. Films with the same name come first in the results, so look under the series heading. */
 export async function openShow(c, title) {
+  if (c.phone && !c.ios && await c.has('Update available')) await c.click('Close'); // the bar pushes the results down under the tabs
   await c.click('Search'); if (c.phone && await c.has('Clear search')) await c.click('Clear search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' });
   await sleep(2500);
   const open = () => c.click(t => { const h = t.find(x => /^Popular • Series$/.test(x.name || '')); return h && t.find(x => (x.name === title || x.desc === title) && x.ch > 100 && x.y > h.y); }, { label: `the series ${title}` });
@@ -60,7 +61,7 @@ export async function openShow(c, title) {
   await c.see(/^(Play|Resume)/, { t: 20000 }); await sleep(800);
 }
 /** Instant, Streamlined or Classic, chosen in Settings as a person would. */
-export async function mode(c, name) { await c.click(c.ios ? 'Profile' : 'Settings'); await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await (c.ios ? home(c) : c.click('Home')); } // on the iPhone a page of the settings lies over the tabs
+export async function mode(c, name) { await c.click(c.ios ? 'Profile' : 'Settings'); await sleep(1200); const flat = await c.has('Skipping and controls'); /* Settings since 2027-01: one short list */ if (!flat) await c.click(c.phone ? 'Playback' : /^Playback,/); await c.click(/^Playback mode/); await c.click(new RegExp(`^${name}`)); await (c.ios || flat ? home(c) : c.click('Home')); } // on the iPhone a page of the settings lies over the tabs
 /** A client signed in, in the given playback mode, playing the first episode of a show. */
 /** Play or Resume; Streamlined then asks for a quality, and gets the first one. */
 export async function play(c) {
@@ -95,6 +96,7 @@ export async function leave(c) { if (c.ios) return c.click(/^(BackButton|Search|
 export async function more(c, word) { if (!await c.has(word)) { await c.click('More actions'); await sleep(700); } await c.click(word); await sleep(1200); }
 /** Search for a film and open its page. */
 export async function openFilm(c, title) {
+  if (c.phone && !c.ios && await c.has('Update available')) await c.click('Close'); // the bar pushes the results down under the tabs
   await c.click('Search'); if (c.phone && await c.has('Clear search')) await c.click('Clear search'); await c.type(title, c.phone ? /^Search movies/ : t => t.find(x => x.role === 'text' && /editable/.test(x.st)), { label: 'the search field' }); await sleep(2500);
   const open = () => c.click(t => { const h = t.find(x => /^Popular • Movies$/.test(x.name || '')); return h && t.find(x => (x.name === title || x.desc === title) && x.ch > 100 && x.y > h.y); }, { label: `the film ${title}` });
   await open(); if (!await c.see(/^(Play|Resume)/, { t: 8000 }).catch(() => null)) await open(); await c.see(/^(Play|Resume)/, { t: 20000 }); await sleep(800);
