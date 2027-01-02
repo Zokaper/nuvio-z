@@ -95,6 +95,7 @@ import com.nuvio.app.features.autosync.AutoSyncExtractorsFactory
 import com.nuvio.app.features.tv.FilmRateExtractorsFactory
 import com.nuvio.app.features.tv.TvFrameRate
 import com.nuvio.app.features.tv.TvFrameRateSwitch
+import com.nuvio.app.features.tv.TvPacedAdapterFactory
 import com.nuvio.app.features.tv.TvWakeHold
 import com.nuvio.app.features.tv.TvWakeHoldEffect
 import com.nuvio.app.features.tv.isFromClosing
@@ -3977,7 +3978,7 @@ private class SubtitleOffsetRenderersFactory(
 
     // Z: see SamsungVc1CodecAdapter.
     override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
-        AmlogicVc1AdapterFactory(SamsungVc1AdapterFactory(super.getCodecAdapterFactory()))
+        TvPacedAdapterFactory(AmlogicVc1AdapterFactory(SamsungVc1AdapterFactory(super.getCodecAdapterFactory())))
 
     override fun buildAudioSink(
         context: Context,

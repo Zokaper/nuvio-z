@@ -95,6 +95,7 @@ internal fun TvWakeHoldEffect(
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (!hold.holding) return@repeatOnLifecycle
             delay(TvWakeHold.WAKE_MS)
+            TvFrameRateSwitch.matchAgain()
             hold.release(player, view?.videoSurfaceView)
             released()
         }

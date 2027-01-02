@@ -289,7 +289,7 @@ New Z files: `features/tv/**` and `player/Vc1DecoderNames.kt`, `player/AmlogicVc
 - `settings/SettingsComponents.kt`, `SettingsSidebarItem`: `selectable` instead of `clickable`, one line, so a remote finds the open section.
 - `AppGate.kt`: three lines less, the wizard no longer hands over to Advanced Setup (2027-01-01).
 - `AppGate.kt`: opening a profile goes through `PendingProfileSwitch.kt` (Z), and a replaced opening changes nothing any more (2027-01-02).
-- `PlayerEngine.android.kt`: both engines pause when a TV goes to standby, ExoPlayer gives its video decoder back (`tv/TvWakeHold.kt`, Z), and an error from a player that is closing is not reported (2027-01-02).
+- `PlayerEngine.android.kt`: both engines pause when a TV goes to standby, ExoPlayer gives its video decoder back (`tv/TvWakeHold.kt`, Z), and an error from a player that is closing is not reported (2027-01-02). Its video decoder goes through `tv/TvPicturePacing.kt` (Z).
 - TV setup: `core/sync/ProfileSettingsSync.kt`, three marked lines so a TV's subtitle size is not uploaded (the rule is in `DeviceOwnedSettings.kt`).
   `PlayerEngine.android.kt`, `applySubtitleStyle`: the size comes from `exoSubtitleSizeSp`. `strings.xml`: in the Z block.
 
