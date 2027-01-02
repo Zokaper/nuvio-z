@@ -94,6 +94,7 @@ internal fun PlayerScreenRuntime.handleProblemAction(action: PlaybackProblemActi
             val place = placeToKeepMs()
             errorMessage = null
             problemIsTentative = false
+            noticeClipSourceUrl = null
             shouldPlay = true
             startupRetries++
             playerController?.reopen(positionMs = place, playWhenReady = true)
@@ -112,7 +113,12 @@ internal fun PlayerScreenRuntime.isPlayingNoticeClip(): Boolean = PlaybackDurati
     expectedRuntimeMinutes = args.expectedRuntimeMinutes,
     titleRuntimeMinutes = parseRuntimeMinutes(playerMeta?.runtime),
     isSpecial = activeSeasonNumber == 0,
+    servedTooSmall = noticeClipSourceUrl == activeSourceUrl,
 )
+
+/** The viewer has been told about the clip, so it does not play on under the message. */
+internal val PlayerScreenRuntime.noticeClipRefused: Boolean
+    get() = errorMessage != null && noticeClipSourceUrl == activeSourceUrl
 
 /** Moves to [stream] without losing the viewer's place, or starting a film they had paused. */
 internal fun PlayerScreenRuntime.switchToReplacement(stream: StreamItem) {

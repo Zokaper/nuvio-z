@@ -283,6 +283,9 @@ internal class PlayerScreenRuntime(
 
     /** Bumped by "Try again", so a source that is still dead is given up on again instead of loading for good. */
     var startupRetries by mutableStateOf(0)
+
+    /** The source that turned out to serve an add-on's clip, a fraction of the size it promised. */
+    var noticeClipSourceUrl by mutableStateOf<String?>(null)
     var replacementSearchFailed by mutableStateOf(false)
     var replacementJob by mutableStateOf<kotlinx.coroutines.Job?>(null)
     val failedSourceKeys = mutableSetOf<String>()

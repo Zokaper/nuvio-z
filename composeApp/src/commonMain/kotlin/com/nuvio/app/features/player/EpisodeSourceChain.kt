@@ -54,7 +54,7 @@ internal val PlayerScreenRuntime.launchSourceChainActive: Boolean
 internal fun PlayerScreenRuntime.handOverToLaunchChain() {
     FailoverResume.record(
         videoId = activeVideoId,
-        hasStarted = firstFrameReached,
+        hasStarted = firstFrameReached && !isPlayingNoticeClip(),
         lastPlayedMs = lastPlayedPositionMs,
         paused = isPausedByViewer,
     )

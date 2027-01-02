@@ -139,6 +139,15 @@ class PlaybackSourceProbeTest {
     }
 
     @Test
+    fun `a file far smaller than promised needs no runtime to be a clip`() {
+        fun clip(ms: Long) = PlaybackDurationPlausibility.isNoticeClip(ms, null, null, isSpecial = false, servedTooSmall = true)
+        assertTrue(clip(120_000L))
+        // Nothing is known before it opens, and the real film may come when the link is opened again.
+        assertFalse(clip(0L))
+        assertFalse(clip(51L * 60_000L))
+    }
+
+    @Test
     fun `verdict log keys are stable`() {
         assertEquals("pass", PlaybackProbeVerdict.Pass.logKey())
         assertEquals("dead:http_403", PlaybackProbeVerdict.Dead("http_403").logKey())

@@ -216,13 +216,18 @@ object PlaybackDurationPlausibility {
      * Many episodes come without a length of their own ([expectedRuntimeMinutes] null). The series' usual one,
      * [titleRuntimeMinutes], says less about a single episode, so it only judges clips of two minutes at most,
      * and never a special: those really can be that short.
+     *
+     * [servedTooSmall] is the probe's [PlaybackProbeVerdict.Placeholder]. With it a short file needs no runtime to
+     * be judged by: an episode without one played its two-minute clip to the end (Xiaomi box, 2027-01-02).
      */
     fun isNoticeClip(
         reportedDurationMs: Long,
         expectedRuntimeMinutes: Int?,
         titleRuntimeMinutes: Int?,
         isSpecial: Boolean,
-    ): Boolean = isImplausiblyShort(reportedDurationMs, expectedRuntimeMinutes) ||
+        servedTooSmall: Boolean = false,
+    ): Boolean = (servedTooSmall && reportedDurationMs in 1L..IMPLAUSIBLE_MAX_MS) ||
+        isImplausiblyShort(reportedDurationMs, expectedRuntimeMinutes) ||
         (expectedRuntimeMinutes == null && !isSpecial && reportedDurationMs <= NOTICE_CLIP_MAX_MS &&
             isImplausiblyShort(reportedDurationMs, titleRuntimeMinutes))
 

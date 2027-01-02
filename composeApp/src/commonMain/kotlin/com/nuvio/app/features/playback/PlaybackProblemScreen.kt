@@ -43,8 +43,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.RemoteInput
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.nuvioRemoteModal
+import com.nuvio.app.core.ui.nuvioRemoteStart
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.debrid.TorboxState
 import com.nuvio.app.features.debrid.TorboxStatus
@@ -220,6 +222,8 @@ internal fun PlaybackProblemScreen(
                             else -> Prominence.Second
                         },
                         onClick = { onAction(action) },
+                        // Else a remote starts on a link above the buttons.
+                        modifier = if (index == 0) Modifier.nuvioRemoteStart() else Modifier,
                     )
                 }
             }
@@ -271,7 +275,8 @@ private fun TorboxLine(state: TorboxState, roomy: Boolean) {
                 textAlign = TextAlign.Center,
             )
         }
-        Text(
+        // A TV has no browser to open it in.
+        if (!RemoteInput.isTelevision) Text(
             text = stringResource(Res.string.problem_torbox_link),
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
@@ -326,10 +331,10 @@ private fun ProblemFootnote(
 private enum class Prominence { Main, Second, Quiet }
 
 @Composable
-private fun ProblemButton(label: String, prominence: Prominence, onClick: () -> Unit) {
+private fun ProblemButton(label: String, prominence: Prominence, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(
                 when (prominence) {

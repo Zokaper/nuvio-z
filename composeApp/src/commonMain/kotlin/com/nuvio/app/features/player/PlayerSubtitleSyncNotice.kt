@@ -116,7 +116,7 @@ internal fun PlayerScreenRuntime.noteFirstFrameForSubtitleHold() {
 }
 
 /** Whether the engine should be playing: the viewer wants it to, and nothing is being waited for. */
-internal val PlayerScreenRuntime.shouldPlayNow: Boolean get() = shouldPlay && !holdsStartForSubtitles
+internal val PlayerScreenRuntime.shouldPlayNow: Boolean get() = shouldPlay && !holdsStartForSubtitles && !noticeClipRefused
 
 /** Ends the wait. The sync itself goes on. */
 internal fun PlayerScreenRuntime.startWithoutWaiting(reason: String) {

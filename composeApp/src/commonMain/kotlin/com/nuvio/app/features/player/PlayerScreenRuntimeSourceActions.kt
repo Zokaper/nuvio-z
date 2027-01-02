@@ -1051,7 +1051,8 @@ internal fun PlayerScreenRuntime.tryNextEpisodeFallback(): Boolean {
         episodeSourceChain = null
         return false
     }
-    if (firstFrameReached && lastPlayedPositionMs >= FailoverResume.MEANINGFUL_PROGRESS_MS) {
+    // A place in an add-on's clip is not a place in the episode.
+    if (firstFrameReached && !isPlayingNoticeClip() && lastPlayedPositionMs >= FailoverResume.MEANINGFUL_PROGRESS_MS) {
         fallbackResume = episode.id to lastPlayedPositionMs - FailoverResume.REWIND_MS
     }
     // So "Use the next source" does not go back to one of these.
