@@ -95,8 +95,10 @@ import com.nuvio.app.features.autosync.AutoSyncExtractorsFactory
 import com.nuvio.app.features.tv.FilmRateExtractorsFactory
 import com.nuvio.app.features.tv.TvFrameRate
 import com.nuvio.app.features.tv.TvFrameRateSwitch
+import com.nuvio.app.features.tv.TvPacedAdapterFactory
 import com.nuvio.app.features.tv.TvWakeHold
 import com.nuvio.app.features.tv.TvWakeHoldEffect
+import com.nuvio.app.features.tv.isFromClosing
 import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
 import com.nuvio.app.features.autosync.LIBMPV_AUTOSYNC_FILE_PREFIX
 import com.nuvio.app.features.autosync.rememberAutoSyncCoordinator
@@ -780,6 +782,7 @@ private fun ExoPlayerSurface(
     }
 
     val videoPresentation = remember(exoPlayer) { VideoPresentationDiagnostics() }
+    val tvWake = remember { TvWakeHold() } // Z
 
     val audioFocus = remember(context, exoPlayer) {
         PlayerAudioFocus(
@@ -973,6 +976,10 @@ private fun ExoPlayerSurface(
 
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                if (error.isFromClosing()) { // Z
+                    Log.w(PLAYER_DIAGNOSTIC_TAG, "the closing player gave up waiting for its decoder")
+                    return
+                }
                 syncPlayerViewKeepScreenOn()
                 Log.e(
                     PLAYER_DIAGNOSTIC_TAG,
@@ -1204,7 +1211,7 @@ private fun ExoPlayerSurface(
                                 group.getTrackFormat(i).sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION
                             }
                     }
-                    if (hasSelectedAss && !hasDvVideo) {
+                    if (hasSelectedAss && !hasDvVideo && !tvWake.holding) {
                         Log.d(TAG, "onTracksChanged: ASS track selected, triggering video effect rebuild")
                         // Save current subtitle selection to restore after rebuild.
                         // Find the selected text track index in the current tracks.
@@ -1260,8 +1267,7 @@ private fun ExoPlayerSurface(
         }
     }
 
-    val tvWake = remember { TvWakeHold() } // Z
-    TvWakeHoldEffect(tvWake, context, playerViewRef) {
+    TvWakeHoldEffect(tvWake, context, exoPlayer, playerViewRef, { externalTransport.pause(exoPlayer::pause) }) { // Z
         exoPlayer.playWhenReady = latestPlayWhenReady.value && !fractionResume.holdsStart
     }
 
@@ -1815,7 +1821,8 @@ private fun LibmpvPlayerSurface(
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true
                     val isFinishing = activity?.isFinishing == true
                     val hasActiveNowPlayingSession = nowPlayingController?.isActive == true
-                    if ((!isInPictureInPicture && !hasActiveNowPlayingSession) || isFinishing) {
+                    if (TvWakeHold.isSwitchedOff(context)) externalTransport.pause { view.setPaused(true) } // Z
+                    if ((!isInPictureInPicture && !hasActiveNowPlayingSession) || isFinishing || TvWakeHold.isSwitchedOff(context)) {
                         view.setPaused(true)
                     }
                 }
@@ -3971,7 +3978,7 @@ private class SubtitleOffsetRenderersFactory(
 
     // Z: see SamsungVc1CodecAdapter.
     override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
-        AmlogicVc1AdapterFactory(SamsungVc1AdapterFactory(super.getCodecAdapterFactory()))
+        TvPacedAdapterFactory(AmlogicVc1AdapterFactory(SamsungVc1AdapterFactory(super.getCodecAdapterFactory())))
 
     override fun buildAudioSink(
         context: Context,

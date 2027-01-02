@@ -38,6 +38,9 @@ internal object TvFrameRateSwitch {
     private const val SETTLE_MS = 900L
     private var changed: WeakReference<Activity>? = null
 
+    /** What the film on screen has, while the TV follows it. */
+    private var following: Float? = null
+
     fun start(base: Context) {
         // The activity itself is not ready yet, and its display cannot be asked for.
         val context = base.applicationContext ?: return
@@ -45,7 +48,17 @@ internal object TvFrameRateSwitch {
         TvFrameRate.enabled = prefs.getBoolean(KEY, false)
         TvFrameRate.save = { on -> prefs.edit().putBoolean(KEY, on).apply() }
         TvFrameRate.release = ::release
-        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)
+        val displays = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val display = displays.getDisplay(Display.DEFAULT_DISPLAY)
+        displays.registerDisplayListener(object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                // The TV went its own way, so pictures must not be timed for what it showed before.
+                val rate = displays.getDisplay(displayId)?.mode?.refreshRate ?: return
+                if (displayId == Display.DEFAULT_DISPLAY && TvPace.current?.fits(rate) == false) TvPace.current = null
+            }
+        }, null)
         TvFrameRate.available = display != null && display.sameSize().map { it.refreshRate }.distinct().size > 1
     }
 
@@ -60,22 +73,30 @@ internal object TvFrameRateSwitch {
         val best = TvFrameRate.best(film, modes.map { it.refreshRate }, now.refreshRate)
         Log.i(TAG, "film=$film now=${now.refreshRate} best=$best")
         val mode = modes.firstOrNull { it.refreshRate == best } ?: return
+        following = film
+        changed = WeakReference(activity)
         if (window.attributes.preferredDisplayModeId != mode.modeId) {
             window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId }
-            changed = WeakReference(activity)
         }
-        if (now.modeId == mode.modeId) return
+        if (now.modeId == mode.modeId) {
+            TvPace.current = TvPace.of(film, now.refreshRate)
+            return
+        }
         var waited = 0L
         while (display.mode.modeId != mode.modeId && waited < CHANGE_MS) {
             delay(50)
             waited += 50
         }
         Log.i(TAG, "now=${display.mode.refreshRate} after=${waited}ms")
-        if (display.mode.modeId == mode.modeId) delay(SETTLE_MS)
+        if (display.mode.modeId != mode.modeId) return
+        TvPace.current = TvPace.of(film, mode.refreshRate)
+        delay(SETTLE_MS)
     }
 
     /** Finds out how many pictures a second the film has, and has the TV ready for it before it starts. */
     suspend fun beforeStart(activity: Activity?, film: StateFlow<Float?>, player: () -> ExoPlayer) {
+        TvPace.current = null
+        following = null
         var readyMs = 0L
         while (film.value == null && player().playerError == null && readyMs < CHANGE_MS) {
             delay(50)
@@ -88,7 +109,14 @@ internal object TvFrameRateSwitch {
         film.value?.let { match(activity, it) } ?: Log.i(TAG, "the film does not say")
     }
 
+    /** The box numbers its screen modes anew when it wakes, so the one asked for is gone and the TV shows its usual one. */
+    suspend fun matchAgain() {
+        match(changed?.get(), following ?: return)
+    }
+
     private fun release() {
+        TvPace.current = null
+        following = null
         val window = changed?.get()?.window ?: return
         changed = null
         window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
