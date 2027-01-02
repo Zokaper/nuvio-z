@@ -94,6 +94,14 @@ internal fun shouldStoreWatchProgress(
     durationMs: Long,
 ): Boolean = shouldStoreProgress(positionMs = positionMs, durationMs = durationMs)
 
+/**
+ * A source that failed before it opened reports the place but no length. Saved like that, the episode
+ * lost its progress bar and read "Next Up", so the length the [previous] row knew is kept.
+ */
+internal fun WatchProgressEntry.keepingKnownDuration(previous: WatchProgressEntry?): WatchProgressEntry =
+    if (isCompleted || durationMs > 0L || previous == null || previous.durationMs < lastPositionMs) this
+    else copy(durationMs = previous.durationMs).normalizedCompletion()
+
 internal fun isWatchProgressComplete(
     positionMs: Long,
     durationMs: Long,

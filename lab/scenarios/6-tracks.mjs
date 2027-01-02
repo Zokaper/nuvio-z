@@ -39,7 +39,7 @@ export default [
     const c = await start(x), a = await lit(c, 'Audio'); x.check(a.length === 1 && /English/.test(a[0]), `sound: ${one(a)}`); const s = await lit(c, 'Subtitles'); x.check(s.some(r => /Forced/.test(r)), `subtitles: ${one(s)}`); x.check(!s.some(r => /SDH/.test(r)), 'not the ones for the deaf'); } },
   { area: 'tracks', name: 'chapters', about: 'A file with chapters: the player lists them, and a press on one goes there.', async run(x) {
     await clean([ANA]); await set({ 'sources.order': 'y' }); const c = await x.client(); await enter(c, ANA, await knob('playback')); const windows = !c.ios && !c.phone;
-    if (!windows) { await c.click(c.ios ? 'Profile' : 'Settings'); await c.click('Playback'); await c.click(/^Show Chapters/, { row: true }); await c.see(/^Show Chapter Title/, { t: 5000 }); await (c.ios ? home(c) : c.click('Home')); } // phones have it off, Windows has it on
+    if (!windows) { await c.click(c.ios ? 'Profile' : 'Settings'); await sleep(1200); const flat = await c.has('Skipping and controls'); await c.click(flat ? 'Skipping and controls' : 'Playback'); if (flat) await c.click('More options'); await c.click(/^Show Chapters/, { row: true }); await c.see(/^Show Chapter Title/, { t: 5000 }); await (c.ios || flat ? home(c) : c.click('Home')); } // phones have it off, Windows has it on
     await openShow(c, await knob('show')); await play(c); await c.playing(); await sleep(2500);
     if (windows) {
       const rows = 'Array.from(document.getElementById("chapterList").children)'; x.check(await until('the Chapters button', () => c.page('!document.getElementById("chaptersButton").hidden'), { t: 15000 }), 'the player has a Chapters button');

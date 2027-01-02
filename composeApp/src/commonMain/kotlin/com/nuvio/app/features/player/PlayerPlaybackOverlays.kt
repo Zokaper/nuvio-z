@@ -27,9 +27,14 @@ import com.nuvio.app.features.player.skip.NextEpisodeCard
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.SkipIntroButton
 import com.nuvio.app.features.player.skip.SkipInterval
+import com.nuvio.app.features.player.skip.nextEpisodeCardStatus
+import com.nuvio.app.features.tv.TvPlayerPrompts
+import com.nuvio.app.features.tv.TvPlayerState
 
 @Composable
 internal fun BoxScope.PlayerPlaybackOverlays(
+    tv: TvPlayerState? = null,
+    tvCovers: Boolean = false,
     playerControlsLocked: Boolean,
     useLegacyLayout: Boolean,
     lockedOverlayVisible: Boolean,
@@ -149,7 +154,29 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         horizontalPadding = metrics.horizontalPadding,
     )
 
-    if (!playerControlsLocked) {
+    if (tv != null) { // Z
+        val asks = stillWatchingCountdown != null
+        TvPlayerPrompts(
+            tv = tv,
+            covered = tvCovers,
+            controlsVisible = controlsVisible,
+            skip = if (!initialLoadCompleted || errorMessage != null || (pausedOverlayVisible && !controlsVisible)) null else activeSkipInterval,
+            skipDismissed = skipIntervalDismissed,
+            skipsToPostCredits = skipsToPostCredits,
+            onSkip = { activeSkipInterval?.let(onSkipInterval) },
+            next = nextEpisodeInfo?.takeIf { isSeries && errorMessage == null && (showNextEpisodeCard || asks) },
+            nextStatus = nextEpisodeInfo?.let {
+                nextEpisodeCardStatus(it, nextEpisodeResolving, nextEpisodeSourceName, nextEpisodeCountdown, nextEpisodeStarting, stillWatchingCountdown)
+            },
+            nextPlayable = nextEpisodeInfo?.hasAired == true && nextEpisodeActionEnabled,
+            stillWatchingIn = stillWatchingCountdown,
+            blurred = blurUnwatchedEpisodes && nextEpisodeInfo?.isWatched == false,
+            onPlayNext = if (asks) onContinueStillWatching else onPlayNextEpisode,
+            onDismissNext = if (asks) onExitStillWatching else onDismissNextEpisode,
+        )
+    }
+
+    if (!playerControlsLocked && tv == null) {
         val skipButtonBottomPadding by animateDpAsState(
             targetValue = if (controlsVisible) {
                 overlayBottomPadding + 16.dp
@@ -174,7 +201,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         )
     }
 
-    if (isSeries && (!playerControlsLocked || stillWatchingCountdown != null)) {
+    if (tv == null && isSeries && (!playerControlsLocked || stillWatchingCountdown != null)) {
         NextEpisodeCard(
             nextEpisode = nextEpisodeInfo,
             visible = showNextEpisodeCard || stillWatchingCountdown != null,

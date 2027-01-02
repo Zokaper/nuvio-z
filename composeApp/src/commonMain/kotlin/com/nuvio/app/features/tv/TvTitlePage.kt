@@ -573,7 +573,7 @@ internal fun TvStageText(
             )
         }
         if (story.isNotEmpty()) {
-            TvStory(story, StoryWidth, more, storySelected, Modifier.padding(top = if (heading == null) 12.dp else 2.dp).tvTap(onStoryTap), lines, always)
+            TvStory(story, StoryWidth, more, storySelected, Modifier.padding(top = if (heading == null) 12.dp else 7.dp).tvTap(onStoryTap), lines, always)
         }
     }
 }

@@ -28,10 +28,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,6 +51,7 @@ import com.nuvio.app.features.social.SocialAvatar
 import com.nuvio.app.features.watchparty.PartyInvitePicker
 import com.nuvio.app.features.watchparty.PartyInviteRow
 import com.nuvio.app.features.watchparty.WatchPartyMaxParticipants
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * One button the phone panel offers, and exactly what it sends.
@@ -189,11 +192,16 @@ internal fun MobileWatchTogetherPanel(
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
+            val scroll = rememberScrollState()
+            // The question comes in under "End party", and its two buttons would be below the edge.
+            LaunchedEffect(state.endConfirm) {
+                if (state.endConfirm) snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it) }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(top = 12.dp, bottom = 16.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {

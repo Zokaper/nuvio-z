@@ -1,4 +1,24 @@
-Last updated: 2027-01-01
+Last updated: 2027-01-02
+
+## The player on a TV (2027-01-02, branch `claude/simpler-setup`, not pushed)
+
+Chosen by the maintainer from `Nuvio Z/mockups-tv-player-d1`: drawing A (one line of words under a real timeline) with B's episode pictures. Only on a TV.
+
+- **Controls** (`TvPlayer.kt`, `TvPlayerPanels.kt`, `TvPlayerState.kt`, `PlayerRemoteKeys.kt`): they come up on the timeline. Left and Right move the line 10 s, faster when held, and the film jumps once after letting go. Down goes to the words; Subtitles, Audio, Chapters and More open as lists at the right. Nothing of this uses focus: `TvPlayerState` says what a key acts on.
+- **Prompts** (skip, next episode, still watching) take OK while the controls are hidden.
+- **Matching the film's frame rate** (`TvFrameRate.kt`, `TvFrameRateSwitch.kt`), off by default, in Settings > This TV. An mkv does not say its rate, so it is measured from the times in the file, and the film starts once the TV has switched.
+- **Wrong colours after the TV was switched off during an HDR film** (`TvWakeHold.kt`): the box came back to the film for a third of a second before Home opened over it, and went on sending HDR under normal menus (seen in its log). A film now waits 2.5 s after waking.
+- **Tried on the Xiaomi box:** controls, seeking, episodes, subtitle lists and languages, audio. **Tests:** player and TV, 876 pass.
+- **Second round on the box (2027-01-02):** More and its lists, Skip Recap, Stream info, Sources, sound settings, subtitle look, picking an episode, Next Episode and its card all work.
+  Fixed on the way: the controls stood under the older pages; "Size, colour and timing" opened the whole subtitle page and "Sound settings" the track list; Sources started on the refresh button;
+  the card named the episode after the one that was loading; a new episode started with "Next Episode" selected.
+- **A source that changes while it opens** (`PlaybackReopenSession.onBrokenBeforeStart`, all Android): a link can answer with a stand-in clip (720p mp4, 120 s) and then with the film. ExoPlayer read a broken file and the app
+  fell to libmpv, which on this box means no HDR, a dark picture and sound that drops out. The source is now opened once more first. Unit tests only: **the clip did not come again on the box.**
+- **Open, not the player's:** the box's Wi-Fi reconnects about once a minute (`IpReachabilityMonitor ... LOST_PROVISIONING`, the router does not answer ARP). `NetworkQualityPlatform.android.kt` names a network by its handle,
+  so each reconnect forgets the measured speed, and the same episode was opened in 4K HDR once and in 1080p once. Estimates saved for the next start cannot match either.
+- **Frame rate matching on the box (2027-01-02), nobody looking at the TV:** S1 E8 in 4K HDR was measured as 23.976; the box went from 59.94 to 23.976 before the film started, kept it through a pause and a seek,
+  and went back to 59.94 and SDR on leaving. SurfaceFlinger showed every picture for exactly one refresh (four samples of about 5 s, one more after the seek). One episode only. Still to see on the TV: how long it is black, and how movement looks.
+- **Not checked yet:** still watching, error screen, Watch Together, the colour fix, phones after the seams. The new texts are English only.
 
 ## Branch `claude/tv-build`: a release build for a TV, not published (2027-01-01)
 

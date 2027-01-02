@@ -92,6 +92,11 @@ import com.nuvio.app.features.audiosync.AudioSyncSettings
 import com.nuvio.app.features.audiosync.AudioSyncTaps
 import com.nuvio.app.features.audiosync.MpvAudioSyncHost
 import com.nuvio.app.features.autosync.AutoSyncExtractorsFactory
+import com.nuvio.app.features.tv.FilmRateExtractorsFactory
+import com.nuvio.app.features.tv.TvFrameRate
+import com.nuvio.app.features.tv.TvFrameRateSwitch
+import com.nuvio.app.features.tv.TvWakeHold
+import com.nuvio.app.features.tv.TvWakeHoldEffect
 import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
 import com.nuvio.app.features.autosync.LIBMPV_AUTOSYNC_FILE_PREFIX
 import com.nuvio.app.features.autosync.rememberAutoSyncCoordinator
@@ -107,6 +112,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -428,7 +434,9 @@ private fun ExoPlayerSurface(
     val stallSession = remember(playerSourceKey) { PlaybackReopenSession(initialPositionMs) }
     val fractionResume = remember(playerSourceKey) {
         FractionResumeHold(initialProgressFraction.resumeStartFraction(initialPositionMs ?: 0L))
+            .apply { waitsForTv = TvFrameRateSwitch.wanted } // Z
     }
+    val filmRate = remember(playerSourceKey) { MutableStateFlow<Float?>(null) } // Z
     val effectiveDecoderPriority = decoderPriorityOverride ?: playerSettings.decoderPriority
 
     var resolvedMediaItem by remember(playerSourceKey, externalSubtitles) {
@@ -467,6 +475,9 @@ private fun ExoPlayerSurface(
                     }
                     AutoSyncExtractorsFactory(audioDelegate, sourceUrl)
                 } else factory
+            }
+            .let { factory -> // Z
+                if (TvFrameRateSwitch.wanted) FilmRateExtractorsFactory(factory) { filmRate.value = it } else factory
             }
     }
     val dataSourceFactory = remember(
@@ -751,7 +762,16 @@ private fun ExoPlayerSurface(
     fun releaseFractionResumeHold() {
         if (!fractionResume.isHolding) return
         fractionResume.fraction = null
-        exoPlayer.playWhenReady = latestPlayWhenReady.value
+        exoPlayer.playWhenReady = latestPlayWhenReady.value && !fractionResume.holdsStart
+        dispatchExoPlayerSnapshot()
+    }
+
+    val playerForTv by rememberUpdatedState(exoPlayer)
+    LaunchedEffect(playerSourceKey) { // Z
+        if (!fractionResume.waitsForTv) return@LaunchedEffect
+        TvFrameRateSwitch.beforeStart(context.findActivity(), filmRate) { playerForTv }
+        fractionResume.waitsForTv = false
+        playerForTv.playWhenReady = latestPlayWhenReady.value && !fractionResume.holdsStart
         dispatchExoPlayerSnapshot()
     }
 
@@ -800,7 +820,7 @@ private fun ExoPlayerSurface(
                 )
             }
         }
-        if (fractionResume.isHolding) exoPlayer.playWhenReady = false
+        if (fractionResume.holdsStart) exoPlayer.playWhenReady = false
         exoPlayer.prepare()
     }
 
@@ -985,6 +1005,18 @@ private fun ExoPlayerSurface(
                     preserveAudioSelectionForReload("stall resume")
                     playbackResumeGeneration = stallSession.resumeGeneration
                     latestOnError.value(null)
+                    return
+                }
+
+                // Z
+                if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED && stallSession.onBrokenBeforeStart()) {
+                    Log.w(TAG, "The source changed while it was opened. Opening it once more.")
+                    latestOnError.value(null)
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) { VodCache.forget(sourceUrl) }
+                        delay(500)
+                        playbackResumeGeneration = stallSession.resumeGeneration
+                    }
                     return
                 }
 
@@ -1228,12 +1260,17 @@ private fun ExoPlayerSurface(
         }
     }
 
+    val tvWake = remember { TvWakeHold() } // Z
+    TvWakeHoldEffect(tvWake, context, playerViewRef) {
+        exoPlayer.playWhenReady = latestPlayWhenReady.value && !fractionResume.holdsStart
+    }
+
     DisposableEffect(exoPlayer, lifecycleOwner) {
         val activity = context.findActivity()
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> exoPlayer.playWhenReady =
-                    latestPlayWhenReady.value && !fractionResume.isHolding
+                    latestPlayWhenReady.value && !fractionResume.holdsStart && !tvWake.holding // Z
                 Lifecycle.Event.ON_STOP -> {
                     val isInPictureInPicture =
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true
@@ -1281,7 +1318,7 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(exoPlayer, playWhenReady) {
-        exoPlayer.playWhenReady = latestPlayWhenReady.value && !fractionResume.isHolding
+        exoPlayer.playWhenReady = latestPlayWhenReady.value && !fractionResume.holdsStart
         syncPlayerViewKeepScreenOn()
         dispatchExoPlayerSnapshot()
     }
@@ -1871,6 +1908,8 @@ private fun LibmpvPlayerSurface(
                             view.onFileLoaded()
                             view.attachStartupSubtitles()
                         }
+                        val filmRate = if (eventId == MPV.mpvEvent.MPV_EVENT_FILE_LOADED && TvFrameRateSwitch.wanted) view.filmRate() else null // Z
+                        filmRate?.let { coroutineScope.launch(Dispatchers.Main.immediate) { TvFrameRateSwitch.match(context.findActivity(), it) } }
                         coroutineScope.launch(Dispatchers.Main.immediate) {
                             latestOnError.value(null)
                             val snapshot = view.snapshot()
@@ -2465,6 +2504,9 @@ private class NuvioLibmpvView(
         fileLoaded = false
         startupAttemptId.incrementAndGet()
     }
+
+    /** Z */
+    fun filmRate(): Float? = runCatching { mpv.getPropertyDouble("container-fps") }.getOrNull()?.toFloat()?.let(TvFrameRate::filmRate)
 
     fun onFileLoaded() {
         fileLoaded = true

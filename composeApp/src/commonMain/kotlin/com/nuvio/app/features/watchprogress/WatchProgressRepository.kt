@@ -1555,6 +1555,7 @@ object WatchProgressRepository {
         }
 
         val entry = localEntriesSnapshot().resolveIdentityForUpsert(candidateEntry)
+            .let { it.keepingKnownDuration(localEntry(it.resolvedProgressKey())) }
         if (
             syncRemote &&
             !remoteWriteDeduplicator.shouldSend(

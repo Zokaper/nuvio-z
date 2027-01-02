@@ -76,6 +76,12 @@ internal object VodCache {
         return DataSource.Factory { BufferedReadDataSource(cached.createDataSource()) }
     }
 
+    /** Nuvio Z: for a link whose first bytes were not the film's. */
+    fun forget(url: String) {
+        val cache = synchronized(lock) { sharedCache } ?: return
+        runCatching { cache.removeResource(url) }.onFailure { Log.w(TAG, "could not forget a source", it) }
+    }
+
     fun evictCachedSession() {
         pendingEviction?.cancel()
         pendingEviction = maintenanceScope.launch {

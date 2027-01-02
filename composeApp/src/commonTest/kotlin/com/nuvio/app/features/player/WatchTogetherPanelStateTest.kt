@@ -69,6 +69,11 @@ class WatchTogetherPanelStateTest {
         assertEquals(WatchTogetherPanelState.Unshareable, projectWatchTogetherPanel(base.copy(shareable = false)))
     }
 
+    @Test fun aProfileWithoutAHandleIsToldToChooseOne() {
+        assertEquals(WatchTogetherPanelState.NeedsHandle, projectWatchTogetherPanel(base.copy(needsHandle = true)))
+        assertEquals(WatchTogetherPanelState.Unshareable, projectWatchTogetherPanel(base.copy(needsHandle = true, shareable = false)))
+    }
+
     @Test fun startingAndStartFailed() {
         assertEquals(WatchTogetherPanelState.Starting, projectWatchTogetherPanel(base.copy(promotion = PartyPromotionProgress.Starting)))
         val failed = assertIs<WatchTogetherPanelState.StartFailed>(

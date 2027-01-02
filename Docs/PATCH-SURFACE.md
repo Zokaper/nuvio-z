@@ -310,6 +310,9 @@ The work is in Z files: `core/ui/RemoteNavigation.android.kt`, `core/ui/RemoteIn
 
 - `MainActivity.kt`: `RemoteNavigationHost { App() }`, one line. `AppShellComponents.kt`: `nuvioBlockFocus()` on the hidden Home.
 - `PlayerScreenRuntimeUi.kt`: `BindRemoteSelection`, `handleRemoteKey` ahead of the keyboard shortcuts, and `pictureSelected`.
+- The TV player (2027-01-02): `PlayerScreenRuntimeUi.kt` passes `tv` to the controls and overlays and calls `TvPlayerCovers`; `PlayerControls.kt` returns early to `TvPlayerControls`;
+  `PlayerPlaybackOverlays.kt` shows `TvPlayerPrompts` instead of the skip button and next card; `PlayerScreenRuntimeState.kt` has the `tv` field; `skip/NextEpisodeCard.kt`: its status text is `nextEpisodeCardStatus`.
+  `PlayerEngine.android.kt`: the frame rate reader around the extractors, the held start, and `TvWakeHold`. `strings.xml`: `ztv_*`.
 - `PlayerSidePanel.kt`, `PlayerOverlayScaffold.kt`: `nuvioRemoteModal()`, one line each. `PlayerScreenRuntimeEffects.kt`: the controls stay for 5 s on a TV, one line.
 - `androidApp/src/full/AndroidManifest.xml`: touchscreen and leanback not required, the banner, and `LEANBACK_LAUNCHER` on the icon activities.
 

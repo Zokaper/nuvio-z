@@ -210,6 +210,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         isCredentialRefreshHandoff = false
         PlaybackLinkAges.noteIfUnknown(activeSourceUrl)
         errorMessage = null
+        noticeClipSourceUrl = null
         playerController = null
         playerControllerSourceUrl = null
         reopenedDurationMs = if (isContinuation) playbackSnapshot.durationMs.takeIf { it > 0L } ?: reopenedDurationMs else 0L
@@ -562,7 +563,12 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             } ?: return@launch
             // A frame arrived while the probe was in flight. Whatever it thinks, the user is
             // watching something - abandoning it now would be the probe overruling the evidence.
-            if (firstFrameReached) return@launch
+            // Unless the file is as short as it is small: then it is the clip they are watching.
+            noticeClipSourceUrl = activeSourceUrl
+            if (firstFrameReached && !isPlayingNoticeClip()) {
+                noticeClipSourceUrl = null
+                return@launch
+            }
             val reasonText = getString(rejection)
             StreamsRepository.noteAutoPickFailureReason(reasonText)
             if (tryNextEpisodeFallback()) return@launch
@@ -640,6 +646,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             // is just not the film. *The Secret Woman* reported `duration=120960` against a
             // feature and the chain stopped there, satisfied. The only fact that disagrees is the
             // duration, so it has to be read before "it is playing" is allowed to end the check.
+            // The probe has dealt with it already.
+            if (noticeClipSourceUrl == activeSourceUrl) return@LaunchedEffect
             if (isPlayingNoticeClip()) {
                 startupLog.w {
                     "abandoning $activeStreamTitle: reason=ImplausibleDuration " +

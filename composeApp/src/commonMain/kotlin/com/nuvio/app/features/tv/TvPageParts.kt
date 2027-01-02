@@ -24,8 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -252,6 +253,8 @@ internal class TvPanelItem(
     val label: String,
     val icon: ImageVector? = null,
     val chosen: Boolean = false,
+    /** A quieter second line. */
+    val line: String? = null,
     val onPick: () -> Unit,
 )
 
@@ -305,13 +308,18 @@ internal class TvPanelState {
 }
 
 @Composable
-internal fun BoxScope.TvPanelHost(state: TvPanelState) {
+internal fun BoxScope.TvPanelHost(state: TvPanelState) =
+    TvPanelHost(state.open, state.at, state::pick, state::close)
+
+@Composable
+internal fun BoxScope.TvPanelHost(panel: TvPanel?, at: Int, onPick: (Int) -> Unit, onClose: () -> Unit, veil: Float = 0.45f) {
     // What is on its way out keeps its content.
     var last by remember { mutableStateOf<TvPanel?>(null) }
-    state.open?.let { last = it }
-    val open = state.open != null
+    var lastAt by remember { mutableIntStateOf(0) }
+    if (panel != null) SideEffect { last = panel; lastAt = at }
+    val open = panel != null
     AnimatedVisibility(open, Modifier.fillMaxSize(), fadeIn(tween(160)), fadeOut(tween(140)), label = "tv_panel_veil") {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).tvTap(state::close))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = veil)).tvTap(onClose))
     }
     AnimatedVisibility(
         visible = open,
@@ -320,12 +328,12 @@ internal fun BoxScope.TvPanelHost(state: TvPanelState) {
         exit = slideOutHorizontally(tween(160)) { it / 4 } + fadeOut(tween(140)),
         label = "tv_panel",
     ) {
-        last?.let { TvPanelContent(it, state) }
+        (panel ?: last)?.let { TvPanelContent(it, if (panel != null) at else lastAt, onPick) }
     }
 }
 
 @Composable
-private fun TvPanelContent(panel: TvPanel, state: TvPanelState) {
+private fun TvPanelContent(panel: TvPanel, at: Int, onPick: (Int) -> Unit) {
     val side = if (panel.reading) 24.dp else 0.dp
     Column(
         Modifier
@@ -366,13 +374,13 @@ private fun TvPanelContent(panel: TvPanel, state: TvPanelState) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val list = rememberLazyListState(initialFirstVisibleItemIndex = (state.at - 4).coerceAtLeast(0))
-        LaunchedEffect(state.at) {
+        val list = remember(panel.title) { LazyListState(firstVisibleItemIndex = (at - 4).coerceAtLeast(0)) }
+        LaunchedEffect(at, list) {
             val seen = list.layoutInfo.visibleItemsInfo
             val first = seen.firstOrNull()?.index ?: 0
             val whole = (seen.size - 2).coerceAtLeast(1)
-            if (state.at <= first) list.animateScrollToItem((state.at - 1).coerceAtLeast(0))
-            else if (state.at >= first + whole) list.animateScrollToItem(state.at - whole + 1)
+            if (at <= first) list.animateScrollToItem((at - 1).coerceAtLeast(0))
+            else if (at >= first + whole) list.animateScrollToItem(at - whole + 1)
         }
         LazyColumn(
             state = list,
@@ -380,29 +388,39 @@ private fun TvPanelContent(panel: TvPanel, state: TvPanelState) {
             contentPadding = PaddingValues(bottom = 40.dp),
             userScrollEnabled = false,
         ) {
-            itemsIndexed(panel.items) { at, item ->
-                val selected = at == state.at
+            itemsIndexed(panel.items) { index, item ->
+                val selected = index == at
                 val color = if (selected) TvOnSelected else Color(0xFFDFE2E5)
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(58.dp)
+                        .height(if (item.line == null) 58.dp else 66.dp)
                         .clip(RoundedCornerShape(15.dp))
                         .background(if (selected) TvSelected else Color.Transparent)
-                        .tvTap { state.pick(at) }
+                        .tvTap { onPick(index) }
                         .padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     item.icon?.let { Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(25.dp)) }
-                    Text(
-                        text = item.label,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.5.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold),
-                        color = color,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.5.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold),
+                            color = color,
+                            maxLines = if (item.line == null) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        item.line?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                                color = color.copy(alpha = 0.66f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     if (item.chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
                 }
             }

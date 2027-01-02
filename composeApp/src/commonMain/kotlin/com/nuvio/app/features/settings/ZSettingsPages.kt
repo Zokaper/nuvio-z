@@ -89,6 +89,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositor
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
+import com.nuvio.app.features.tv.TvFrameRate
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -847,6 +848,19 @@ private fun ZPageScope.ZThisDevicePage() {
             null
         },
         { ZNavRow(stringResource(Res.string.zset_device_picture), stringResource(SettingsPage.Playback.titleRes)) { open(SettingsPage.Playback) } },
+        if (isTelevision && TvFrameRate.available) {
+            {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.ztv_frame_rate),
+                    description = stringResource(Res.string.ztv_frame_rate_line),
+                    checked = TvFrameRate.enabled,
+                    isTablet = false,
+                    onCheckedChange = TvFrameRate::set,
+                )
+            }
+        } else {
+            null
+        },
         if (isTelevision) {
             { ZNavRow(stringResource(Res.string.settings_playback_subtitle_size), stringResource(SettingsPage.Subtitles.titleRes)) { open(SettingsPage.Subtitles) } }
         } else {
